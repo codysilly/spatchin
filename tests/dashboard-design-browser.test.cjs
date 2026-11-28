@@ -39,7 +39,7 @@ for(const width of [1440,390])test(`actual app synthetic visual review and brand
   const sizes=await page.evaluate(()=>Promise.all([...document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')].map(el=>new Promise(resolve=>{const image=new Image();image.onload=()=>resolve(image.naturalWidth>0);image.onerror=()=>resolve(false);image.src=el.href;}))));
   assert.deepEqual(sizes,[true,true,true,true]);
   const columns=await page.locator('.cards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);assert.equal(columns,width===1440?3:1);
-  assert.equal(await page.locator('.airport').count(),3);assert.equal(await page.locator('[data-observed-time]').count(),3);
+  assert.equal(await page.locator('.airport').count(),3);assert.equal(await page.locator('[data-observed-time]').count(),0);
   await page.locator('[data-reader-open="KMEM-36L"]').click();
   await page.screenshot({path:join(screenshots,`synthetic-${width}.png`),fullPage:true});
   await upperCardScreenshot(page,join(screenshots,`synthetic-current-populated-upper-${width}.png`));

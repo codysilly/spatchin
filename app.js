@@ -272,23 +272,15 @@ function forecastModel(code,m){
  return {report,available:Boolean(available),bounds,observed,forecast,at,state,ranges,chosenRange,rangeMode};
 }
 function timeControl(code,m,model){
- const prefix='<div class="time-control'+(model.forecast?' forecast-active':'')+
-  '"><label for="time-'+esc(code)+'">Time (UTC / Zulu)</label>'+
-  '<select id="time-'+esc(code)+'" data-observed-time="'+esc(code)+'">'+
-  '<option value="'+esc(model.observed)+'"'+(!model.forecast?' selected':'')+'>'+
-  'Current'+'</option>';
- if(!model.available){
-  return prefix+'<option disabled>Forecast unavailable</option></select></div>';
- }
+ if(!model.available)return '';
  const at=Number.isFinite(model.at)?model.at:forecastTimeline.initialTime(model.report);
  const time=esc(forecastTimeline.stamp(at));
  const sliderValue=forecastTimeline.stepIndex(model.report,at);
  const max=forecastTimeline.steps(model.report);
  const range=model.bounds;
- let result=prefix+model.ranges.map(r=>'<option value="'+esc('taf-range:'+new Date(r.start).toISOString())+'"'+
-  (model.forecast&&model.chosenRange===r?' selected':'')+'>'+esc(forecastTimeline.rangeLabel(r))+'</option>').join('')+'</select></div>';
- result+='<div class="forecast-controls" data-forecast-controls="'+esc(code)+'">'+
-  '<label for="forecast-slider-'+esc(code)+'">Forecast timeline (UTC)</label>'+
+ let result='<div class="forecast-controls" data-forecast-controls="'+esc(code)+'">'+
+  '<div class="forecast-control-head"><label for="forecast-slider-'+esc(code)+'">Forecast timeline (UTC)</label>'+
+  '<button type="button" id="forecast-current-'+esc(code)+'" data-forecast-current="'+esc(code)+'" aria-pressed="'+String(!model.forecast)+'" title="Use current METAR wind">Current</button></div>'+
   '<input type="range" id="forecast-slider-'+esc(code)+'" data-forecast-slider="'+esc(code)+
   '" min="0" max="'+max+'" step="1" value="'+sliderValue+
   '" aria-label="'+esc(code)+' forecast time slider">'+
@@ -296,9 +288,7 @@ function timeControl(code,m,model){
   '<label for="forecast-date-'+esc(code)+'">Exact UTC time</label>'+
   '<input id="forecast-date-'+esc(code)+'" type="datetime-local" data-forecast-date="'+esc(code)+
   '" value="'+esc(forecastTimeline.localInput(at))+'" min="'+esc(forecastTimeline.localInput(range.start))+
-  '" max="'+esc(forecastTimeline.localInput(range.end-60000))+'" step="60">'+
-  '<div class="forecast-range">Valid '+esc(forecastTimeline.stamp(range.start))+
-  ' – '+esc(forecastTimeline.stamp(range.end))+'</div></div>';
+  '" max="'+esc(forecastTimeline.localInput(range.end-60000))+'" step="60"></div>';
  if(model.forecast){
   const state=model.state;
   const resultLabel=state?.status==='available'?'TAF FORECAST':state?.status==='transition'?
@@ -337,8 +327,8 @@ function render(){const reloadFocus=document.activeElement?.dataset?.notamReload
   el.setAttribute('aria-expanded',String(namesOpen.has(el.dataset.airportName)));
   el.addEventListener('click',()=>el.setAttribute('aria-expanded',String(el.getAttribute('aria-expanded')!=='true')));
  });
- document.querySelectorAll('[data-observed-time]').forEach(el=>el.addEventListener('change',()=>{
-  observedSelection.set(el.dataset.observedTime,el.value);render();
+ document.querySelectorAll('[data-forecast-current]').forEach(el=>el.addEventListener('click',()=>{
+  observedSelection.delete(el.dataset.forecastCurrent);render();
  }));
  document.querySelectorAll('[data-forecast-slider]').forEach(el=>{
   el.addEventListener('input',()=>{

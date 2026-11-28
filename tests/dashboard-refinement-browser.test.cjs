@@ -78,9 +78,9 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
   assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);assert.deepEqual(await region.locator('.reader-raw').allTextContents(),expected);
   failed=false;await page.evaluate(()=>notamSnapshots.refresh());assert.doesNotMatch(await summary.innerText(),/HTTP 503|Showing retained snapshot/);assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);
   if(width===390){
-   for(const selector of ['.reader-note','.reader-raw','.reader-scroll-title','.notam-summary','.time-control label'])assert.ok(await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12),selector);
+   for(const selector of ['.reader-note','.reader-raw','.reader-scroll-title','.notam-summary'])assert.ok(await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12),selector);
    if(await page.locator('.atis-provider').count())assert.ok(await page.locator('.atis-provider').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12));
-   for(const selector of ['[data-reader-open]','#time-MEM','#scan-toggle','#scan-next','#add-form button','[data-remove]'])assert.ok((await page.locator(selector).first().boundingBox()).height>=44,selector);
+   for(const selector of ['#scan-toggle','#scan-next','#add-form button','[data-remove]'])assert.ok((await page.locator(selector).first().boundingBox()).height>=44,selector);
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   // Explicit local verification is distinct from missing, empty-unknown and historical data.

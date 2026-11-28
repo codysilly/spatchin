@@ -60,7 +60,7 @@ test('accepted and deployed synthetic NMS bytes reach the root dashboard and SCA
         assert.match(await summary.innerText(), /Retrieved: 2026-01-02 13:03 UTC/);
         assert.match(await summary.innerText(), /Coverage UNKNOWN/);
         assert.match(await summary.innerText(), /Freshness: STALE/);
-        assert.match(await summary.innerText(), /LOCAL_FORMAT text unavailable/);
+        assert.match(await summary.innerText(), /notices lack displayable LOCAL_FORMAT text/);assert.equal(await summary.locator('.local-unavailable').count(),0);
         const text = 'SYNTHETIC RWY 18L lighting report\r\nSECOND ORIGINAL LINE\rTHIRD';
         assert.ok((await summary.locator('.reader-raw').allTextContents()).includes(text));
         await page.locator('[data-reader-open="KMEM-18L"]').click();

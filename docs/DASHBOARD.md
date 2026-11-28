@@ -146,3 +146,7 @@ Card headers use 9 px top padding, a 4 px text-row gap and 8 px clearance before
 ## SPA-124 fourth UI pass
 
 NOTAM text remains LOCAL_FORMAT only. If usable alternative-format text exists but no usable LOCAL_FORMAT text, the individual placeholder is omitted. The reader retains all records and reference counts, with one aggregate notice explaining omitted text. Empty/no-usable-text records retain a warning. Snapshot reload remains same-origin, not a provider request. TAF range selection evaluates existing decoded wind logic over prevailing intervals and includes overlapping TEMPO/PROB alternatives with time ranges. BECMG transitions and gaps must not show a fabricated prevailing wind; exact time selection still uses the existing instant logic. Full retrieval date and coverage/freshness provenance remain available in expanded NOTAM view.
+
+## SPA-126 fifth UI pass
+
+The draggable forecast timeline and exact UTC time control remain available for valid forecasts. Current returns the selected airport to its observed METAR wind; the existing forecast uncertainty and validity checks remain. NOTAM lists display only nonblank LOCAL_FORMAT text, with a single counted warning for records without displayable text, including empty OTHER:ICAO representations. Runway counts still include every matching record; absence of displayed text does not establish absence of NOTAMs.
