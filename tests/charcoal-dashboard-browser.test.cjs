@@ -35,7 +35,10 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
    wdir:150,wspd:6,wgst:null,fltCat:'VFR',rawOb:'SYNTHETIC KMEM 10SM CLR — layout test only'}]
  }}));
  await context.route('**/data/notams.json*',route=>route.fulfill({json:{
-  retrieved_utc:now.toISOString(),airports:{KMEM:{completeness:'UNKNOWN',notices:[]}}
+  retrieved_utc:now.toISOString(),airports:{KMEM:{completeness:'UNKNOWN',notices:[
+   {number:'1/1',text:'SYNTHETIC RWY 09/27/18C/18L/18R/36C/36L/36R',formatted_texts:[{type:'LOCAL_FORMAT',text:'SYNTHETIC RWY 09/27/18C/18L/18R/36C/36L/36R'}]},
+   ...Array.from({length:5},(_,i)=>({number:'1/'+(i+2),text:'SYNTHETIC RWY 27',formatted_texts:[{type:'OTHER:ICAO',text:''}]}))
+  ]}}
  }}));
  try{
   await page.goto(base+'/dashboard/');
@@ -107,6 +110,30 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   const raw=await mem.locator('.metar-raw').evaluate(el=>({size:parseFloat(getComputedStyle(el).fontSize),line:parseFloat(getComputedStyle(el).lineHeight)}));
   assert.equal(raw.size,15);assert.ok(Math.abs(raw.line/raw.size-1.3)<.01);
   assert.equal(await mem.locator('.runway-row').count(),8);
+  const metrics=await mem.locator('.runway-row').evaluateAll(rows=>rows.map(row=>{
+   const b=row.querySelector('[data-reader-open]'),s=getComputedStyle(b),r=row.getBoundingClientRect(),br=b.getBoundingClientRect();
+   return {height:r.height,button:br.height,width:br.width,pad:[s.paddingTop,s.paddingBottom,s.paddingLeft,s.paddingRight],
+    center:Math.abs((r.top+r.bottom-br.top-br.bottom)/2),cells:[...row.cells].map(td=>({align:getComputedStyle(td).verticalAlign,pad:getComputedStyle(td).paddingTop})),textOverflow:b.scrollWidth-b.clientWidth};
+  }));
+  for(const m of metrics){
+   assert.ok(m.button>=24&&m.button<=30&&m.width>=24,JSON.stringify(m));
+   assert.deepEqual(m.pad,['3px','3px','6px','6px']);
+   assert.ok(m.height-m.button>=6&&m.height-m.button<=8&&m.center<=1,JSON.stringify(m));
+   assert.ok(m.cells.every(td=>td.align==='middle'&&td.pad==='3px'));
+   assert.ok(m.textOverflow<=1,JSON.stringify(m));
+  }
+  await mem.locator('.rw-table').screenshot({path:'screenshots/pass5-runway-compact-'+width+'.png'});
+  const rw27=mem.locator('[data-reader-open="KMEM-27"]');
+  assert.equal(await rw27.innerText(),'NOTAMs (6)');
+  await rw27.focus();await page.keyboard.press('Enter');
+  const list=mem.locator('#reader-KMEM-27');
+  assert.equal(await list.locator('.reader-notice').count(),1);
+  assert.equal(await list.locator('.notam-format-note').count(),1);
+  assert.match(await list.locator('.notam-format-note').innerText(),/5 of 6 notices lack displayable LOCAL_FORMAT text/);
+  assert.equal(await list.locator('.local-unavailable').count(),0);
+  await mem.locator('.rw-table').screenshot({path:'screenshots/pass5-runway-expanded-'+width+'.png'});
+  await rw27.click();
+  assert.equal(await rw27.getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('.scan-title').innerText(),'SCAN');
   const sources=page.locator('details.sources');
   assert.equal(await sources.getAttribute('open'),null);

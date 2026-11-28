@@ -29,7 +29,7 @@ function mountInVM(context,dependencies=[]){
  return vm.runInContext("'use strict';("+source+")({"+bindings.join(',')+"})",context,{filename:'app.js'});
 }
 const readonly=['AirportCatalog','AirportMetadata','NotamReader','NotamSnapshots','SPATCHIN_SYNTHETIC_PREVIEW',
- 'metars','loading','forecastReader','forecastTimeline','tafData','notamTransport','notamSnapshots',
+ 'metars','loading','forecastReader','forecastTimeline','forecastModel','observedSelection','tafData','notamTransport','notamSnapshots',
  'render','save','ends','icao','diagramHeader','metarBadge','refresh','refreshAtis','refreshRunways','windLabel','runwayBearingLabel'];
 const writable=['airports','runwayData','atisData','atisRetrieved'];
 async function installDashboardProbe(page,origin){
