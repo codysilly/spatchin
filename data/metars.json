@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-11-28T21:10:39.182794Z",
+  "updated_utc": "2026-11-28T21:20:39.030325Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1003,21 +1003,21 @@
     },
     {
       "icaoId": "KDEN",
-      "receiptTime": "2026-11-28T21:08:15.400Z",
-      "obsTime": 1795899840,
-      "reportTime": "2026-11-28T21:04:00.000Z",
-      "temp": 2.2,
-      "dewp": -2.2,
+      "receiptTime": "2026-11-28T21:14:25.314Z",
+      "obsTime": 1795900260,
+      "reportTime": "2026-11-28T21:11:00.000Z",
+      "temp": 1.1,
+      "dewp": -1.7,
       "wdir": 360,
-      "wspd": 36,
+      "wspd": 28,
       "wgst": 52,
-      "visib": 4,
-      "altim": 1009.2,
+      "visib": 2,
+      "altim": 1009.6,
       "qcField": 12,
       "wxString": "-SN BR",
       "precip": 0.005,
       "metarType": "SPECI",
-      "rawOb": "SPECI KDEN 282104Z 36036G52KT 4SM -SN BR SCT020 BKN034 BKN060 OVC130 02/M02 A2980 RMK AO2 PK WND 36052/2104 SNB01 PRESRR P0000 T00221022 $",
+      "rawOb": "SPECI KDEN 282111Z 36028G52KT 2SM R35L/5000VP6000FT -SN BR BKN020 BKN029 OVC045 01/M02 A2981 RMK AO2 PK WND 36052/2104 TWR VIS 2 1/2 SNB01 P0000 T00111017 $",
       "lat": 39.8466,
       "lon": -104.6562,
       "elev": 1656,
@@ -1025,23 +1025,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "SCT",
+          "cover": "BKN",
           "base": 2000
         },
         {
           "cover": "BKN",
-          "base": 3400
-        },
-        {
-          "cover": "BKN",
-          "base": 6000
+          "base": 2900
         },
         {
           "cover": "OVC",
-          "base": 13000
+          "base": 4500
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KDFW",
@@ -3713,29 +3709,31 @@
     },
     {
       "icaoId": "KSMF",
-      "receiptTime": "2026-11-28T20:56:29.704Z",
-      "obsTime": 1795899180,
-      "reportTime": "2026-11-28T21:00:00.000Z",
+      "receiptTime": "2026-11-28T21:12:03.903Z",
+      "obsTime": 1795900080,
+      "reportTime": "2026-11-28T21:08:00.000Z",
       "temp": 13.3,
-      "dewp": 11.1,
-      "wdir": 160,
-      "wspd": 4,
+      "dewp": 10.6,
+      "wdir": 190,
+      "wspd": 5,
       "visib": 2,
       "altim": 1016,
-      "slp": 1015.7,
       "qcField": 4,
-      "presTend": -2.4,
-      "metarType": "METAR",
-      "rawOb": "METAR KSMF 282053Z 16004KT 2SM BKN007 13/11 A3000 RMK AO2 SFC VIS 10 PRESFR SLP157 T01330111 55024",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSMF 282108Z 19005KT 2SM SCT007 OVC010 13/11 A3000 RMK AO2 SFC VIS 10 T01330106",
       "lat": 38.7007,
       "lon": -121.5948,
       "elev": 7,
       "name": "Sacramento Intl, CA, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 700
+        },
+        {
+          "cover": "OVC",
+          "base": 1000
         }
       ],
       "fltCat": "IFR"
