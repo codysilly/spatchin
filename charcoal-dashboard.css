@@ -130,11 +130,12 @@ button:hover{background:#243034}
 .time-control{margin:0 0 13px;gap:10px;flex-wrap:wrap}
 .time-control label{font:400 13px/1.2 var(--font-ui,"Overpass",sans-serif);color:var(--muted)}
 .time-control select{font:400 13px/1.2 var(--font-data,"Inconsolata",monospace);padding:5px 8px;border:1px solid var(--line);max-width:100%;background:var(--panel2)}
-.runways{padding:0 0 9px}
+.runways{padding:0 0 9px;container-type:inline-size}
 .rw-table{width:100%;table-layout:fixed;border-collapse:collapse;font:400 16px/1.2 var(--font-data,"Inconsolata",monospace)}
 .rw-table>thead>tr>th{padding:7px 1px 9px;color:var(--amber);font:800 12px/1 var(--font-ui,"Overpass",sans-serif);letter-spacing:.1em;vertical-align:bottom}
 .rw-table>thead>tr>th:nth-child(1){width:12%}
-.rw-table>thead>tr>th:nth-child(2){width:max(12%,6em)}
+.rw-table>thead>tr>th:nth-child(2){width:6em}
+@container (min-width:600px){.rw-table>thead>tr>th:nth-child(2){width:12%}}
 .rw-table>thead>tr>th:nth-child(3){width:20%}
 .rw-table>thead>tr>th:nth-child(4){width:auto}
 .rw-table>tbody>.runway-row>td{padding:3px 1px;vertical-align:middle;overflow-wrap:normal;border-bottom:1px solid var(--line);font-family:var(--font-data,"Inconsolata",monospace);font-size:16px}
@@ -209,7 +210,7 @@ footer{border-color:var(--line);color:var(--muted)}
 
 
   .airport-diagram{width:68px}
-  /* Head/Tail uses the same base spacing at narrow widths. */
+  @container (min-width:500px){.rw-table>thead>tr>th:nth-child(2){width:12%}}
   .rw-table>thead>tr>th:nth-child(3){width:18%}
   .rw-table>thead>tr>th:nth-child(4){width:auto}
 }

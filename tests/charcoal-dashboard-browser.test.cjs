@@ -125,11 +125,11 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   assert.ok(metrics.every(m=>Math.abs(m.width-metrics[0].width)<1),'uniform NOTAM buttons');
   const columnsGeometry=await mem.locator('.rw-table').evaluate(table=>{
    const [a,b,c,d]=[...table.tHead.rows[0].cells].map(el=>el.getBoundingClientRect());
-   return {first:b.left-a.left,second:c.left-b.left,width:table.getBoundingClientRect().width,third:d.left-c.left,headOverflow:table.tHead.rows[0].cells[1].scrollWidth-table.tHead.rows[0].cells[1].clientWidth};
+   return {first:b.left-a.left,second:c.left-b.left,width:table.getBoundingClientRect().width,third:d.left-c.left,headOverflow:table.tHead.rows[0].cells[1].scrollWidth-table.tHead.rows[0].cells[1].clientWidth,headFont:parseFloat(getComputedStyle(table.tHead.rows[0].cells[1]).fontSize)};
   });
   assert.ok(Math.abs(columnsGeometry.first-columnsGeometry.width*.12)<2,JSON.stringify(columnsGeometry));
   assert.ok(columnsGeometry.second<columnsGeometry.width*.31,JSON.stringify(columnsGeometry));
-  assert.ok(columnsGeometry.second>=columnsGeometry.first-2&&columnsGeometry.headOverflow<=1,JSON.stringify(columnsGeometry));
+  assert.ok(Math.abs(columnsGeometry.second-Math.max(columnsGeometry.first,6*columnsGeometry.headFont))<=2&&columnsGeometry.headOverflow<=1,JSON.stringify(columnsGeometry));
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass6-runway-compact-'+width+'.png'});
   const rw27=mem.locator('[data-reader-open="KMEM-27"]');
   assert.equal(await rw27.innerText(),'NOTAMs (6)');
