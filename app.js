@@ -271,6 +271,12 @@ function forecastModel(code,m){
  const state=forecast?(rangeMode?forecastTimeline.selectRange(report,chosenRange):forecastTimeline.select(report,at)):null;
  return {report,available:Boolean(available),bounds,observed,forecast,at,state,ranges,chosenRange,rangeMode};
 }
+// Compact UTC display; decoded north is normalized to zero internally.
+function forecastWindCode(w){
+ const digits=(n,width)=>String(n).padStart(width,'0');
+ const direction=w.speed===0?'000':w.variable||!Number.isFinite(w.direction)?'VRB':digits(w.direction===0?360:w.direction,3);
+ return direction+digits(w.speed,2)+(Number.isFinite(w.gust)&&w.gust>0?'G'+digits(w.gust,2):'')+'KT';
+}
 function timeControl(code,m,model){
  if(!model.available)return '';
  const at=Number.isFinite(model.at)?model.at:forecastTimeline.initialTime(model.report);
@@ -291,17 +297,18 @@ function timeControl(code,m,model){
   '" max="'+esc(forecastTimeline.localInput(range.end-60000))+'" step="60"></div>';
  if(model.forecast){
   const state=model.state;
-  const resultLabel=state?.status==='available'?'TAF FORECAST':state?.status==='transition'?
-   'BECMG TRANSITION':state?.status==='expired'?'NO LONGER VALID':
-   state?.status==='stale'?'TAF STALE':'FORECAST WIND UNAVAILABLE';
-  const wind=state?.wind?windLabel(state.wind):'Wind components unavailable';
-  const notes=(state?.notes||[]).map(esc).join(' · ');
+  const compactTime=forecastTimeline.stamp(at).slice(5).replace('-','/');
+  const selectedTime=model.rangeMode?forecastTimeline.rangeLabel(model.chosenRange):compactTime;
+  const wind=state?.wind?forecastWindCode(state.wind):'Wind unavailable';
+  const notes=[...(state?.notes||[])];
+  if(state?.status==='transition'&&!notes.some(n=>n.includes('BECMG')))notes.push('BECMG transition');
+  if(state?.status==='expired'&&!notes.length)notes.push('TAF no longer valid');
+  if(state?.status==='stale'&&!notes.length)notes.push('TAF stale');
+  if(state?.wind?.variable)notes.push('Variable wind; verify runway components');
   const bearing=runwayBasis(code).startsWith('Wind components unavailable')?runwayBasis(code):'';
-  result+='<div class="forecast-summary" role="status"><strong>'+resultLabel+
-   ' · '+(model.rangeMode?esc(forecastTimeline.rangeLabel(model.chosenRange)):time)+'</strong><div>'+esc(wind)+(notes?' · '+notes:'')+
-   '</div><div>'+(bearing?esc(bearing)+' · ':'')+'Issued '+esc(forecastTimeline.stamp(forecastTimeline.time(model.report.issueTime)))+
-   ' · Snapshot '+esc(utc(tafData?.updated_utc))+'</div>'+
-   '<div>Forecast is not an observation. TEMPO/PROB winds are alternatives, not prevailing.</div></div>';
+  if(bearing)notes.push(bearing);
+  result+='<div class="forecast-summary" role="status"><strong>TAF '+esc(selectedTime)+' • '+esc(wind)+'</strong>'+
+   [...new Set(notes)].map(note=>'<div class="forecast-warning">'+esc(note)+'</div>').join('')+'</div>';
  }
  return result;
 }
