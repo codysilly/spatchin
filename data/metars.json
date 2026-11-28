@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-11-28T18:10:38.759761Z",
+  "updated_utc": "2026-11-28T18:20:38.336859Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -552,25 +552,19 @@
     },
     {
       "icaoId": "KBTV",
-      "receiptTime": "2026-11-28T17:58:12.266Z",
-      "obsTime": 1795888440,
-      "reportTime": "2026-11-28T18:00:00.000Z",
-      "temp": 5.6,
+      "receiptTime": "2026-11-28T18:18:04.637Z",
+      "obsTime": 1795889640,
+      "reportTime": "2026-11-28T18:14:00.000Z",
+      "temp": 6.1,
       "dewp": 5,
-      "wdir": 190,
-      "wspd": 6,
+      "wdir": 180,
+      "wspd": 5,
       "visib": 2,
-      "altim": 997,
-      "slp": 997.3,
+      "altim": 997.4,
       "qcField": 4,
       "wxString": "BR",
-      "presTend": 0.6,
-      "maxT": 6.1,
-      "minT": 5,
-      "precip": 0.02,
-      "pcp6hr": 0.06,
-      "metarType": "METAR",
-      "rawOb": "METAR KBTV 281754Z 19006KT 2SM BR FEW007 OVC025 06/05 A2944 RMK AO2 RAE47 SLP973 P0002 60006 T00560050 10061 20050 53006",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBTV 281814Z 18005KT 2SM BR FEW006 BKN032 OVC040 06/05 A2945 RMK AO2 VIS 2V4 T00610050",
       "lat": 44.4682,
       "lon": -73.1499,
       "elev": 101,
@@ -579,11 +573,15 @@
       "clouds": [
         {
           "cover": "FEW",
-          "base": 700
+          "base": 600
+        },
+        {
+          "cover": "BKN",
+          "base": 3200
         },
         {
           "cover": "OVC",
-          "base": 2500
+          "base": 4000
         }
       ],
       "fltCat": "IFR"
@@ -929,7 +927,7 @@
     },
     {
       "icaoId": "KCPR",
-      "receiptTime": "2026-11-28T18:10:03.190Z",
+      "receiptTime": "2026-11-28T18:10:06.403Z",
       "obsTime": 1795889220,
       "reportTime": "2026-11-28T18:07:00.000Z",
       "temp": -1.1,
@@ -3553,7 +3551,7 @@
     },
     {
       "icaoId": "KSAN",
-      "receiptTime": "2026-11-28T17:54:10.715Z",
+      "receiptTime": "2026-11-28T18:14:30.327Z",
       "obsTime": 1795888260,
       "reportTime": "2026-11-28T18:00:00.000Z",
       "temp": 20.6,
@@ -3563,18 +3561,23 @@
       "visib": "10+",
       "altim": 1016.3,
       "slp": 1016.3,
-      "qcField": 4,
+      "qcField": 5,
       "presTend": 1.2,
       "maxT": 21.1,
       "minT": 12.2,
       "metarType": "METAR",
-      "rawOb": "METAR KSAN 281751Z 00000KT 10SM CLR 21/04 A3001 RMK AO2 SLP163 T02060039 10211 20122 53012",
+      "rawOb": "METAR KSAN 281751Z COR 00000KT 10SM OVC250 21/04 A3001 RMK AO2 SLP163 T02060039 10211 20122 53012",
       "lat": 32.7364,
       "lon": -117.1973,
       "elev": 3,
       "name": "San Diego Intl Arpt, CA, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "OVC",
+      "clouds": [
+        {
+          "cover": "OVC",
+          "base": 25000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -4020,7 +4023,7 @@
     },
     {
       "icaoId": "KSTL",
-      "receiptTime": "2026-11-28T17:54:08.354Z",
+      "receiptTime": "2026-11-28T18:16:06.935Z",
       "obsTime": 1795888260,
       "reportTime": "2026-11-28T18:00:00.000Z",
       "temp": 11.1,
@@ -4030,17 +4033,26 @@
       "visib": "10+",
       "altim": 1009.9,
       "slp": 1010.2,
-      "qcField": 14,
+      "qcField": 13,
       "maxT": 11.1,
       "minT": 0,
       "metarType": "METAR",
-      "rawOb": "METAR KSTL 281751Z AUTO 26004KT 10SM CLR 11/02 A2982 RMK AO2 SLP102 T01110022 10111 20000 50000 $",
+      "rawOb": "METAR KSTL 281751Z COR 26004KT 10SM FEW150 BKN250 11/02 A2982 RMK AO2 SLP102 T01110022 10111 20000 50000 $",
       "lat": 38.7525,
       "lon": -90.3734,
       "elev": 163,
       "name": "St Louis/Lambert Intl, MO, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 15000
+        },
+        {
+          "cover": "BKN",
+          "base": 25000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
