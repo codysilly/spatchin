@@ -72,19 +72,25 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass5-forecast-current-'+width+'.png'});
   await page.fill('#forecast-date-MEM',fmt(now));
   assert.equal(await mem.locator('.forecast-table').count(),1);
-  assert.match(await mem.locator('.forecast-summary').innerText(),/TAF FORECAST/);
-  assert.match(await mem.locator('.forecast-summary').innerText(),/270° \/ 12G18KT/);
+  assert.match(await mem.locator('.forecast-summary').innerText(),/TAF \d{2}\/\d{2} \d{2}:\d{2}Z • /);
+  const summary=mem.locator('.forecast-summary');
+  assert.equal(await summary.innerText(),'TAF '+fmt(now).slice(5).replace('-','/').replace('T',' ')+'Z • 27012G18KT');
+  assert.equal(await summary.locator('.forecast-warning').count(),0);
+  assert.doesNotMatch(await summary.innerText(),/Issued|Snapshot|Forecast is not an observation/);
+  await summary.screenshot({path:'screenshots/pass6-forecast-'+width+'.png'});
   const projected=await mem.locator('.runway-row').first().locator('td').nth(1).innerText();
   assert.notEqual(projected,observed);
   assert.equal(await current.getAttribute('aria-pressed'),'false');
   // Preserve range model regression independently of the removed UI.
   await page.evaluate(()=>{const report=tafData.tafs.find(r=>r.icaoId==='KMEM');const range=forecastTimeline.ranges(report)[1];observedSelection.set('MEM','taf-range:'+new Date(range.start).toISOString());render();});
-  assert.match(await mem.locator('.forecast-summary').innerText(),/090° \/ 10KT/);
+  assert.match(await mem.locator('.forecast-summary').innerText(),/09010KT/);
   assert.match(await mem.locator('.forecast-summary').innerText(),/TEMPO/);
   assert.match(await mem.locator('.forecast-summary').innerText(),/PROB 30%/);
+  assert.ok(await summary.locator('.forecast-warning').count()>=2);
+  await summary.screenshot({path:'screenshots/pass6-forecast-uncertain-'+width+'.png'});
   assert.match((await mem.locator('.forecast-alt').allTextContents()).join(' '),/TEMPO \d{2}\//);
   await page.fill('#forecast-date-MEM',fmt(fmAt+5*60000));
-  assert.match(await mem.locator('.forecast-summary').innerText(),/090° \/ 10KT/);
+  assert.match(await mem.locator('.forecast-summary').innerText(),/09010KT/);
   await page.fill('#forecast-date-MEM',fmt(tempoAt+5*60000));
   assert.match(await mem.locator('.forecast-summary').innerText(),/TEMPO/);
   assert.match(await mem.locator('.forecast-alt').first().innerText(),/TEMPO/);
@@ -93,7 +99,7 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   await page.locator('#forecast-slider-MEM').evaluate(el=>{
    el.value='2';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
   });
-  assert.match(await mem.locator('.forecast-summary').innerText(),/TAF FORECAST/);
+  assert.match(await mem.locator('.forecast-summary').innerText(),/TAF \d{2}\/\d{2} \d{2}:\d{2}Z • /);
   await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass5-forecast-selected-'+width+'.png'});
   await current.focus();await page.keyboard.press('Enter');
   assert.equal(await current.getAttribute('aria-pressed'),'true');

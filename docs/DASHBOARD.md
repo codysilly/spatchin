@@ -150,3 +150,7 @@ NOTAM text remains LOCAL_FORMAT only. If usable alternative-format text exists b
 ## SPA-126 fifth UI pass
 
 The draggable forecast timeline and exact UTC time control remain available for valid forecasts. Current returns the selected airport to its observed METAR wind; the existing forecast uncertainty and validity checks remain. NOTAM lists display only nonblank LOCAL_FORMAT text, with a single counted warning for records without displayable text, including empty OTHER:ICAO representations. Runway counts still include every matching record; absence of displayed text does not establish absence of NOTAMs.
+
+## SPA-127 sixth UI pass
+
+The selected forecast summary uses a compact UTC timestamp and decoded aviation wind notation. Applicable uncertainty, unavailable and bearing warnings remain visible, and alternate wind components remain separate from prevailing components. Raw TAF text, validity, calculations and source data are unchanged.

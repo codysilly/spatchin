@@ -98,3 +98,7 @@ NOTAM shares the 15px Inconsolata weather panel design. The airport disclosure s
 ## SPA-126 fifth UI pass
 
 The forecast dropdown and validity caption are removed. The forecast timeline and exact UTC selector retain existing validity limits; Current resets the selected airport to METAR wind. Runway buttons use 3px vertical and 6px horizontal padding with a 24px minimum target; rows use 3px vertical padding and centered content. Missing LOCAL_FORMAT records are counted in one warning per list instead of placeholder articles. Original records, reference counts and source strings remain intact.
+
+## SPA-127 sixth UI pass
+
+Runway NOTAM buttons use a common 112px width, constrained by the column width, with existing compact padding. The RWY column remains 12% in the charcoal dashboard; Head/Tail uses a supported fixed 6em width on narrow cards and the same 12% width as RWY when the card has enough room. Fixed-layout table algorithms do not reliably resolve mixed-unit max() widths. Cross moves left without changing the RWY-to-Head/Tail position. The normal forecast summary is one line: `TAF MM/DD HH:MMZ • DDDSSGggKT`. Additional lines are reserved for applicable uncertainty or unavailable warnings.
