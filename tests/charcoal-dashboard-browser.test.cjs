@@ -357,9 +357,11 @@ for(const width of [1440,390])test('current diagram links on the production root
     const row=el.closest('.airport-name-row'),name=row.querySelector('.name');
     const nameBox=name.getBoundingClientRect(),linkBox=el.getBoundingClientRect(),arrow=el.querySelector('span').getBoundingClientRect();
     const range=document.createRange();range.selectNodeContents(name);
-    return {gap:linkBox.left-nameBox.right,arrowOffset:arrow.left-linkBox.left,extraNameWidth:nameBox.right-range.getBoundingClientRect().right,linkWidth:linkBox.width,alignment:getComputedStyle(row).justifyContent};
+    const rowBox=row.getBoundingClientRect(),style=getComputedStyle(row);
+    return {gap:linkBox.left-nameBox.right,arrowOffset:arrow.left-linkBox.left,extraNameWidth:nameBox.right-range.getBoundingClientRect().right,linkWidth:linkBox.width,rowStartOffset:nameBox.left-rowBox.left,alignment:style.justifyContent};
    });
-   assert.ok(Math.abs(spacing.gap-4)<1&&Math.abs(spacing.arrowOffset)<1&&spacing.extraNameWidth<1&&spacing.linkWidth===24&&spacing.alignment==='flex-start',JSON.stringify({code,...spacing}));
+   // Test actual start alignment, independent of Chromium's CSS keyword serialization.
+   assert.ok(Math.abs(spacing.gap-4)<1&&Math.abs(spacing.arrowOffset)<1&&spacing.extraNameWidth<1&&spacing.linkWidth===24&&Math.abs(spacing.rowStartOffset)<1,JSON.stringify({code,...spacing}));
   }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   mkdirSync('screenshots',{recursive:true});
