@@ -182,10 +182,10 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 .airport-head.category-unavailable{--airport-category-color:var(--muted)}
 .airport-head .icao{color:var(--airport-category-color,var(--text))}
 .airport-head .airport-actions{grid-row:1;align-self:start}
-.airport-head .airport-name-row{grid-column:2 / -1;grid-row:2;display:flex;align-items:center;min-width:0;gap:2px}
+.airport-head .airport-name-row{grid-column:2 / -1;grid-row:2;display:flex;align-items:center;justify-content:flex-start;min-width:0;gap:4px}
 .airport-head .airport-name-row .name{width:auto;flex:0 1 auto;min-width:0}
 .airport-head .airport-name-row .airport-diagram{position:static;flex:none;width:24px;max-width:none;padding:0}
-.airport-head .airport-name-row .airport-diagram a{display:grid;place-items:center;min-width:24px;min-height:24px;width:24px;height:24px;font-size:14px}
+.airport-head .airport-name-row .airport-diagram a{display:grid;place-items:center start;justify-content:start;min-width:24px;min-height:24px;width:24px;height:24px;font-size:14px}
 .airport-head .airport-name-row .diagram-historical a{color:var(--amber)}
 .airport-content[hidden]{display:none!important}
 .airport:has(>.airport-content[hidden]){align-self:start}
@@ -205,7 +205,7 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 .airport-head .icao{cursor:inherit}
 .airport-head .airport-actions{grid-column:3;grid-row:1 / span 2;align-self:start;justify-self:end;margin:0 -8px 0 0}
 .airport-head .airport-remove{display:flex;justify-content:flex-end;align-items:flex-start;padding:0 2px 0 0;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}
-.airport-head .airport-name-row{grid-column:2;grid-row:2;align-items:center;gap:2px}
+.airport-head .airport-name-row{grid-column:2;grid-row:2;align-items:center;justify-content:flex-start;gap:4px}
 .airport-head .airport-name-row .airport-diagram a{height:20px;min-height:20px}
 .airport-head .airport-name-row .name{cursor:inherit}
 .airport-category-tooltip{position:absolute;top:100%;left:0;z-index:5;max-width:min(240px,100%);width:max-content;white-space:normal;overflow-wrap:anywhere;padding:4px 6px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:12px/1.25 var(--font-ui,Arial,sans-serif);visibility:hidden;pointer-events:none}
