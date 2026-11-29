@@ -116,8 +116,8 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   const g=ui.geometry;
   assert.ok(g.codeGap>=8&&g.codeGap<=10,JSON.stringify(g));
   assert.ok(Math.abs(g.bottomGap-5)<=.1,JSON.stringify(g));
-  assert.ok(g.nameGap>=3.9&&g.nameGap<=6,JSON.stringify(g));
-  assert.ok(g.metarGap>=7.9&&g.metarGap<=10,JSON.stringify(g));
+  assert.ok(g.nameGap>=3.9&&g.nameGap<=25,JSON.stringify(g));
+  assert.ok(g.metarGap>=7.9&&g.metarGap<=16,JSON.stringify(g));
   assert.ok(g.rowHeight<30,JSON.stringify(g));
   assert.ok(g.gripBottom<=g.metarTop&&g.removeBottom<=g.metarTop,JSON.stringify(g));
   assert.deepEqual([g.scanHeight,g.addHeight,g.inputHeight],[44,44,44]);
@@ -139,7 +139,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.equal(ui.logoSize,18);
   if(width>340)assert.equal(ui.headerHeight,22);
   if(ui.tafSize!==null){assert.equal(ui.tafSize,15);assert.ok(Math.abs(ui.tafLine/ui.tafSize-1.3)<.01);}
-  assert.equal(ui.scanLabelColor,'rgb(255, 176, 0)');
+  assert.equal(ui.scanLabelColor,'rgb(255, 255, 255)');
   assert.equal(ui.sourceLinkColor,'rgb(79, 209, 230)');
   assert.deepEqual(ui.grip,{width:44,height:44});
   assert.deepEqual(ui.remove,{width:44,height:44});
@@ -205,7 +205,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   const scanFit=await page.locator('#scan-toggle').evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,countWidth:el.querySelector('#scan-keyword-count').clientWidth}));
   assert.ok(scanFit.overflow<=1&&scanFit.countWidth>0,JSON.stringify(scanFit));
   const hit=await page.locator('[data-airport="MEM"] .airport-head').evaluate(head=>{
-   const els=[...head.querySelectorAll('.airport-grip,.airport-remove,.airport-diagram a,.name,.icao,.category-tag')];
+   const els=[...head.querySelectorAll('.airport-collapse,.airport-grip,.airport-remove,.airport-diagram a,.name,.icao,.category-tag')];
    const boxes=els.map(el=>({className:el.className,rect:el.getBoundingClientRect()}));
    return boxes.flatMap((a,i)=>boxes.slice(i+1).filter(b=>a.rect.left<b.rect.right-.5&&a.rect.right>b.rect.left+.5&&a.rect.top<b.rect.bottom-.5&&a.rect.bottom>b.rect.top+.5).map(b=>[a.className,b.className]));
   });

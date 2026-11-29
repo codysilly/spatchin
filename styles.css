@@ -170,3 +170,30 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 
 /* NOTAM advisory text, not status warnings. */
 .notam-summary .reader-notice .reader-raw,.inline-reader .reader-notice .reader-raw{color:#fff}
+
+/* UI10: compact airport identity, whole-card disclosure and aligned reloads. */
+.airport-head{grid-template-columns:44px minmax(0,1fr) auto;grid-template-rows:44px min-content}
+.airport-top-row{align-self:center}
+.airport-head .airport-collapse{grid-column:1;grid-row:1;display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;border:1px solid transparent;background:transparent;color:var(--airport-category-color,var(--text));cursor:pointer}
+.airport-collapse[aria-expanded="true"] svg{transform:rotate(90deg)}
+.airport-head:has(.category-vfr){--airport-category-color:var(--flight-vfr)}
+.airport-head:has(.category-mvfr){--airport-category-color:var(--flight-mvfr)}
+.airport-head:has(.category-ifr){--airport-category-color:var(--flight-ifr)}
+.airport-head:has(.category-lifr){--airport-category-color:var(--flight-lifr)}
+.airport-head:has(.category-unavailable){--airport-category-color:var(--muted)}
+.airport-head .icao{color:var(--airport-category-color,var(--text))}
+.airport-head .airport-actions{grid-row:1;align-self:start}
+.airport-head .airport-actions .airport-grip{grid-column:auto;grid-row:auto;margin:0;flex:none}
+.airport-head .airport-name-row{grid-column:2 / -1;grid-row:2;display:flex;align-items:center;min-width:0;gap:2px}
+.airport-head .airport-name-row .name{width:auto;flex:0 1 auto;min-width:0}
+.airport-head .airport-name-row .airport-diagram{position:static;flex:none;width:24px;max-width:none;padding:0}
+.airport-head .airport-name-row .airport-diagram a{display:grid;place-items:center;min-width:24px;min-height:24px;width:24px;height:24px;font-size:14px}
+.airport-head .airport-name-row .diagram-historical a{color:var(--amber)}
+.airport-content[hidden]{display:none!important}
+.airport:has(>.airport-content[hidden]){align-self:start}
+.metar-panel:has(.weather-reload),.taf:has(.weather-reload),.atis:has(.weather-reload){position:relative}
+.metar-panel .weather-copy:has(>.weather-reload),.taf .taf-copy:has(>.weather-reload){position:static;min-height:34px;padding-right:44px}
+.metar-panel .weather-copy>.weather-reload,.taf .taf-copy>.weather-reload,.atis>.weather-reload,.notam-summary .notam-reload{position:absolute;float:none;right:4px;top:0;margin:0;width:44px;height:44px;min-height:44px}
+.atis:has(>.weather-reload) .atis-top{padding-right:44px;min-height:32px}
+.notam-summary.has-reload .notam-heading,.notam-summary.has-reload summary .notam-warning{padding-right:44px}
+.scan-title{color:#fff}
