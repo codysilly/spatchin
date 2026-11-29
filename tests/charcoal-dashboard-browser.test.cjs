@@ -589,3 +589,30 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  }finally{release();await context.close();}
 });
+
+for(const width of [1440,390])test('JFK GPS approach designators render on the production root at '+width+'px',async()=>{
+ const context=await browser.newContext({viewport:{width,height:1000}});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["JFK"]'));
+ const now=new Date().toISOString();
+ await context.route('**/data/atis.json?*',route=>route.fulfill({json:{
+  retrieved_utc:now,configured_airports:['KJFK'],airports:{KJFK:[
+   {airport:'KJFK',type:'combined',code:'K',time:'1751',updatedAt:now,datis:'SYNTHETIC ATIS. APPROACH IN USE RNAV GPS Z RY 13L, RNAV GPS X RY 22L. DEPG RY 13R. NOTAMS... RWY 04L OTS.'}
+  ]}
+ }}));
+ try{
+  await page.goto(base+'/');
+  const panel=page.locator('[data-airport="JFK"] .atis');
+  await page.waitForFunction(()=>document.querySelector('[data-airport="JFK"] .atis-value')?.textContent==='13L · 22L');
+  assert.deepEqual(await panel.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
+  assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['13L · 22L','13R']);
+  await panel.locator('summary').click();
+  assert.match(await panel.locator('.atis-raw').innerText(),/RNAV GPS Z RY 13L, RNAV GPS X RY 22L/);
+  assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+  assert.deepEqual(errors,[]);
+  mkdirSync('screenshots',{recursive:true});
+  await panel.screenshot({path:'screenshots/jfk-gps-atis-'+width+'.png'});
+ }finally{await context.close();}
+});
