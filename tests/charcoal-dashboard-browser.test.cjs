@@ -600,3 +600,164 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  }finally{release();await context.close();}
 });
+
+test('independent airport columns preserve order, disclosure, SCAN and reordering',async()=>{
+ const context=await browser.newContext({viewport:{width:1440,height:1400},hasTouch:true});
+ const page=await context.newPage(),errors=[],external=[],loops=[];
+ const initial=['ORD','JFK','DTW','MEM','ATL','ORF'],stations=initial.map(code=>'K'+code),now=new Date();
+ let metarVersion=0;
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('console',message=>{if(/ResizeObserver loop/i.test(message.text()))loops.push(message.text());});
+ await context.addInitScript(order=>{if(localStorage.getItem('spatchin-airports')===null)localStorage.setItem('spatchin-airports',JSON.stringify(order));},initial);
+ await context.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin===base)return route.continue();
+  if(!/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname))external.push(url.href);
+  return route.abort();
+ });
+ await context.route('**/data/metars.json?*',route=>{
+  metarVersion++;
+  return route.fulfill({json:{updated_utc:now.toISOString(),metars:stations.map(icaoId=>({
+   icaoId,obsTime:Math.floor(now.getTime()/1000),wdir:150,wspd:6,fltCat:'VFR',
+   rawOb:'METAR '+icaoId+' SYNTHETIC UI13-'+icaoId.slice(1)+'-ONLY 15006KT 10SM CLR'+(icaoId==='KORD'&&metarVersion>1?' UI13-LONG '.repeat(80):'')
+  }))}});
+ });
+ await context.route('**/data/atis.json?*',route=>route.fulfill({json:{retrieved_utc:now.toISOString(),configured_airports:stations,airports:Object.fromEntries(stations.map(s=>[s,[{type:'combined',code:'Q',time:'0254',updatedAt:now.toISOString(),datis:'SYNTHETIC. LANDING RWY 18R. DEP EXP RWYS 36L. '+'SYNTHETIC ATIS TEST '.repeat(40)}]]))}}));
+ await context.route('**/data/notams.json*',route=>route.fulfill({json:{retrieved_utc:now.toISOString(),airports:Object.fromEntries(stations.map(s=>[s,{completeness:'UNKNOWN',notices:[{number:'1/1',text:'SYNTHETIC TEST NOTICE',formatted_texts:[{type:'LOCAL_FORMAT',text:'SYNTHETIC TEST NOTICE '.repeat(50)}]}]}]))}}));
+ const card=code=>page.locator('[data-airport="'+code+'"]');
+ const toggle=code=>card(code).locator('.airport-collapse').click();
+ const order=()=>page.locator('#cards > .airport').evaluateAll(els=>els.map(el=>el.dataset.airport));
+ const layout=async(columns,count=6)=>{
+  const handle=await page.waitForFunction(({columns,count})=>{
+   const root=document.querySelector('#cards'),style=getComputedStyle(root),r=root.getBoundingClientRect(),gap=parseFloat(style.rowGap);
+   const items=[...root.querySelectorAll(':scope > .airport')];
+   if(items.length!==count||style.gridTemplateColumns.split(' ').length!==columns||root.hasAttribute('data-masonry')!==(columns>1&&count>0))return false;
+   const boxes=items.map(el=>{const b=el.getBoundingClientRect();return {code:el.dataset.airport,left:b.left-r.left,top:b.top-r.top,right:b.right-r.left,bottom:b.bottom-r.top,height:b.height};});
+   const close=(a,b)=>Math.abs(a-b)<1;
+   if(!boxes.every((b,i)=>i<columns?close(b.top,0)&&(i===0?close(b.left,0):close(b.left,boxes[i-1].right+parseFloat(style.columnGap))):close(b.left,boxes[i-columns].left)&&close(b.top,boxes[i-columns].bottom+gap)))return false;
+   if(!close(r.height,boxes.length?Math.max(...boxes.map(b=>b.bottom)):0)||document.querySelector('.sources').getBoundingClientRect().top<r.bottom-1||document.querySelector('footer').getBoundingClientRect().top<r.bottom-1||document.documentElement.scrollWidth>innerWidth+1)return false;
+   return Object.fromEntries(boxes.map(b=>[b.code,b]));
+  },{columns,count});
+  const value=await handle.jsonValue();await handle.dispose();return value;
+ };
+ const unchanged=(before,after,codes)=>codes.forEach(code=>assert.ok(Math.abs(before[code].top-after[code].top)<1,code+' moved across columns'));
+ try{
+  await page.goto(base+'/');
+  await card('JFK').locator('.metar-raw').filter({hasText:'UI13-JFK-ONLY'}).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.deepEqual(await order(),initial);
+  const expanded=await layout(3);
+  await toggle('JFK');
+  const collapsed=await layout(3);
+  assert.ok(collapsed.ATL.top<expanded.ATL.top-1);
+  unchanged(expanded,collapsed,['MEM','ORF']);
+  mkdirSync('screenshots',{recursive:true});
+  await page.screenshot({path:'screenshots/ui13-independent-columns-1440.png',fullPage:true});
+  await toggle('JFK');
+  const restored=await layout(3);
+  assert.ok(restored.ATL.top>collapsed.ATL.top+1);
+  unchanged(collapsed,restored,['MEM','ORF']);
+  await card('ORD').locator('.atis-full summary').click();
+  const atis=await layout(3);
+  assert.ok(atis.MEM.top>restored.MEM.top+1);
+  unchanged(restored,atis,['ATL','ORF']);
+  await card('DTW').locator('.airport-notam-list > summary').click();
+  const notam=await layout(3);
+  assert.ok(notam.ORF.top>atis.ORF.top+1);
+  unchanged(atis,notam,['MEM','ATL']);
+  await card('JFK').locator('.runway-panel > summary').click();
+  const runway=await layout(3);
+  assert.ok(runway.ATL.top>notam.ATL.top+1);
+  unchanged(notam,runway,['MEM','ORF']);
+  await toggle('JFK');
+  const beforeRefresh=await layout(3);
+  await card('ORD').locator('[data-weather-reload="metar"]').click();
+  await card('ORD').locator('.metar-raw').filter({hasText:'UI13-LONG'}).waitFor();
+  const refreshed=await layout(3);
+  assert.ok(refreshed.MEM.top>beforeRefresh.MEM.top+1);
+  unchanged(beforeRefresh,refreshed,['ATL','ORF']);
+  assert.equal(await card('JFK').locator('.airport-collapse').getAttribute('aria-expanded'),'false');
+  assert.equal(await card('ORD').locator('.atis-full').getAttribute('open'),'');
+  assert.equal(await card('DTW').locator('.airport-notam-list').getAttribute('open'),'');
+  await page.locator('#scan-toggle').click();
+  await page.locator('#scan-terms').fill('UI13-JFK-ONLY');
+  await card('JFK').locator('mark[data-scan-match]').waitFor({state:'attached'});
+  await page.locator('#scan-next').click();
+  await layout(3);
+  assert.equal(await card('JFK').locator('.airport-collapse').getAttribute('aria-expanded'),'true');
+  assert.ok(await card('JFK').locator('mark.scan-current').first().evaluate(el=>{const b=el.getBoundingClientRect();return b.bottom>0&&b.top<innerHeight;}));
+  await page.locator('#scan-terms').fill('');
+  await page.locator('#scan-toggle').click();
+  await toggle('JFK');
+  await layout(3);
+  // Cross-column pointer reorder uses actual positions, with ATL below a collapsed JFK.
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const src=await card('ATL').locator('.icao').boundingBox(),dst=await card('ORD').locator('.icao').boundingBox();
+  assert.ok(src&&dst);
+  await page.mouse.move(src.x+src.width/2,src.y+src.height/2);
+  await page.mouse.down();
+  await page.mouse.move(dst.x+dst.width/2,dst.y+dst.height/2,{steps:12});
+  await page.locator('[data-airport="ORD"].is-drop-target').waitFor({state:'visible'});
+  await page.mouse.up();
+  const moved=['ATL','ORD','JFK','DTW','MEM','ORF'];
+  await layout(3);
+  assert.deepEqual(await order(),moved);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('spatchin-airports'))),moved);
+  // Keyboard reordering must still work without changing the saved-order contract.
+  await card('ATL').locator('.airport-head').press('ArrowRight');
+  const keyed=['ORD','ATL','JFK','DTW','MEM','ORF'];
+  await layout(3);
+  assert.deepEqual(await order(),keyed);
+  for(const [width,columns] of [[1121,3],[1120,2],[761,2],[760,1],[390,1],[1440,3]]){
+   await page.setViewportSize({width,height:1400});
+   await layout(columns);
+   assert.deepEqual(await order(),keyed);
+   if(width===1120||width===390)await page.screenshot({path:'screenshots/ui13-columns-'+width+'.png',fullPage:true});
+  }
+  await card('ORF').locator('.airport-remove').click();
+  await layout(3,5);
+  assert.deepEqual(await order(),keyed.slice(0,-1));
+  await page.locator('#iata').fill('ORF');
+  await page.locator('#add-form button').click();
+  await layout(3);
+  assert.deepEqual(await order(),keyed);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('spatchin-airports'))),keyed);
+  // Touch hit-testing on the calculated two-column layout.
+  await page.setViewportSize({width:1120,height:1400});
+  await layout(2);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const touchSrc=await card('ORD').locator('.icao').boundingBox(),touchDst=await card('ATL').locator('.icao').boundingBox();
+  assert.ok(touchSrc&&touchDst);
+  const sx=touchSrc.x+touchSrc.width/2,sy=touchSrc.y+touchSrc.height/2,dx=touchDst.x+touchDst.width/2,dy=touchDst.y+touchDst.height/2;
+  const client=await context.newCDPSession(page);
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sx,y:sy}]});
+  for(let i=1;i<=10;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:sx+(dx-sx)*i/10,y:sy+(dy-sy)*i/10}]});
+  await page.locator('[data-airport="ATL"].is-drop-target').waitFor({state:'visible'});
+  await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('spatchin-airports'))[0]==='ATL');
+  await layout(2);
+  assert.deepEqual(await order(),moved);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await layout(2);
+  assert.deepEqual(await order(),moved);
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(loops,[]);
+ }finally{await context.close();}
+});
+
+test('airport grid remains usable without ResizeObserver',async()=>{
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await context.addInitScript(()=>{delete window.ResizeObserver;localStorage.setItem('spatchin-airports','["ORD","JFK","DTW","MEM"]');});
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ try{
+  await page.goto(base+'/');
+  await page.locator('[data-airport="MEM"] .airport-head').waitFor();
+  assert.equal(await page.locator('#cards').getAttribute('data-masonry'),null);
+  assert.equal(await page.locator('#cards > .airport').count(),4);
+  await page.locator('[data-airport="JFK"] .airport-collapse').click();
+  assert.equal(await page.locator('[data-airport="JFK"] .airport-content').isHidden(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

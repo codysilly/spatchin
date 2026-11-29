@@ -371,6 +371,64 @@ function airportCardMarkup(code,{airportCount,airportInfo,metars,ends,forecastMo
  const category=categoryMarkup(m),report=metarBadge(code,observation,Boolean(m?.raw));
  return `<article class="airport" data-airport="${code}"><div class="airport-head ${category.className}" data-airport-drag="${esc(code)}" tabindex="0" role="group" aria-label="${esc(code)} airport header${airportCount>1?'; use arrow keys to reorder':''}"><button type="button" class="airport-collapse" data-airport-collapse="${esc(code)}" id="airport-collapse-${esc(code)}" aria-label="Toggle ${esc(code)} airport card" aria-controls="airport-content-${esc(code)}" aria-expanded="true" data-scan-ignore><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 1 L10 6 L2 11 Z"/></svg></button><div class="airport-top-row"><div class="icao" id="airport-code-${esc(code)}" tabindex="0" aria-describedby="airport-category-${esc(code)}">${esc(code)}</div><span class="airport-category-tooltip" role="tooltip" id="airport-category-${esc(code)}" data-scan-ignore>${esc(category.label)}</span></div><div class="airport-actions"><button type="button" class="airport-remove" data-remove="${esc(code)}" aria-label="Remove ${esc(code)} airport" title="Remove airport"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2 2 L14 14 M14 2 L2 14" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt"/></svg></button></div><div class="airport-name-row"><button type="button" class="name" data-airport-name="${esc(code)}" id="airport-name-${esc(code)}" title="${esc(a?.name||'Airport not yet configured')}" aria-expanded="false">${esc(a?.name||'Airport not yet configured')}</button>${diagramHeader(code)}</div></div><div class="airport-content" id="airport-content-${esc(code)}"><section class="weather-row metar-panel" aria-label="${esc(code)} METAR"><div class="weather-copy">${weatherReload(code,'metar')}${metarStatus(m)}<div class="metar-raw" data-scan-flow>${report.raw}</div>${retained}${report.fallback?`<div class="report-fallback">${report.fallback}</div>`:''}</div></section>${tafBlock(code,weatherReload(code,'taf'))}${atisBlock(code,weatherReload(code,'atis'),atisFeedError)}${reader?.summary(icao(code),Date.now(),notamTransportBlock(code))||''}<details class="runway-panel" data-runway-panel="${esc(code)}"><summary id="runway-toggle-${esc(code)}"><span>RUNWAY WIND COMPONENTS</span></summary><div class="runway-content">${timeControl(code,m,model)}<div class="runways">${runwayBasis(code).startsWith('Wind components unavailable')?`<div class="forecast-range">${esc(runwayBasis(code))}</div>`:''}${r.length?`<table class="rw-table${model.forecast?' forecast-table':''}"><thead><tr><th>RWY</th><th>Head/Tail</th><th>Cross</th><th>NOTAMs</th></tr></thead><tbody>${r.map(id=>runwayRow(code,id,w)+(reader?.row(icao(code),id,r)||'')).join('')}</tbody></table>`:'<div class="empty">Runway data pending.</div>'}</div></div></details></div></article>`;
 }
+// Keep the DOM and saved order intact. CSS owns responsive grid tracks.
+let airportMasonry=null;
+function createAirportMasonry(container){
+ if(typeof HTMLElement==='undefined'||!(container instanceof HTMLElement)||typeof ResizeObserver!=='function'||typeof requestAnimationFrame!=='function'||typeof getComputedStyle!=='function')return null;
+ let frame=null,lastWidth=-1,pendingScroll=null;
+ const cards=()=>Array.from(container.children).filter(el=>el.matches('.airport'));
+ const set=(el,key,value)=>{if(el.style.getPropertyValue(key)!==value)el.style.setProperty(key,value);};
+ function reset(){
+  container.removeAttribute('data-masonry');
+  container.style.removeProperty('--masonry-height');
+ }
+ function layout(){
+  frame=null;
+  const style=getComputedStyle(container),tracks=style.gridTemplateColumns.trim().split(/\s+/);
+  const columns=tracks.length,gap=parseFloat(style.rowGap),items=cards();
+  // Normal grid is sufficient in one column and remains the compatibility fallback.
+  if(columns<2||!items.length||!Number.isFinite(gap)||!tracks.every(track=>/^\d+(?:\.\d+)?px$/.test(track)&&parseFloat(track)>0)){
+   reset();
+  }else{
+   // Write column assignments first; measure all heights at their final track widths.
+   items.forEach((card,i)=>set(card,'--masonry-column',String(i%columns+1)));
+   container.setAttribute('data-masonry','');
+   const heights=items.map(card=>card.getBoundingClientRect().height);
+   const bottoms=Array(columns).fill(0);
+   items.forEach((card,i)=>{
+    const column=i%columns;
+    set(card,'--masonry-top',bottoms[column]+'px');
+    bottoms[column]+=heights[i]+gap;
+   });
+   set(container,'--masonry-height',Math.max(0,Math.max(...bottoms)-gap)+'px');
+  }
+  // SCAN can reveal a hidden card immediately before its original scroll.
+  const target=pendingScroll;pendingScroll=null;
+  if(target?.isConnected)target.scrollIntoView({block:'center',behavior:'instant'});
+ }
+ function schedule(){if(frame===null)frame=requestAnimationFrame(layout);}
+ const observer=new ResizeObserver(entries=>{
+  let changed=false;
+  for(const entry of entries){
+   if(entry.target!==container){changed=true;continue;}
+   // Ignore our own container height writes; only a width change needs another pass.
+   if(entry.contentRect.width!==lastWidth){lastWidth=entry.contentRect.width;changed=true;}
+  }
+  if(changed)schedule();
+ });
+ function observe(){
+  observer.disconnect();
+  observer.observe(container);
+  cards().forEach(card=>observer.observe(card,{box:'border-box'}));
+  schedule();
+ }
+ // Schedule explicit disclosure changes before paint; the observer covers other size changes.
+ container.addEventListener('click',schedule);
+ container.addEventListener('toggle',schedule,true);
+ container.addEventListener('scan:reveal',event=>{pendingScroll=event.target;schedule();});
+ window.addEventListener('resize',schedule);
+ return {observe,reset};
+}
 function render(){const reloadFocus=document.activeElement?.dataset?.notamReload,active=document.activeElement,activeId=active?.id,removeFocus=active?.dataset?.remove,dragFocus=active?.dataset?.airportDrag;
  const cardsClosed=new Set([...document.querySelectorAll('[data-airport-collapse][aria-expanded="false"]')].map(el=>el.dataset.airportCollapse));
  const namesOpen=new Set([...document.querySelectorAll('[data-airport-name][aria-expanded="true"]')].map(el=>el.dataset.airportName));
@@ -378,6 +436,7 @@ function render(){const reloadFocus=document.activeElement?.dataset?.notamReload
  const runwaysOpen=new Set([...document.querySelectorAll('[data-runway-panel][open]')].map(el=>el.dataset.runwayPanel));
  reader?.before();
  const cardContext={airportCount:airports.length,airportInfo,metars,ends,forecastModel,metarFeedError,categoryMarkup,esc,diagramHeader,metarBadge,metarStatus,tafBlock,atisBlock,reader,icao,timeControl,runwayRow,notamTransportBlock,runwayBasis,weatherReload,atisFeedError};
+ airportMasonry?.reset();
  document.getElementById('cards').innerHTML=airports.map(code=>airportCardMarkup(code,cardContext)).join('');
  document.querySelectorAll('[data-airport]').forEach(el=>{const details=el.querySelector('.atis-full');if(details)details.open=atisOpen.has(el.dataset.airport);});
  document.querySelectorAll('[data-runway-panel]').forEach(el=>{el.open=runwaysOpen.has(el.dataset.runwayPanel);});
@@ -421,6 +480,8 @@ function render(){const reloadFocus=document.activeElement?.dataset?.notamReload
   if(action){action();render();}
  }));
  attachAirportReordering();
+ if(!airportMasonry)airportMasonry=createAirportMasonry(document.getElementById('cards'));
+ airportMasonry?.observe();
  if(reloadFocus)[...document.querySelectorAll('[data-notam-reload]')].find(b=>b.dataset.notamReload===reloadFocus)?.focus({preventScroll:true});
  else if(removeFocus)[...document.querySelectorAll('[data-remove]')].find(b=>b.dataset.remove===removeFocus)?.focus({preventScroll:true});
  else if(dragFocus)[...document.querySelectorAll('[data-airport-drag]')].find(b=>b.dataset.airportDrag===dragFocus)?.focus({preventScroll:true});
