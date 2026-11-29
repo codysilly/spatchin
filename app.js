@@ -130,6 +130,7 @@ function advertised(text,kind){
    if(/^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/.test(id))found.add(id);
   }
  }
+ for(const id of explicitAtisRunwayLists(normalized,kind))found.add(id);
  // Explicit approach-in-use clauses are parsed with a strict, bounded grammar.
  if(kind==='arr'){
   for(const id of explicitApproachRunways(normalized))found.add(id);
@@ -173,6 +174,25 @@ function explicitApproachRunways(text){
    }
    break;
   }
+ }
+ return [...found];
+}
+function explicitAtisRunwayLists(text,kind){
+ const id=String.raw`(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?`;
+ const marker=String.raw`(?:R(?:W)?YS?|RUNWAYS?)`;
+ const type=String.raw`(?:VIS(?:UAL)?|ILS|LOC|VOR|RNAV(?:\s+[YZ])?|RNP)\s+(?:(?:APCHS?|APPROACH(?:ES)?)\s+)?`;
+ const sep=String.raw`(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)`;
+ const arrPrefix=String.raw`(?:${type}(?:${marker}\s+)?|${marker}\s+)`;
+ const arrList=String.raw`${arrPrefix}${id}(?:${sep}(?:${arrPrefix})?${id})*`;
+ const depList=String.raw`${id}(?:${sep}(?:${marker}\s+)?${id})*`;
+ const pattern=kind==='arr'
+  ? new RegExp(String.raw`^(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?(?:APCHS?|APPROACH(?:ES)?)\s+IN\s+USE\s*,?\s*(${arrList})$`)
+  : new RegExp(String.raw`^(?:SIMUL(?:TANEOUS)?\s+(?:DEPS?\s*,\s*|PARL(?:ALLEL)?\s+TRAFFIC\s+))?(?:DEPG|DEPTG|DEPARTING)\s+${marker}(?:\s*,\s*|\s+)(${depList})$`);
+ const found=new Set();
+ for(const clause of String(text||'').toUpperCase().split(/[.!?](?:\s+|$)/)){
+  const m=pattern.exec(clause.trim());
+  if(!m)continue;
+  for(const token of m[1].matchAll(new RegExp(String.raw`\b${id}\b`,'g')))found.add(token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0'));
  }
  return [...found];
 }

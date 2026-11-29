@@ -199,3 +199,30 @@ test('approach-in-use grammar rejects negated, ambiguous and nonconfiguration te
   assert.match(html,/DEPARTING<\/div><div class="atis-value">18R · 18C · 18L<\/div>/);
  }
 });
+
+test('ATL split reports show independently advertised runways, not NOTAM or RNAV procedure mentions',()=>{
+ const arr=report('arr',5,'C','0152','SYNTHETIC ATIS. SIMULTANEOUS APCHS IN USE VIS 26R, VIS 27L, VIS 28. NOTAMS... IM RWY 27L OTS, IM RWY 28 OTS. CRANE BETWEEN RWY 9R AND RWY 10 AT 80 FT.');
+ const dep=report('dep',4,'P','0152','SYNTHETIC ATIS. SIMUL DEPS, DEPG RWYS, 26L, 27R. XPECT RNAV OFF THE GROUND DEPTG RWY 26L, XPECT RNAV OFF THE GROUND DEPTG RWY 27R. RWY 27R DEPS TWY W OPERATIONS IN EFFECT. NOTAMS... TWY R10 CLSD.');
+ const html=render([arr,dep]);
+ assert.match(html,/LANDING<\/div><div class="atis-value">26R · 27L · 28<\/div>/);
+ assert.match(html,/DEPARTING<\/div><div class="atis-value">26L · 27R<\/div>/);
+ assert.match(html,/INFO P · ISSUED <strong>0152Z/);
+ assert.match(render([arr]),/DEPARTING · UNAVAILABLE/);
+ assert.match(render([dep]),/LANDING · UNAVAILABLE/);
+ assert.match(render([{...arr,updatedAt:stamp(60)},dep]),/LANDING · STALE<\/div><div class="atis-value">26R · 27L · 28/);
+});
+
+test('explicit typed approach and departing-runway lists accept observed variants',()=>{
+ for(const [kind,text,expected] of [["arr","SIMULTANEOUS APCHS IN USE VIS 26R, VIS 27L, VIS 28.",["26R","27L","28"]],["arr","APPROACH IN USE ILS RY 31R, VISUAL APCH RY 31L.",["31R","31L"]],["dep","SIMUL DEPS, DEPG RWYS, 26L, 27R.",["26L","27R"]],["dep","DEPG RWYS 32.",["32"]],["dep","DEPG RWYS 26R, 19R AND 19L.",["26R","19R","19L"]],["dep","DEPG RWYS 8L, 8R.",["08L","08R"]],["dep","SIMUL PARL TRAFFIC DEPG RWYS 18R, 17R.",["18R","17R"]]]){
+  const html=render([report(kind,5,'T','0152',text)]);
+  const label=kind==='arr'?'LANDING':'DEPARTING';
+  assert.ok(html.includes(label+'</div><div class="atis-value">'+expected.join(' · ')+'</div>'),text);
+ }
+});
+
+test('new list grammar rejects negated, invalid, and unrelated runway mentions',()=>{
+ for(const [kind,text] of [["arr","NO SIMULTANEOUS APCHS IN USE VIS 26R, VIS 27L."],["arr","SIMULTANEOUS APCHS IN USE VIS 26R, VIS 27L CLOSED."],["arr","SIMUL APCHS IN USE."],["arr","APCHS IN USE VIS 26R, VIS 37."],["arr","APCHS IN USE VIS 26R FREQ 118.5."],["dep","NO SIMUL DEPS, DEPG RWYS, 26L, 27R."],["dep","DEPG RWYS 26L, 27R NOT AUTHORIZED."],["dep","XPECT RNAV OFF THE GROUND DEPTG RWY 26L."],["dep","RWY 27R DEPS TWY W OPERATIONS IN EFFECT."],["dep","DEPG RWYS 26L, 00."],["dep","DEPG RWYS 26L 9750 FT AVL."],["dep","RWY 26L CONDITION CODES 5 5 5."]]){
+  const html=render([report(kind,5,'T','0152',text)]);
+  assert.ok(html.includes((kind==='arr'?'LANDING':'DEPARTING')+' · UNAVAILABLE'),text);
+ }
+});
