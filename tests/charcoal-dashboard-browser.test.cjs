@@ -519,7 +519,11 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   await ord.locator('[data-weather-reload="metar"]').click();
   await raw(ord,'metar').filter({hasText:'METAR-2'}).waitFor();
   assert.equal(await toggleCard.getAttribute('aria-expanded'),'false');
+  mkdirSync('screenshots',{recursive:true});
   await mem.screenshot({path:'screenshots/ui11-collapsed-'+width+'.png'});
+  await mem.locator('.icao').focus();
+  assert.equal(await mem.locator('.airport-category-tooltip').isVisible(),true);
+  assert.equal(await mem.evaluate(el=>getComputedStyle(el).overflow),'visible');
   await toggleCard.press('Space');assert.equal(await mem.locator('.airport-content').isVisible(),true);
   assert.equal(await toggleCard.getAttribute('aria-expanded'),'true');
   const code=mem.locator('.icao'),tooltip=mem.locator('.airport-category-tooltip');

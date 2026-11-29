@@ -211,3 +211,5 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 .airport-category-tooltip{position:absolute;top:100%;left:0;z-index:5;max-width:min(240px,100%);width:max-content;white-space:normal;overflow-wrap:anywhere;padding:4px 6px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:12px/1.25 var(--font-ui,Arial,sans-serif);visibility:hidden;pointer-events:none}
 .icao:hover+.airport-category-tooltip,.icao:focus+.airport-category-tooltip{visibility:visible}
 .airport:has(>.airport-content[hidden]){padding-bottom:4px}
+
+.airport:has(.icao:hover),.airport:has(.icao:focus){overflow:visible;position:relative;z-index:2}
