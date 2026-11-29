@@ -127,3 +127,7 @@ SCAN label is white. Airport identifiers and whole-card disclosure arrows use th
 ## SPA-135 eleventh UI pass
 
 Remove the flight category badge and dedicated reorder handle. The IATA code and collapse arrow keep the observation category color (gray when unavailable). Category and stale information is available on IATA hover, keyboard focus and touch. Drag the header after 4 CSS pixels of pointer movement; collapse, source links and remove cannot initiate a drag. Ordinary clicks do not reorder. Keyboard arrows on the focusable header preserve reordering and focus. Only the header disables touch scrolling. The compact two-line header stays identical when the body is collapsed; remove uses a 1px SVG stroke with its 44px hit target retained. Existing airport order storage, cap, acquisition and version are unchanged.
+
+## SPA-137 twelfth UI pass
+
+The airport name and diagram arrow use a start-aligned flex row with a 4px gap. The name does not stretch. The arrow is start-aligned inside its existing 24px link area. IATA hover, keyboard focus and touch show only the observed category (VFR, MVFR, IFR, LIFR), or NO DATA. METAR staleness warnings and source attribution remain in the weather panel. Other header positions, acquisition and version are unchanged.
