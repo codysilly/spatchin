@@ -120,79 +120,82 @@ function runwayRow(code,id,wind){
 }
 // Conservative extraction: only explicit approach/departure clauses, never generic runway mentions.
 function advertised(text,kind){
- const normalized=String(text||'').toUpperCase();
- const pattern=kind==='arr' ? /(?:ARR\s+EXP|ARRIVALS?\s+(?:EXP|EXPECT)|LANDING\s+RWYS?)\s+([\s\S]*?)(?=\.\s|\bDEPS?\s+EXP\b|$)/g : /(?:DEPS?\s+EXP\s+RWYS?|DEPARTURES?\s+(?:EXP|EXPECT)\s+RWYS?)\s+([\s\S]*?)(?=\.\s|$)/g;
- const found=new Set(); let match;
- while((match=pattern.exec(normalized))!==null){
-  const fragment=match[1].slice(0,300);
-  for(const runway of fragment.matchAll(/\b(?:RWY\s*)?([0-3]?[0-9][LRC]?)\b/g)){
-   const id=runway[1].padStart(runway[1].match(/[LRC]$/)?3:2,'0');
-   if(/^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/.test(id))found.add(id);
-  }
- }
- for(const id of explicitAtisRunwayLists(normalized,kind))found.add(id);
- // Explicit approach-in-use clauses are parsed with a strict, bounded grammar.
- if(kind==='arr'){
-  for(const id of explicitApproachRunways(normalized))found.add(id);
-  return [...found];
- }
- // Explicit simultaneous departure runway lists.
- const inUse=/(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
- const runwayList=/^(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?(?:(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?)*$/;
- while((match=inUse.exec(normalized))!==null){
-  const fragment=match[1].trim();
-  if(!runwayList.test(fragment))continue;
-  for(const token of fragment.matchAll(/\b(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?\b/g)){
-   const id=token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0');
-   found.add(id);
-  }
- }
- return [...found];
-}
-function explicitApproachRunways(text){
+ const id=String.raw`(?:3[0-6]|[12][0-9]|0?[1-9])[LRC]?(?![A-Z0-9])`;
+ const marker=String.raw`(?:RWYS?|R\s?YS?|RUNWAYS?)\s*,?\s*`;
+ const apch=String.raw`(?:APCHS?|APPCHS?|APPROACH(?:ES)?)`;
+ const type=String.raw`(?:ILS(?:\s+PRM)?(?:\s+[YZ])?|VISUAL|VIS|VISA|VA|LOC(?:ALIZER)?|VOR|RNAV(?:\s+[YZ])?(?:\s+(?:GPS|VISUAL|RNP))?|GPS|RNP|CHARTED\s+VISUAL|FAIRGROUNDS\s+VISUAL|QUIET\s+BRIDGE\s+VISUAL)`;
+ const types=String.raw`${type}(?:(?:\s+(?:OR|AND)\s+|\s*/\s*|\s*,\s*(?:AND\s+)?)${type})*`;
  const qualifier=String.raw`(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?`;
- const approachType=String.raw`(?:(?:ILS|VISUAL|RNAV(?:\s+[YZ])?|LOC|VOR|RNP)\s+)?`;
- const approach=String.raw`(?:APCHS?|APPCHS?|APPROACH(?:ES)?)`;
- const marker=String.raw`(?:R(?:W)?YS?|RUNWAYS?)\s+`;
- const id=String.raw`(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?`;
- const separator=String.raw`(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)`;
- const list=String.raw`(?:${marker})?${id}(?:${separator}(?:${marker})?${id})*`;
- const patterns=[
-  new RegExp(`^${qualifier}${approachType}${approach}\\s+IN\\s+USE\\s+(${marker}${list})$`),
-  new RegExp(`^${qualifier}${approachType}${approach}\\s+(${list})\\s+IN\\s+USE$`),
-  new RegExp(`^${qualifier}${approachType}(${marker}${list})\\s+${approach}\\s+IN\\s+USE$`),
- ];
- const found=new Set();
- // Require complete, explicit sentences; do not scan arbitrary prose for runway numbers.
- for(const clause of String(text||'').toUpperCase().split(/[.!?](?:\s+|$)/)){
-  const normalized=clause.trim();
-  for(const pattern of patterns){
-   const match=pattern.exec(normalized);
-   if(!match)continue;
-   for(const token of match[1].matchAll(new RegExp(`\\b${id}\\b`,'g'))){
-    found.add(token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0'));
-   }
-   break;
-  }
+ const sep=String.raw`(?:\s*,\s*(?:(?:AND|OR)\s+)?|\s+(?:AND|OR)\s+|\s+)`;
+ const arrivalWord=String.raw`(?:LANDING|LNDG|LDG|ARVNG|ARRIVING)`;
+ const departureWord=String.raw`(?:DEPG|DEPTG|DEPARTING|DEP)`;
+ const expect=String.raw`(?:EXP|EXPECT|XPECT|EXPC)`;
+ const aPrefix=String.raw`(?:${qualifier}${types}\s*,?\s+(?:${apch}\s*,?\s+)?(?:TO\s+)?(?:${marker})?|${apch}\s+(?:TO\s+)?(?:${marker})?|${marker})`;
+ const aItem=String.raw`(?:${aPrefix})?(${id})(?:\s+${apch})?`;
+ const aFirst=String.raw`${aPrefix}(${id})(?:\s+${apch})?`;
+ const intersection=String.raw`(?:\s+FROM\s+INT\s+[A-Z]+\s+\d{1,2},\d{3}\s+FEET\s+TODA|\s+FROM\s+(?:INT\s+)?[A-Z]+(?:\s+[A-Z]+){0,2}(?:\s+\d{1,2})?(?:\s+\d{4,5}\s+FT\s+AV(?:L|AIL))?|\s+FULL\s+LENGTH|\s+AT\s+[A-Z]+)?`;
+ const dItem=String.raw`(?:${marker})?(${id})${intersection}`;
+ const plainItem=String.raw`(?:${marker})?(${id})`;
+ const list=item=>String.raw`${item}(?:${sep}${item})*`;
+ const typedList=String.raw`${aFirst}(?:${sep}${aItem})*`;
+ const aList=list(aItem),dList=list(dItem),plainList=list(plainItem);
+ const plainNoCapture=plainList.replace(/\((?!\?)/g,'(?:');
+ // Shared wording buckets: no airport identifier is used to select a rule.
+ const bucket=[];
+ const add=(direction,pattern,item)=>bucket.push({direction,pattern:new RegExp('^'+pattern+'$'),item:new RegExp(item,'g')});
+ add('both',String.raw`${arrivalWord}\s+AND\s+${departureWord}\s+(${plainList})`,plainItem);
+ add('arr',String.raw`${arrivalWord}\s+(${plainList})(?:\s+${types}\s+${apch}\s+IN\s+USE)?`,plainItem);
+ add('arr',String.raw`(?:ARR(?:IVALS?)?)\s+(?:ACFT\s+)?${expect}\s+(?:VECTORS\s+)?(${aList})`,aItem);
+ add('arr',String.raw`${expect}\s+(?:VECTORS\s+)?(${typedList})`,aItem);
+ add('arr',String.raw`${qualifier}(?:${types}\s+)?${apch}\s+IN\s+USE\s*,?\s+(${aList})`,aItem);
+ add('arr',String.raw`${qualifier}(?:${types}\s+)?${apch}\s+(?:TO\s+)?(${aList})\s+IN\s+USE`,aItem);
+ add('arr',String.raw`${qualifier}${types}\s+${apch}\s+(?:TO\s+)?(${aList})`,aItem);
+ add('arr',String.raw`${qualifier}${types}\s*,?\s+(${aList})\s*(?:,\s*)?(?:${apch}\s+)?IN\s+USE`,aItem);
+ add('arr',String.raw`${qualifier}${types}\s*,?\s+(${marker}${id}(?:${sep}${aItem})*)`,aItem);
+ add('dep',String.raw`(?:DEPS?|DEPARTURES?)\s+${expect}\s+(${dList})`,dItem);
+ add('dep',String.raw`(?:SIMUL(?:TANEOUS)?\s+(?:DEPS?\s*,\s*|PARL(?:ALLEL)?\s+TRAFFIC\s+))?${departureWord}\s+(${dList})(?:\s*,\s*TWR\s+FREQ\s+\d{3}\.\d{1,3})?`,dItem);
+ add('dep',String.raw`SIMUL(?:TANEOUS)?\s+(?:DEPS?|DEPARTURES?)\s+IN\s+USE(?:\s*,\s*${expect})?\s+(${dList})`,dItem);
+ add('arr',String.raw`${qualifier}${types}\s+(${plainList})\s+USE\s+[YZ]\s+LOC\s+FREQ\s+\d{3}\.\d{1,3}\s+${apch}\s+IN\s+USE`,plainItem);
+ const joint=new RegExp(String.raw`^SIMUL(?:TANEOUS)?\s+ARRIVALS?\s+TO\s+(${plainNoCapture})\s+AND\s+DEPARTURES?\s+TO\s+(${plainNoCapture})\s+ARE\s+IN\s+USE$`);
+ const preambleRule=new RegExp(String.raw`^(?:(?:SIMUL(?:TANEOUS)?\s+)?${apch}(?:\s+TO\s+(?:INT|PARL)\s+RWYS)?(?:\s+IN\s+USE)?|${qualifier}${types}\s+${apch}\s+IN\s+USE|${marker}${plainNoCapture}\s+IN\s+USE)\s*,\s*(.+)$`);
+ // Consume complete lists; intersection/distance/frequency values are not runway IDs.
+ function values(fragment,re){return [...fragment.matchAll(re)].map(m=>m[1].padStart(/[LRC]$/.test(m[1])?3:2,'0'));}
+ function single(clause){
+  const parts=joint.exec(clause);
+  if(parts){const re=new RegExp(plainItem,'g');return {arr:values(parts[1],re),dep:values(parts[2],re)};}
+  for(const rule of bucket){const m=rule.pattern.exec(clause);if(m){const ids=values(m[1],rule.item);return {arr:rule.direction==='dep'?[]:ids,dep:rule.direction==='arr'?[]:ids};}}
+  return null;
  }
- return [...found];
-}
-function explicitAtisRunwayLists(text,kind){
- const id=String.raw`(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?`;
- const marker=String.raw`(?:R(?:W)?YS?|RUNWAYS?)`;
- const type=String.raw`(?:VIS(?:UAL)?|ILS|LOC|VOR|RNAV(?:\s+[YZ])?|RNP)\s+(?:(?:APCHS?|APPROACH(?:ES)?)\s+)?`;
- const sep=String.raw`(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)`;
- const arrPrefix=String.raw`(?:${type}(?:${marker}\s+)?|${marker}\s+)`;
- const arrList=String.raw`${arrPrefix}${id}(?:${sep}(?:${arrPrefix})?${id})*`;
- const depList=String.raw`${id}(?:${sep}(?:${marker}\s+)?${id})*`;
- const pattern=kind==='arr'
-  ? new RegExp(String.raw`^(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?(?:APCHS?|APPROACH(?:ES)?)\s+IN\s+USE\s*,?\s*(${arrList})$`)
-  : new RegExp(String.raw`^(?:SIMUL(?:TANEOUS)?\s+(?:DEPS?\s*,\s*|PARL(?:ALLEL)?\s+TRAFFIC\s+))?(?:DEPG|DEPTG|DEPARTING)\s+${marker}(?:\s*,\s*|\s+)(${depList})$`);
+ let attempts=0;
+ function parse(clause,depth=0){
+  if(++attempts>128||/\b(?:NO|NOT|UNAVAILABLE|UNUSABLE|CLOSED|CLSD|OTS|U\/S|IF|UNLESS|EXCEPT|ONLY|CAUTION|RESTRICTED|MAY)\b/.test(clause))return null;
+  const direct=single(clause);
+  if(direct)return direct;
+  if(depth>=4)return null;
+  const preamble=preambleRule.exec(clause);
+  if(preamble)return parse(preamble[1],depth+1);
+  // Do not split a list into arbitrary fragments. Both compound clauses must match.
+  const commas=[...clause.matchAll(/,\s*/g)];
+  if(commas.length>8)return null;
+  for(const comma of commas){
+   const left=parse(clause.slice(0,comma.index).trim(),depth+1);
+   const right=left&&parse(clause.slice(comma.index+comma[0].length).trim(),depth+1);
+   if(left&&right)return {arr:[...left.arr,...right.arr],dep:[...left.dep,...right.dep]};
+  }
+  return null;
+ }
+ const normalized=String(text||'').toUpperCase().replace(/\s+/g,' ').trim();
+ // Stop at a marked notice section; preserve the full original report in the reader.
+ const notice=normalized.search(/(?:^|[.!?;]\s*)(?:NOTAMS?|NOTICES?\s+TO\s+AIR\s*MEN)\b/);
+ const before=notice<0?normalized:normalized.slice(0,notice);
  const found=new Set();
- for(const clause of String(text||'').toUpperCase().split(/[.!?](?:\s+|$)/)){
-  const m=pattern.exec(clause.trim());
-  if(!m)continue;
-  for(const token of m[1].matchAll(new RegExp(String.raw`\b${id}\b`,'g')))found.add(token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0'));
+ for(const sentence of before.split(/[.!?;](?:\s+|$)/)){
+  // Normalize only explicitly marked, spoken two-digit runway identifiers.
+  const clause=sentence.trim().replace(/[.;]+$/,'').trim().replace(/\b(RWYS?|RYS?|RUNWAYS?)\s+([0-3])\s+([0-9])\s+(LEFT|RIGHT|CENTER)\b/g,(_m,mark,tens,ones,side)=>`${mark} ${tens}${ones}${side[0]}`);
+  if(!clause||clause.length>400)continue;
+  attempts=0;
+  const result=parse(clause);
+  if(result)for(const runway of result[kind]||[])found.add(runway);
  }
  return [...found];
 }

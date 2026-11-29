@@ -339,7 +339,7 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM"]'));
  await context.route('**/data/metars.json?*',r=>r.fulfill({json:{updated_utc:stamp,metars:[{icaoId:'KMEM',obsTime:seconds,wdir:270,wspd:8,fltCat:'VFR',rawOb:raw}]}}));
  await context.route('**/data/tafs.json?*',r=>r.fulfill({json:{updated_utc:stamp,tafs:[{icaoId:'KMEM',issueTime:new Date(now.getTime()-3600000).toISOString(),validTimeFrom:seconds-1800,validTimeTo:seconds+36000,rawTAF:taf}]}}));
- await context.route('**/data/atis.json?*',r=>r.fulfill({json:{retrieved_utc:stamp,configured_airports:['KMEM'],airports:{KMEM:[{type:'combined',code:'R',time:'0754',updatedAt:stamp,datis:'SYNTHETIC LANDING RWY 36C. DEP EXP RWYS 36L 36C 36R.'}]}}}));
+ await context.route('**/data/atis.json?*',r=>r.fulfill({json:{retrieved_utc:stamp,configured_airports:['KMEM'],airports:{KMEM:[{type:'combined',code:'R',time:'0754',updatedAt:stamp,datis:'SYNTHETIC ATIS. LANDING RWY 36C. DEP EXP RWYS 36L 36C 36R.'}]}}}));
  await context.route('**/data/notams.json*',r=>r.fulfill({json:{retrieved_utc:stamp,airports:{KMEM:{completeness:'UNKNOWN',notices:[]}}}}));
  try{
   await page.goto(base+'/dashboard/');
