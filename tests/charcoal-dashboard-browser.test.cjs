@@ -608,7 +608,7 @@ test('independent airport columns preserve order, disclosure, SCAN and reorderin
  let metarVersion=0;
  page.on('pageerror',error=>errors.push(error.message));
  page.on('console',message=>{if(/ResizeObserver loop/i.test(message.text()))loops.push(message.text());});
- await context.addInitScript(order=>localStorage.setItem('spatchin-airports',JSON.stringify(order)),initial);
+ await context.addInitScript(order=>{if(localStorage.getItem('spatchin-airports')===null)localStorage.setItem('spatchin-airports',JSON.stringify(order));},initial);
  await context.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.origin===base)return route.continue();
@@ -722,6 +722,25 @@ test('independent airport columns preserve order, disclosure, SCAN and reorderin
   await layout(3);
   assert.deepEqual(await order(),keyed);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('spatchin-airports'))),keyed);
+  // Touch hit-testing on the calculated two-column layout.
+  await page.setViewportSize({width:1120,height:1400});
+  await layout(2);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const touchSrc=await card('ORD').locator('.icao').boundingBox(),touchDst=await card('ATL').locator('.icao').boundingBox();
+  assert.ok(touchSrc&&touchDst);
+  const sx=touchSrc.x+touchSrc.width/2,sy=touchSrc.y+touchSrc.height/2,dx=touchDst.x+touchDst.width/2,dy=touchDst.y+touchDst.height/2;
+  const client=await context.newCDPSession(page);
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sx,y:sy}]});
+  for(let i=1;i<=10;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:sx+(dx-sx)*i/10,y:sy+(dy-sy)*i/10}]});
+  await page.locator('[data-airport="ATL"].is-drop-target').waitFor({state:'visible'});
+  await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('spatchin-airports'))[0]==='ATL');
+  await layout(2);
+  assert.deepEqual(await order(),moved);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await layout(2);
+  assert.deepEqual(await order(),moved);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(loops,[]);
  }finally{await context.close();}
 });
