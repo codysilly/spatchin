@@ -13,6 +13,14 @@ function instrument(source,insertion){
  return source.replace(boundary,()=>insertion+'\n'+boundary);
 }
 function mountInVM(context,dependencies=[]){
+ // VM documents used for data-only tests do not implement browser event dispatch.
+ // Provide real EventTarget registration without changing their storage/transport stubs.
+ if(typeof context.document.addEventListener!=='function'){
+  const events=new EventTarget();
+  context.document.addEventListener=events.addEventListener.bind(events);
+  context.document.removeEventListener=events.removeEventListener.bind(events);
+  context.document.dispatchEvent=events.dispatchEvent.bind(events);
+ }
  // Execute the exported factory in the existing VM realm with the original DOM,
  // clock, transport and storage stubs. Load only the requested module dependencies.
  // Load the real diagram module in the same realm as the instrumented factory.
