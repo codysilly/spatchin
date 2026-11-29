@@ -101,9 +101,10 @@ test('runway wind components retain heading, rounding and side conventions',asyn
 test('runway wind display retains tailwind and crosswind threshold boundaries',async()=>{
  const app=await load([],snapshot([]));
  const values=(direction,speed)=>JSON.parse(app.run(`JSON.stringify(RunwayWind.values({direction:${direction},speed:${speed}},0))`));
- for(const [speed,cls] of [[4,'tailwind-low'],[5,'tailwind-high']]){
-  assert.equal(values(180,speed)[0],`<span class="${cls}">${speed} TW</span>`);
+ for(const [speed,cls] of [[1,'tailwind-low'],[4,'tailwind-low'],[5,'tailwind-high'],[12,'tailwind-high']]){
+  assert.equal(values(180,speed)[0],`<span class="${cls}">${speed} T</span>`);
  }
+ for(const speed of [0,1,5,25])assert.equal(values(0,speed)[0],`<span class="headwind">${speed} H</span>`);
  for(const [speed,cls] of [[9,'crosswind-low'],[10,'crosswind-mid'],[14,'crosswind-mid'],[15,'crosswind-high']]){
   assert.equal(values(90,speed)[1],`<span class="${cls}">${speed} R</span>`);
   assert.equal(values(270,speed)[1],`<span class="${cls}">${speed} L</span>`);
@@ -112,6 +113,7 @@ test('runway wind display retains tailwind and crosswind threshold boundaries',a
 test('runway wind display preserves gusts and rejects unavailable inputs',async()=>{
  const app=await load([],snapshot([]));
  const values=expr=>JSON.parse(app.run('JSON.stringify(RunwayWind.values('+expr+'))'));
+ const tail=values('{direction:180,speed:4,gust:5},0');assert.match(tail[0],/tailwind-low">4 T/);assert.match(tail[0],/tailwind-high">5 T/);
  const gust=values('{direction:90,speed:9,gust:15},0');
  assert.match(gust[1],/crosswind-low">9 R/);
  assert.match(gust[1],/class="gust">G <span class="crosswind-high">15 R/);
@@ -120,15 +122,14 @@ test('runway wind display preserves gusts and rejects unavailable inputs',async(
   assert.deepEqual(values(expr),['—','—']);
  }
 });
-test('runway row uses supplied true bearing for observations, gusts and forecast alternatives',async()=>{
+test('runway row uses supplied true bearing for prevailing observations and gusts without conditional subrows',async()=>{
  const app=await load([],snapshot([]));
  app.run('runwayData={airports:{MEM:[{id:"18L",true_heading:90}]}}');
  const row=app.run('runwayRow("MEM","18L",{direction:90,speed:12,gust:16},{alternatives:[{label:"TEMPO",wind:{direction:180,speed:15}},{label:"PROB 30%",wind:null}]})');
  assert.match(row,/FAA NASR true alignment: 90°/);
- assert.match(row,/class="headwind">12 HW/);
- assert.match(row,/class="gust">G <span class="headwind">16 HW/);
- assert.match(row,/TEMPO: <span class="crosswind-high">15 R/);
- assert.match(row,/PROB 30%: —/);
+ assert.match(row,/class="headwind">12 H/);
+ assert.match(row,/class="gust">G <span class="headwind">16 H/);
+ assert.doesNotMatch(row,/TEMPO|PROB|forecast-alt/);
 });
 
 test('published runway validator preserves reviewed inventory and rejects invalid snapshots',async()=>{

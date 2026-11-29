@@ -8,7 +8,7 @@
 .unknown{color:var(--muted)}.wind .reading{white-space:nowrap;font-size:clamp(18px,2vw,22px)}
 
 /* Spatchin v0.3: wind component thresholds and ATIS */
-.headwind{color:#50d58b;font-weight:750}.tailwind-low{color:#f5c451;font-weight:750}.tailwind-high{color:#f16d6d;font-weight:750}.crosswind-low{color:#fff;font-weight:700}.crosswind-mid{color:#f5c451;font-weight:750}.crosswind-high{color:#f16d6d;font-weight:750}
+.headwind{color:var(--text);font-weight:750}.tailwind-low{color:#f5c451;font-weight:750}.tailwind-high{color:#f16d6d;font-weight:750}.crosswind-low{color:#fff;font-weight:700}.crosswind-mid{color:#f5c451;font-weight:750}.crosswind-high{color:#f16d6d;font-weight:750}
 .atis{border:1px solid var(--line);}.atis-top{display:flex;justify-content:space-between;}.atis-top h3{margin:0;}.atis-meta{color:var(--muted);font-variant-numeric:tabular-nums}.atis-meta strong{color:var(--text)}.atis-runways{display:grid;grid-template-columns:1fr 1fr;}.atis-box{min-width:0}.atis-label{letter-spacing:.04em}.atis-full{color:var(--muted);}.atis-full summary{cursor:pointer;color:var(--blue)}.atis-full p{margin:8px 0 0}
 
 /* Spatchin v0.6: compact chrome, no overview heading */
@@ -139,3 +139,5 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 .notam-warning,.notam-format-note{display:block;color:var(--amber);font-size:12px}
 
 @container (min-width:480px){.rw-table>thead>tr>th:nth-child(2){width:15%}}
+
+.atis.atis-compact{font:400 15px/1.3 Consolas,"Courier New",monospace;color:var(--muted)}

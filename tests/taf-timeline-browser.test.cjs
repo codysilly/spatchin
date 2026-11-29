@@ -20,16 +20,17 @@ const fmt=ms=>new Date(ms).toISOString().slice(0,16);
 for(const width of [1440,390])test('forecast UTC controls, source and runway components at '+width+'px',async()=>{
  const now=Date.now(),HOUR=3600000;
  const issued=now-HOUR,from=now-3*HOUR,to=now+22*HOUR;
- const fmAt=now+2*HOUR,tempoAt=now+4*HOUR,probAt=now+6*HOUR;
+ const fmAt=now+2*HOUR,tempoAt=now+4*HOUR,probAt=now+6*HOUR,weatherAt=now+9*HOUR;
  const epoch=ms=>Math.floor(ms/1000);
  const forecast={icaoId:'KMEM',issueTime:new Date(issued).toISOString(),
   validTimeFrom:epoch(from),validTimeTo:epoch(to),
-  rawTAF:'TAF KMEM SYNTHETIC 27012KT FM 09010KT TEMPO 20020G30KT',
+  rawTAF:'TAF KMEM SYNTHETIC 27012KT FM 09010KT TEMPO 20020G30KT PROB30 RA',
   fcsts:[
    {timeFrom:epoch(from),timeTo:epoch(to),fcstChange:null,wdir:270,wspd:12,wgst:18},
    {timeFrom:epoch(fmAt),timeTo:epoch(to),fcstChange:'FM',wdir:90,wspd:10,wgst:null},
    {timeFrom:epoch(tempoAt),timeTo:epoch(tempoAt+2*HOUR),fcstChange:'TEMPO',wdir:200,wspd:20,wgst:30},
    {timeFrom:epoch(probAt),timeTo:epoch(probAt+2*HOUR),fcstChange:'PROB',probability:30,wdir:160,wspd:16,wgst:26},
+   {timeFrom:epoch(weatherAt),timeTo:epoch(weatherAt+2*HOUR),fcstChange:'PROB',probability:30},
   ]};
  const context=await browser.newContext({viewport:{width,height:1000}});
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","IND"]'));
@@ -54,7 +55,7 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   airports:{KMEM:{completeness:'UNKNOWN',notices:[]}}}}));
  try{
   await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');
-  await page.waitForFunction(()=>typeof forecastTimeline!=='undefined'&&tafData?.tafs?.[0]?.fcsts?.length===4);
+  await page.waitForFunction(()=>typeof forecastTimeline!=='undefined'&&tafData?.tafs?.[0]?.fcsts?.length===5);
   const mem=page.locator('[data-airport="MEM"]');
   assert.match(await mem.locator('.taf-raw').innerText(),/SYNTHETIC 27012KT/);
   assert.equal(await mem.locator('.taf-meta').count(),0);
@@ -66,15 +67,27 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   assert.equal(await current.innerText(),'Current');
   assert.equal(await current.getAttribute('aria-pressed'),'true');
   assert.equal(await mem.locator('.forecast-controls .forecast-range').count(),0);
-  const limits=await mem.locator('#forecast-date-MEM').evaluate(el=>({min:el.min,max:el.max}));
-  assert.deepEqual(limits,{min:fmt(epoch(from)*1000),max:fmt(epoch(to)*1000-60000)});
+  assert.equal(await mem.locator('[data-forecast-date],input[type="datetime-local"]').count(),0);
+  assert.doesNotMatch(await mem.locator('.forecast-controls').innerText(),/Exact UTC time/);
+  const slider=mem.locator('#forecast-slider-MEM');
+  const limits=await slider.evaluate(el=>({min:Number(el.min),max:Number(el.max),step:Number(el.step)}));
+  assert.deepEqual(limits,{min:0,max:Math.floor((epoch(to)*1000-epoch(from)*1000-1)/1800000),step:1});
+  const geometry=await mem.locator('.forecast-controls').evaluate(el=>{const b=el.querySelector('button').getBoundingClientRect(),o=el.querySelector('output').getBoundingClientRect(),r=el.querySelector('input[type=range]').getBoundingClientRect();return {below:b.top>=o.bottom,afterSlider:o.top>=r.bottom,left:Math.abs(b.left-o.left)};});
+  assert.ok(geometry.below&&geometry.afterSlider&&geometry.left<=1,JSON.stringify(geometry));
+  const pick=async ms=>slider.evaluate((el,when)=>{
+   const report=tafData.tafs[0];el.value=String(forecastTimeline.stepIndex(report,when));
+   const selected=forecastTimeline.stepTime(report,el.value);
+   el.dispatchEvent(new Event('input',{bubbles:true}));
+   el.dispatchEvent(new Event('change',{bubbles:true}));
+   return selected;
+  },ms);
   mkdirSync('screenshots',{recursive:true});
-  await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass5-forecast-current-'+width+'.png'});
-  await page.fill('#forecast-date-MEM',fmt(now));
+  await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass7-forecast-current-'+width+'.png'});
+  const selected=await pick(now);
   assert.equal(await mem.locator('.forecast-table').count(),1);
   assert.match(await mem.locator('.forecast-summary').innerText(),/TAF \d{2}\/\d{2} \d{2}:\d{2}Z • /);
   const summary=mem.locator('.forecast-summary');
-  assert.equal(await summary.innerText(),'TAF '+fmt(now).slice(5).replace('-','/').replace('T',' ')+'Z • 27012G18KT');
+  assert.equal(await summary.innerText(),'TAF '+fmt(selected).slice(5).replace('-','/').replace('T',' ')+'Z • 27012G18KT');
   assert.equal(await summary.locator('.forecast-warning').count(),0);
   assert.doesNotMatch(await summary.innerText(),/Issued|Snapshot|Forecast is not an observation/);
   await summary.screenshot({path:'screenshots/pass6-forecast-'+width+'.png'});
@@ -88,19 +101,28 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   assert.match(await mem.locator('.forecast-summary').innerText(),/PROB 30%/);
   assert.ok(await summary.locator('.forecast-warning').count()>=2);
   await summary.screenshot({path:'screenshots/pass6-forecast-uncertain-'+width+'.png'});
-  assert.match((await mem.locator('.forecast-alt').allTextContents()).join(' '),/TEMPO \d{2}\//);
-  await page.fill('#forecast-date-MEM',fmt(fmAt+5*60000));
-  assert.match(await mem.locator('.forecast-summary').innerText(),/09010KT/);
-  await page.fill('#forecast-date-MEM',fmt(tempoAt+5*60000));
-  assert.match(await mem.locator('.forecast-summary').innerText(),/TEMPO/);
-  assert.match(await mem.locator('.forecast-alt').first().innerText(),/TEMPO/);
-  await page.fill('#forecast-date-MEM',fmt(probAt+5*60000));
-  assert.match(await mem.locator('.forecast-alt').first().innerText(),/PROB 30%/);
+  assert.equal(await mem.locator('.forecast-alt').count(),0);
+  await pick(fmAt+30*60000);
+  assert.match(await summary.innerText(),/09010KT/);
+  const prevailing=await mem.locator('.runway-row td:nth-child(2),.runway-row td:nth-child(3)').allTextContents();
+  await pick(tempoAt+30*60000);
+  assert.match(await summary.innerText(),/TEMPO.*alternate wind may occur/);
+  assert.equal(await mem.locator('.forecast-alt').count(),0);
+  assert.deepEqual(await mem.locator('.runway-row td:nth-child(2),.runway-row td:nth-child(3)').allTextContents(),prevailing);
+  await pick(probAt+30*60000);
+  assert.match(await summary.innerText(),/PROB 30%.*alternate wind may occur/);
+  assert.equal(await mem.locator('.forecast-alt').count(),0);
+  await pick(weatherAt+30*60000);
+  assert.equal(await summary.locator('.forecast-warning').count(),0);
+  assert.doesNotMatch(await mem.locator('.rw-table').innerText(),/TEMPO|PROB/);
+  assert.deepEqual(await mem.locator('.runway-row td:nth-child(2),.runway-row td:nth-child(3)').allTextContents(),prevailing);
+  await mem.locator('.forecast-summary').screenshot({path:'screenshots/pass7-forecast-weather-only-'+width+'.png'});
+  await mem.locator('.rw-table').screenshot({path:'screenshots/pass7-forecast-runways-'+width+'.png'});
   await page.locator('#forecast-slider-MEM').evaluate(el=>{
    el.value='2';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
   });
   assert.match(await mem.locator('.forecast-summary').innerText(),/TAF \d{2}\/\d{2} \d{2}:\d{2}Z • /);
-  await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass5-forecast-selected-'+width+'.png'});
+  await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass7-forecast-selected-'+width+'.png'});
   await current.focus();await page.keyboard.press('Enter');
   assert.equal(await current.getAttribute('aria-pressed'),'true');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'forecast-current-MEM');

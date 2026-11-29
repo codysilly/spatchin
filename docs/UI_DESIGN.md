@@ -102,3 +102,7 @@ The forecast dropdown and validity caption are removed. The forecast timeline an
 ## SPA-127 sixth UI pass
 
 Runway NOTAM buttons use a common 112px width, constrained by the column width, with existing compact padding. The RWY column remains 12% in the charcoal dashboard; Head/Tail uses a supported fixed 6em width on narrow cards and the same 12% width as RWY when the card has enough room. Fixed-layout table algorithms do not reliably resolve mixed-unit max() widths. Cross moves left without changing the RWY-to-Head/Tail position. The normal forecast summary is one line: `TAF MM/DD HH:MMZ • DDDSSGggKT`. Additional lines are reserved for applicable uncertainty or unavailable warnings.
+
+## SPA-128 seventh UI pass
+
+Excluded airports without retained D-ATIS render one compact NO ATIS AVAILABLE panel. Status warnings remain without the provider prefix, and retained reports remain accessible. Airport NOTAM details retain retrieval time and header warnings without repeated source, coverage, freshness or missing-text explanations; an all-undisplayable list has a short explicit warning. Runway detail lists retain their counted warning. Headwind components use neutral text, tailwinds retain amber 1–4 KT and red 5+ KT, and longitudinal labels use H/T. Conditional weather groups no longer add component rows; actual alternate-wind and transition warnings remain in the forecast summary. Forecast controls use the bounded UTC slider and timestamp with Current at the bottom left; the exact-time input is removed.

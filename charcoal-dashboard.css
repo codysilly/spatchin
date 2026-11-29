@@ -140,7 +140,7 @@ button:hover{background:#243034}
 .rw-table>thead>tr>th:nth-child(4){width:auto}
 .rw-table>tbody>.runway-row>td{padding:3px 1px;vertical-align:middle;overflow-wrap:normal;border-bottom:1px solid var(--line);font-family:var(--font-data,"Inconsolata",monospace);font-size:16px}
 .rw-table>tbody>.runway-row>td:first-child{font-size:17px;font-weight:700}
-.headwind{color:var(--green)}
+.headwind{color:var(--text)}
 .tailwind-low{color:var(--amber)}.tailwind-high{color:var(--red)}
 .crosswind-low{color:var(--text)}
 .crosswind-mid{color:var(--amber)}.crosswind-high{color:var(--red)}
@@ -317,15 +317,13 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 
 /* SPA-13 — selected forecast is visibly different from the METAR observation. */
 .forecast-controls{margin:0 0 10px;padding:12px;border:1px solid var(--line);background:var(--panel2);
- display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center}
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
 .forecast-controls label{font:600 12px/1.3 var(--font-ui,"Overpass",sans-serif);color:var(--muted)}
-.forecast-control-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.forecast-controls [data-forecast-current]{font:600 12px/1.3 var(--font-ui,"Overpass",sans-serif);padding:3px 6px;min-height:24px;border:1px solid var(--line);background:transparent;color:var(--muted)}
+.forecast-controls [data-forecast-current]{justify-self:start;font:600 12px/1.3 var(--font-ui,"Overpass",sans-serif);padding:3px 6px;min-height:24px;border:1px solid var(--line);background:transparent;color:var(--muted)}
 .forecast-controls [data-forecast-current][aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 .forecast-controls input[type=range]{grid-column:1/-1;width:100%;max-width:none;min-height:25px;
  padding:0;accent-color:var(--blue);border:0;background:transparent;cursor:pointer}
-.forecast-controls output{font:600 13px/1.3 var(--font-data,"Inconsolata",monospace);color:var(--text);text-align:right}
-.forecast-controls input[type=datetime-local]{width:200px;max-width:100%;font-size:13px;color-scheme:dark}
+.forecast-controls output{font:600 13px/1.3 var(--font-data,"Inconsolata",monospace);color:var(--text);text-align:left}
 .forecast-range{grid-column:1/-1;font:400 11px/1.35 var(--font-data,"Inconsolata",monospace);color:var(--muted)}
 .time-control.forecast-active select{border-color:var(--blue);color:var(--blue)}
 .forecast-summary{margin:0 0 8px;padding:5px 8px;border-left:3px solid var(--blue);
@@ -333,16 +331,11 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 .forecast-summary strong{color:var(--blue);font-weight:400}
 .forecast-summary .forecast-warning{margin-top:3px;color:var(--amber);font-size:12px}
 .forecast-table>thead>tr>th{color:var(--blue)}
-.rw-table .forecast-alt{margin-top:5px;padding-top:4px;border-top:1px dotted var(--line);
- font:400 11px/1.3 var(--font-data,"Inconsolata",monospace);color:var(--muted);overflow-wrap:anywhere}
-.forecast-alt span{font-weight:700}
 @media(max-width:760px){
  .forecast-controls{grid-template-columns:minmax(0,1fr);padding:10px}
  .forecast-controls output{text-align:left}
- .forecast-controls input[type=datetime-local]{width:100%;min-height:44px}
  .forecast-range{font-size:12px}
  .forecast-summary{font-size:12px}
- .rw-table .forecast-alt{font-size:11px}
 }
 
 /* SPA-124: shared weather panel and compact NOTAM disclosure. */
@@ -366,3 +359,5 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 .notam-summary .reader-raw,.inline-reader .reader-raw{color:var(--text);font:400 15px/1.3 var(--font-data,"Inconsolata",monospace);margin:0 0 8px}
 .notam-summary .notam-format-note,.inline-reader .notam-format-note{font-size:12px;color:var(--amber);margin:4px 0 6px}
 @media(max-width:400px){.notam-heading{gap:4px}.notam-summary.has-reload .notam-heading,.notam-summary.has-reload summary .notam-warning{padding-right:38px}.notam-summary .notam-reload{right:2px}}
+
+.atis.atis-compact{font:400 15px/1.3 var(--font-data,"Inconsolata",monospace);color:var(--muted)}
