@@ -345,12 +345,15 @@ def _private_conflict_skips(result, features, codes, received):
     The legacy digest-bound recovery entry is read without changing its bytes.
     """
     groups = {}
+    catalog_identities = set()
     for index, feature in enumerate(features):
         try:
             record = source_record(feature)
         except RefreshError:
             raise CandidateError("INVALID_RECORD") from None
         key = _revision_key(record)
+        if _delta_airports(record, codes)[0]:
+            catalog_identities.add(key[0])
         group = groups.setdefault(key, {"incoming": [], "known": {}, "initial": False})
         group["incoming"].append((index, feature))
 
@@ -420,7 +423,9 @@ def _private_conflict_skips(result, features, codes, received):
             ):
                 raise CandidateError("CONFLICTING_UPDATE")
             continue
-        if group["initial"]:
+        if group["initial"] or (
+            identity in catalog_identities and set(variants) != set(known)
+        ):
             raise CandidateError("CONFLICTING_UPDATE")
         if identity in result["catalog"]:
             prior = result["catalog"][identity]["current"]

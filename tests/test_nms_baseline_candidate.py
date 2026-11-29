@@ -325,6 +325,14 @@ class CandidateTests(unittest.TestCase):
                         "CONFLICTING_UPDATE",
                         lambda: reconcile_delta(candidate, envelope(ordered), **kwargs),
                     )
+        associated_revision = feature(
+            "PRIVATE", "KMEM", updated="2026-11-16T12:55:00Z"
+        )
+        for ordered in ([a, b, associated_revision], [associated_revision, b, a]):
+            self.assert_code(
+                "CONFLICTING_UPDATE",
+                lambda: reconcile_delta(candidate, envelope(ordered), **kwargs),
+            )
         self.assertNotIn("unresolved_revision_conflicts", candidate)
 
     def test_automatic_private_conflict_reuses_legacy_manual_pair(self):
