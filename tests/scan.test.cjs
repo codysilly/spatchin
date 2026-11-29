@@ -136,7 +136,7 @@ test('KMEM observation loads through refresh and renders on the MEM card',async(
   await page.route('**/data/atis.json?*',route=>route.fulfill({json:{retrieved_utc:new Date().toISOString(),configured_airports:['KMEM'],airports:{}}}));
   await page.evaluate(()=>refreshAtis());
   assert.equal(await card.locator('.atis-provider').textContent(),'UNAVAILABLE');
-  assert.match(await card.locator('.atis-full').textContent(),/Configured airport; no usable ATIS report in this snapshot\./);
+  assert.doesNotMatch(await card.locator('.atis-full').textContent(),/Configured airport; no usable ATIS report in this snapshot\./);assert.equal(await card.locator('.atis-full a').textContent(),'atis.info');
   assert.equal(await card.locator('.atis-raw').count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-airports')),null);
 });

@@ -29,7 +29,7 @@ function notamTransportBlock(code){
  if(!notamSnapshots)return '';
  const busy=Boolean(notamTransport?.refreshing);
  const label=busy?'Loading NOTAM snapshot…':'Reload NOTAM snapshot';
- return `<button class="notam-reload" type="button" data-notam-reload="${esc(code)}" aria-label="${label}" title="${label} (published data only)" aria-disabled="${busy}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7.5 7.5 0 0 1 12.4-2L20 9M4 15l2.1 3A7.5 7.5 0 0 0 18.5 16"/></svg></button>`;
+ return `<button class="notam-reload" type="button" data-notam-reload="${esc(code)}" aria-label="${label}" title="${label} (published data only)" aria-disabled="${busy}"><svg viewBox="-2 -2 28 28" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19 7 A8.5 8.5 0 1 0 20.5 13" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M20 2 L20 9 L13 9 Z" fill="currentColor"/></svg></button>`;
 }
 if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'){runwayData=SPATCHIN_SYNTHETIC_PREVIEW.runways;if(!syntheticNotamTransport)reader?.set(SPATCHIN_SYNTHETIC_PREVIEW.notams);}
 let atisData=null; let atisRetrieved=null;
@@ -255,17 +255,12 @@ function atisBlock(code){
  const landing=arr?advertised(arr.datis,'arr'):[], departing=dep?advertised(dep.datis,'dep'):[];
  const arrState=landing.length?atisState(arr):missingState,depState=departing.length?atisState(dep):missingState;
  const providerState=arrState==='stale'||depState==='stale'?'STALE / UNVERIFIED':
-  !landing.length&&!departing.length?missingState.toUpperCase():'UNOFFICIAL';
- const coverageNote=coverage==='not configured'?'Airport is outside collection coverage in this snapshot. Provider support is not established.':
-  coverage==='unknown'?'ATIS collection coverage is unknown in this snapshot.':
-  !list.length?'Configured airport; no usable ATIS report in this snapshot.':'Configured airport.';
- const runwayNote=coverage==='not configured'&&list.length?' Retained historical reports below are not current configuration.':
-  list.length&&(!landing.length||!departing.length)?' No usable explicit runway information for one or both directions.':'';
+  !landing.length&&!departing.length?missingState.toUpperCase():coverage==='unknown'?'COVERAGE UNKNOWN':'UNOFFICIAL';
  const label=values=>values.length?values.join(' · '):'—';
  const info=report?.code?esc(report.code):'—';
  const issue=report?.time&&/^\d{4}$/.test(String(report.time))?esc(report.time)+'Z':'—';
- const full=list.map(r=>`<p><strong>${esc(r.type.toUpperCase())} · INFO ${esc(r.code||'—')} · ${esc(r.time||'—')}Z</strong></p><p class="atis-raw">${esc(r.datis)}</p>`).join('');
- return `<section class="atis"><div class="atis-top"><div><h3>ATIS</h3>${providerState==='UNOFFICIAL'?'':`<div class="atis-provider">${providerState}</div>`}</div><div class="atis-meta">INFO ${info} · ISSUED <strong>${issue}</strong></div></div><div class="atis-runways"><div class="atis-box"><div class="atis-label">LANDING${arrState==='current'?'':' · '+arrState.toUpperCase()}</div><div class="atis-value">${esc(label(landing))}</div></div><div class="atis-box"><div class="atis-label">DEPARTING${depState==='current'?'':' · '+depState.toUpperCase()}</div><div class="atis-value">${esc(label(departing))}</div></div></div><details class="atis-full"><summary>Full ATIS information</summary>${full}<p>${esc(coverageNote+runwayNote)}</p><p>Landing source update: ${esc(atisSourceTime(arr)!==null?utc(atisSourceTime(arr)):'—')} · Departure source update: ${esc(atisSourceTime(dep)!==null?utc(atisSourceTime(dep)):'—')} · Snapshot retrieved: ${esc(utc(atisTimestamp(atisRetrieved)))}</p><p><a href="https://atis.info/${encodeURIComponent(icao(code))}" target="_blank" rel="noopener">Original ATIS source</a></p><p>Do not use for real world flight planning or navigation. Advertised runway extraction is automated and may be incomplete.</p></details></section>`;
+ const full=list.map(r=>`<p><strong>${coverage==='not configured'?'HISTORICAL · ':''}${esc(r.type.toUpperCase())} · INFO ${esc(r.code||'—')} · ${esc(r.time||'—')}Z</strong></p><p class="atis-raw">${esc(r.datis)}</p>`).join('');
+ return `<section class="atis"><div class="atis-top"><div><h3>ATIS</h3>${providerState==='UNOFFICIAL'?'':`<div class="atis-provider">${providerState}</div>`}</div><div class="atis-meta">INFO ${info} · ISSUED <strong>${issue}</strong></div></div><div class="atis-runways"><div class="atis-box"><div class="atis-label">LANDING${arrState==='current'?'':' · '+arrState.toUpperCase()}</div><div class="atis-value">${esc(label(landing))}</div></div><div class="atis-box"><div class="atis-label">DEPARTING${depState==='current'?'':' · '+depState.toUpperCase()}</div><div class="atis-value">${esc(label(departing))}</div></div></div><details class="atis-full"><summary>Full ATIS information</summary>${full}<p><a href="https://atis.info/${encodeURIComponent(icao(code))}" target="_blank" rel="noopener">atis.info</a></p></details></section>`;
 }
 function tafBlock(code){
  const station=airportInfo[code]?.icao;
@@ -322,24 +317,18 @@ function forecastWindCode(w){
  const direction=w.speed===0?'000':w.variable||!Number.isFinite(w.direction)?'VRB':digits(w.direction===0?360:w.direction,3);
  return direction+digits(w.speed,2)+(Number.isFinite(w.gust)&&w.gust>0?'G'+digits(w.gust,2):'')+'KT';
 }
+function compactForecastTime(at){return forecastTimeline.stamp(at).slice(5).replace('-','/');}
 function timeControl(code,m,model){
  if(!model.available)return '';
  const at=Number.isFinite(model.at)?model.at:forecastTimeline.initialTime(model.report);
- const time=esc(forecastTimeline.stamp(at));
  const sliderValue=forecastTimeline.stepIndex(model.report,at);
  const max=forecastTimeline.steps(model.report);
- let result='<div class="forecast-controls" data-forecast-controls="'+esc(code)+'">'+
-  '<label for="forecast-slider-'+esc(code)+'">Forecast timeline (UTC)</label>'+
-  '<input type="range" id="forecast-slider-'+esc(code)+'" data-forecast-slider="'+esc(code)+
-  '" min="0" max="'+max+'" step="1" value="'+sliderValue+
-  '" aria-label="'+esc(code)+' forecast time slider">'+
-  '<output data-forecast-output="'+esc(code)+'">'+time+'</output>'+
-  '<button type="button" id="forecast-current-'+esc(code)+'" data-forecast-current="'+esc(code)+'" aria-pressed="'+String(!model.forecast)+'" title="Use current METAR wind">Current</button></div>';
+ let line=compactForecastTime(at),warnings='';
  if(model.forecast){
   const state=model.state;
-  const compactTime=forecastTimeline.stamp(at).slice(5).replace('-','/');
-  const selectedTime=model.rangeMode?forecastTimeline.rangeLabel(model.chosenRange):compactTime;
+  const selectedTime=model.rangeMode?forecastTimeline.rangeLabel(model.chosenRange):line;
   const wind=state?.wind?forecastWindCode(state.wind):'Wind unavailable';
+  line=selectedTime+' • '+wind;
   // A conditional weather group with no alternate wind does not affect runway wind display.
   const notes=(state?.notes||[]).filter(note=>!note.endsWith(' other weather; no alternate wind specified'));
   if(state?.status==='transition'&&!notes.some(n=>n.includes('BECMG')))notes.push('BECMG transition');
@@ -348,10 +337,15 @@ function timeControl(code,m,model){
   if(state?.wind?.variable)notes.push('Variable wind; verify runway components');
   const bearing=runwayBasis(code).startsWith('Wind components unavailable')?runwayBasis(code):'';
   if(bearing)notes.push(bearing);
-  result+='<div class="forecast-summary" role="status"><strong>TAF '+esc(selectedTime)+' • '+esc(wind)+'</strong>'+
-   [...new Set(notes)].map(note=>'<div class="forecast-warning">'+esc(note)+'</div>').join('')+'</div>';
+  warnings=[...new Set(notes)].map(note=>'<div class="forecast-warning" role="status">'+esc(note)+'</div>').join('');
  }
- return result;
+ return '<div class="forecast-controls" data-forecast-controls="'+esc(code)+'">'+
+  '<label for="forecast-slider-'+esc(code)+'">Forecast timeline (UTC)</label>'+
+  '<input type="range" id="forecast-slider-'+esc(code)+'" data-forecast-slider="'+esc(code)+
+  '" min="0" max="'+max+'" step="1" value="'+sliderValue+
+  '" aria-label="'+esc(code)+' forecast time slider">'+
+  '<output data-forecast-output="'+esc(code)+'"'+(model.forecast?' class="forecast-selection"':'')+'>'+esc(line)+'</output>'+warnings+
+  '<button type="button" id="forecast-current-'+esc(code)+'" data-forecast-current="'+esc(code)+'" aria-pressed="'+String(!model.forecast)+'" title="Use current METAR wind">Current</button></div>';
 }
 
 const observedSelection=new Map();
@@ -384,7 +378,11 @@ function render(){const reloadFocus=document.activeElement?.dataset?.notamReload
    const report=tafData?.tafs?.find(item=>item.icaoId===airportInfo[code]?.icao);
    const when=forecastTimeline.stepTime(report,el.value);
    const output=document.querySelector('[data-forecast-output="'+code+'"]');
-   if(output&&Number.isFinite(when))output.textContent=forecastTimeline.stamp(when);
+   if(output&&Number.isFinite(when)){
+    // Runway components still show the committed selection until the slider change event.
+    output.textContent=compactForecastTime(when)+' · Pending selection';
+    output.classList.remove('forecast-selection');
+   }
   });
   el.addEventListener('change',()=>{
    const code=el.dataset.forecastSlider;
