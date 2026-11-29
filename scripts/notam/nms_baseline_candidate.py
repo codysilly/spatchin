@@ -310,6 +310,158 @@ def _same_logical_notice(initial, delta, airports, association_status):
     return True
 
 
+def _delta_current(feature, record, airports, association_status, received):
+    return {
+        "format": "NMS_GEOJSON_DELTA",
+        "source_identity": record["id"],
+        "notam": copy.deepcopy(record),
+        "representations": copy.deepcopy(
+            feature.get("properties", {}).get("coreNOTAMData", {}).get("notamTranslation", [])
+        ),
+        "classifications": [record["classification"]]
+        if isinstance(record.get("classification"), str)
+        else [],
+        "last_updated": [record["lastUpdated"]],
+        "airport_associations": airports,
+        "association_status": association_status,
+        "original_feature": copy.deepcopy(feature),
+        "received_utc": stamp(received),
+    }
+
+
+def _feature_key(feature):
+    return json.dumps(feature, sort_keys=True, ensure_ascii=False, allow_nan=False)
+
+
+def _revision_key(record):
+    return record["id"], instant(record["lastUpdated"])
+
+
+def _private_conflict_skips(result, features, codes, received):
+    """Plan private preservation before reconciliation, independent of response order.
+
+    Keep the existing private unresolved index, not an authoritative revision.
+    New archive entries contain both originals, including for same-response pairs.
+    The legacy digest-bound recovery entry is read without changing its bytes.
+    """
+    groups = {}
+    for index, feature in enumerate(features):
+        try:
+            record = source_record(feature)
+        except RefreshError:
+            raise CandidateError("INVALID_RECORD") from None
+        key = _revision_key(record)
+        group = groups.setdefault(key, {"incoming": [], "known": {}, "initial": False})
+        group["incoming"].append((index, feature))
+
+    def remember(current):
+        updated = _one(current.get("last_updated", []))
+        if updated is None:
+            return
+        key = current.get("source_identity"), instant(updated)
+        group = groups.get(key)
+        if group is None:
+            return
+        if current.get("format") != "NMS_GEOJSON_DELTA":
+            group["initial"] = True
+            return
+        feature = current.get("original_feature")
+        record = source_record(feature)
+        if _revision_key(record) != key:
+            raise CandidateError("INVALID_CANDIDATE")
+        group["known"].setdefault(_feature_key(feature), current)
+
+    for current in result["unresolved_records"]:
+        remember(current)
+    archive = result.get("unresolved_revision_conflicts", [])
+    if not isinstance(archive, list):
+        raise CandidateError("INVALID_CANDIDATE")
+    for conflict in archive:
+        incoming = conflict["incoming"]
+        record = source_record(incoming["original_feature"])
+        group = groups.get(_revision_key(record))
+        if group is None:
+            continue
+        prior = conflict.get("prior")
+        if prior is not None:
+            remember(prior)
+        # Old manual recovery entries store the first original in unresolved_records.
+        if not any(
+            hashlib.sha256(
+                encode([known["original_feature"], incoming["original_feature"]])
+            ).hexdigest()
+            == conflict["pair_sha256"]
+            for known in group["known"].values()
+        ):
+            raise CandidateError("INVALID_CANDIDATE")
+        remember(incoming)
+
+    skips = {}
+    preserved = 0
+    for (identity, _revision), group in groups.items():
+        known = group["known"]
+        variants = dict(known)
+        for _index, feature in group["incoming"]:
+            record = source_record(feature)
+            airports, status = _delta_airports(record, codes)
+            variants.setdefault(
+                _feature_key(feature),
+                _delta_current(feature, record, airports, status, received),
+            )
+        if len(variants) < 2:
+            # The old insertion path does not compare a newly associated record
+            # against the private unresolved index.
+            if group["initial"] and any(
+                _delta_airports(source_record(feature), codes)[0]
+                for _index, feature in group["incoming"]
+            ):
+                raise CandidateError("CONFLICTING_UPDATE")
+            continue
+        if identity in result["catalog"] or group["initial"]:
+            raise CandidateError("CONFLICTING_UPDATE")
+        for current in variants.values():
+            feature = current["original_feature"]
+            record = source_record(feature)
+            airports, status = _delta_airports(record, codes)
+            if (
+                feature.get("type") != "Feature"
+                or airports
+                or status != "unresolved"
+                or current["association_status"] != "unresolved"
+                or current["airport_associations"] != []
+                or not any(
+                    isinstance(record.get(name), str) and record[name].strip()
+                    for name in ("location", "icaoLocation")
+                )
+            ):
+                raise CandidateError("CONFLICTING_UPDATE")
+
+        anchor_key, anchor = next(iter(variants.items()))
+        for key, current in variants.items():
+            if key == anchor_key or key in known:
+                continue
+            result.setdefault("unresolved_revision_conflicts", []).append(
+                {
+                    "pair_sha256": hashlib.sha256(
+                        encode([anchor["original_feature"], current["original_feature"]])
+                    ).hexdigest(),
+                    "prior": copy.deepcopy(anchor),
+                    "incoming": copy.deepcopy(current),
+                }
+            )
+            preserved += 1
+        seen = set(known)
+        for index, feature in group["incoming"]:
+            key = _feature_key(feature)
+            replay = key in seen
+            # For a new group, pass one original to the existing unresolved
+            # index. All other originals are already in the private archive.
+            if known or key != anchor_key or replay:
+                skips[index] = replay
+            seen.add(key)
+    return skips, preserved
+
+
 def reconcile_delta(
     candidate,
     payload,
@@ -321,6 +473,7 @@ def reconcile_delta(
     max_records=MAX_RECORDS,
     max_bytes=MAX_CANDIDATE_BYTES,
     preserve_unresolved_pair=None,
+    preserve_non_c070_conflicts=False,
 ):
     """Reconcile a global GeoJSON delta without deleting absent records."""
     if (
@@ -336,6 +489,8 @@ def reconcile_delta(
         or not isinstance(candidate.get("unresolved_records"), list)
     ):
         raise CandidateError("INVALID_CANDIDATE")
+    if preserve_non_c070_conflicts and preserve_unresolved_pair is not None:
+        raise CandidateError("INVALID_CANDIDATE")
     _, codes, _ = _registry_indexes(registry)
     requested = instant(requested_since_utc)
     received = instant(received_utc)
@@ -349,6 +504,11 @@ def reconcile_delta(
         raise CandidateError("RECORD_LIMIT")
     result = copy.deepcopy(candidate)
     catalog = result["catalog"]
+    skips, automatically_preserved = (
+        _private_conflict_skips(result, features, codes, received)
+        if preserve_non_c070_conflicts
+        else ({}, 0)
+    )
     unresolved_by_identity = {}
     for unresolved in result["unresolved_records"]:
         identity = unresolved.get("source_identity") if isinstance(unresolved, dict) else None
@@ -369,31 +529,19 @@ def reconcile_delta(
     }
     touched = set()
     preserved_pair = False
-    for feature in features:
+    for index, feature in enumerate(features):
         try:
             record = source_record(feature)
         except RefreshError:
             raise CandidateError("INVALID_RECORD") from None
         identity = record["id"]
         airports, association_status = _delta_airports(record, codes)
-        current = {
-            "format": "NMS_GEOJSON_DELTA",
-            "source_identity": identity,
-            "notam": copy.deepcopy(record),
-            "representations": copy.deepcopy(
-                feature.get("properties", {}).get("coreNOTAMData", {}).get("notamTranslation", [])
-            ),
-            "classifications": [record["classification"]]
-            if isinstance(record.get("classification"), str)
-            else [],
-            "last_updated": [record["lastUpdated"]],
-            "airport_associations": airports,
-            "association_status": association_status,
-            "original_feature": copy.deepcopy(feature),
-            "received_utc": stamp(received),
-        }
+        current = _delta_current(feature, record, airports, association_status, received)
         if record.get("type") in ("C", "NOTAMC") or "cancelationDate" in record:
             audit["cancellation_signals_preserved"] += 1
+        if index in skips:
+            audit["replayed"] += int(skips[index])
+            continue
         prior = catalog.get(identity)
         if prior is None:
             if association_status == "associated":
@@ -483,6 +631,8 @@ def reconcile_delta(
         if not preserved_pair:
             raise CandidateError("CONFLICTING_UPDATE")
         audit["unresolved_revision_conflicts_preserved"] = 1
+    if preserve_non_c070_conflicts:
+        audit["unresolved_revision_conflicts_preserved"] = automatically_preserved
     audit["missing_prior_records_preserved"] = len(set(catalog) - touched)
     result["delta_candidate"] = {
         "requested_since_utc": stamp(requested),

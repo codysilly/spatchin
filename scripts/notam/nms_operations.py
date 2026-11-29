@@ -238,7 +238,9 @@ class Operations:
         enforce(0 < len(body) <= MAX_PUBLIC_BYTES, "PUBLIC_SNAPSHOT_SIZE_LIMIT")
         return snapshot, manifest, body
 
-    def _collect(self, *, credentials, transport, guard, freshness=None):
+    def _collect(
+        self, *, credentials, transport, guard, freshness=None, preserve_non_c070_conflicts=False
+    ):
         auth_request(credentials)
         free = shutil.disk_usage(self.store.root).free
         enforce(
@@ -255,6 +257,7 @@ class Operations:
             max_bytes=MAX_RESPONSE_BYTES,
             validate_reservation=guard,
             validate_candidate=lambda candidate: self._project(candidate, freshness),
+            preserve_non_c070_conflicts=preserve_non_c070_conflicts,
             progress=self.progress,
         )
 
@@ -614,10 +617,19 @@ class Operations:
             )
             return self._deliver(ops, pending, body, binding["manifest"])
 
-    def standing(self, interval_hours, freshness_hours, release, anchor=None):
-        return self._standing(self.state(), interval_hours, freshness_hours, release, anchor)
+    def standing(
+        self, interval_hours, freshness_hours, release, anchor=None, *,
+        preserve_non_c070_conflicts=False,
+    ):
+        return self._standing(
+            self.state(), interval_hours, freshness_hours, release, anchor,
+            preserve_non_c070_conflicts=preserve_non_c070_conflicts,
+        )
 
-    def _standing(self, ops, interval_hours, freshness_hours, release, anchor=None):
+    def _standing(
+        self, ops, interval_hours, freshness_hours, release, anchor=None, *,
+        preserve_non_c070_conflicts=False,
+    ):
         enforce(
             1 <= interval_hours <= 12
             and interval_hours < freshness_hours <= 24
@@ -639,10 +651,13 @@ class Operations:
             "provider_retries": 0,
             "standalone_initial_load": False,
         }
+        if preserve_non_c070_conflicts:
+            policy["preserve_non_c070_conflicts"] = True
         return {**policy, "approval_sha256": digest(policy)}
 
     def recurring(self, policy, approval, *, attest, credentials, transport):
         approved(approval, policy["approval_sha256"])
+        approved(approval, digest({k: v for k, v in policy.items() if k != "approval_sha256"}))
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         auth_request(credentials)
         with self.lock():
@@ -687,6 +702,7 @@ class Operations:
                 transport=transport,
                 guard=guard,
                 freshness=policy["freshness_hours"],
+                preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
             )
             return self._resume_recurring(ops)
 
@@ -855,6 +871,7 @@ def task_configuration(store, policy):
                 "--approve",
                 policy["approval_sha256"],
                 "--external-history-attested",
+                *(["--preserve-non-c070-conflicts"] if policy.get("preserve_non_c070_conflicts") else []),
             ]
         ),
         "initial_state": "Disabled",
@@ -914,6 +931,7 @@ def main():
         sub[name].add_argument("--interval-hours", type=int, default=6)
         sub[name].add_argument("--freshness-hours", type=int, default=12)
         sub[name].add_argument("--release-commit", required=True)
+        sub[name].add_argument("--preserve-non-c070-conflicts", action="store_true")
     sub["cycle"].add_argument("--initial-sha256", required=True)
     sub["recover-journal"].add_argument(
         "--confirm-sqlite-recovery", action="store_true", required=True
@@ -936,6 +954,7 @@ def main():
                     args.freshness_hours,
                     args.release_commit,
                     args.initial_sha256,
+                    preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
                 )
             approved(args.approve, review["approval_sha256"])
             connection = {
@@ -954,7 +973,10 @@ def main():
         elif command in ("review_standing", "task_config"):
             verify_release(args.release_commit)
             result = operations.standing(
-                args.interval_hours, args.freshness_hours, args.release_commit
+                args.interval_hours,
+                args.freshness_hours,
+                args.release_commit,
+                preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
             )
             if command == "task_config":
                 approved(args.approve, result["approval_sha256"])

@@ -124,6 +124,7 @@ def collect_engine(
     max_bytes=64 * 1024 * 1024,
     validate_reservation=None,
     validate_candidate=None,
+    preserve_non_c070_conflicts=False,
     progress=lambda _message: None,
 ):
     """Run one ledger-accounted acquisition with injected, single-call transport.
@@ -254,6 +255,7 @@ def collect_engine(
                         requested_since_utc=prior["watermark"],
                         received_utc=stamp(received_at),
                         request_started_utc=stamp(started),
+                        preserve_non_c070_conflicts=preserve_non_c070_conflicts,
                     )
                 except RefreshError:
                     raise

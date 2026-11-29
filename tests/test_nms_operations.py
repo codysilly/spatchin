@@ -451,6 +451,63 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(s.delivery.pushes, 3)
         self.assertEqual(s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED")
 
+    def test_opt_in_recurring_private_conflicts_and_replays(self):
+        s = self.scenario
+        s.first_publish()
+        policy = s.operations.standing(1, 2, RELEASE, preserve_non_c070_conflicts=True)
+        old_policy = s.operations.standing(1, 2, RELEASE)
+        self.assertNotEqual(policy["approval_sha256"], old_policy["approval_sha256"])
+        previous = notice("SYNTHETIC-PRIVATE-A")
+        previous["properties"]["coreNOTAMData"]["notam"].update(
+            location="TEST", icaoLocation="ZZZZ"
+        )
+        incoming = json.loads(json.dumps(previous))
+        incoming["geometry"] = {"type": "Point", "coordinates": [0, 0]}
+        other = json.loads(json.dumps(previous))
+        other["properties"]["coreNOTAMData"]["notam"]["id"] = "SYNTHETIC-PRIVATE-B"
+        other_variant = json.loads(json.dumps(other))
+        other_variant["geometry"] = incoming["geometry"]
+        s.now += timedelta(hours=1)
+        s.cycle(policy, s.transport(previous))
+        s.now += timedelta(hours=1)
+        transport = s.transport(incoming, other_variant, other, notice("SYNTHETIC-PUBLIC"))
+        delivered = s.cycle(policy, transport)
+        self.assertEqual(delivered["status"], "PUBLIC_DIGEST_VERIFIED")
+        self.assertEqual(len(transport.requests), 2)
+        self.assertEqual(s.operations.verify_publication(), delivered)
+        self.assertNotIn(b"SYNTHETIC-PRIVATE", s.delivery.deployed())
+        with s.store.review_connect() as db:
+            state = s.store.load(db)
+            candidate = accepted_candidate(state)
+        evidence = candidate["unresolved_revision_conflicts"]
+        self.assertEqual(len(evidence), 2)
+        self.assertEqual(candidate["delta_candidate"]["audit"]["unresolved_revision_conflicts_preserved"], 2)
+        self.assertIsNone(state["recovery"])
+        self.assertIsNone(s.operations.state()["pending"])
+        s.reopen()
+        s.now += timedelta(hours=1)
+        transport = s.transport(other, previous, other_variant, incoming, incoming)
+        s.cycle(policy, transport)
+        self.assertEqual(len(transport.requests), 2)
+        with s.store.review_connect() as db:
+            accepted = accepted_candidate(s.store.load(db))
+        self.assertEqual(accepted["unresolved_revision_conflicts"], evidence)
+        self.assertEqual(accepted["delta_candidate"]["audit"]["unresolved_revision_conflicts_preserved"], 0)
+
+        associated = json.loads(json.dumps(incoming))
+        associated["properties"]["coreNOTAMData"]["notam"].update(
+            location="MEM", icaoLocation="KMEM"
+        )
+        s.now += timedelta(hours=1)
+        transport = s.transport(associated)
+        with self.assertRaisesRegex(RefreshError, "^CONFLICT$"):
+            s.cycle(policy, transport)
+        self.assertEqual(len(transport.requests), 2)
+        self.assertEqual(s.operations.status()["ledger_recovery"], "CONFLICT")
+        with s.store.review_connect() as db:
+            self.assertEqual(accepted_candidate(s.store.load(db)), accepted)
+
+
     def test_github_race_and_failed_deployment_recover_without_reacquisition(self):
         s = self.scenario
         first = s.first_publish()
