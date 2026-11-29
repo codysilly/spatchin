@@ -220,5 +220,5 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 
 /* SPA-139: decorative snapshot outside the masonry layout and hit testing. */
 .airport-ghost-host{position:fixed;inset:0;z-index:10;overflow:hidden;pointer-events:none;user-select:none}
-.airport-ghost-host>.airport-drag-ghost{position:absolute;inset:0 auto auto 0;margin:0;max-width:none;box-sizing:border-box;opacity:.75;pointer-events:none;will-change:transform;transition:none;overflow:hidden}
-.airport-ghost-host>.airport-drag-ghost *{pointer-events:none!important}
+.airport-ghost-host>.airport.airport-drag-ghost[aria-hidden=true]{position:absolute;inset:0 auto auto 0;margin:0;max-width:none;box-sizing:border-box;opacity:.75;pointer-events:none;will-change:transform;transition:none;overflow:hidden}
+.airport-ghost-host>.airport.airport-drag-ghost[aria-hidden=true] *{pointer-events:none!important}
