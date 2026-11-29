@@ -213,3 +213,7 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 .airport:has(>.airport-content[hidden]){padding-bottom:4px}
 
 .airport:has(.icao:hover),.airport:has(.icao:focus),.airport:has(.icao[data-category-open]){overflow:visible;position:relative;z-index:2}
+
+/* Fixed-column airport masonry; regular grid remains the fallback. */
+.cards[data-masonry]{position:relative;height:var(--masonry-height,0px)}
+.cards[data-masonry]>.airport{position:absolute;grid-column:var(--masonry-column) / span 1;inset-inline:0;top:var(--masonry-top,0px)}
