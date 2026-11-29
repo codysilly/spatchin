@@ -504,7 +504,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')dismissTouch
 // A ghost is a decorative snapshot, not another airport or application control.
 let airportGhostHost=null,cancelAirportDrag=null;
 const ghostVisualAttributes=new Set(['data-airport-drag','data-reader-open','data-forecast-current','data-remove','data-scan-match','data-category-open']);
-const ghostElements=new Set(['a','article','button','details','div','h3','input','label','option','output','p','section','select','small','span','strong','summary','svg','path','table','tbody','td','th','thead','tr','mark']);
+const ghostElements=new Set(['a','article','button','details','div','h3','input','label','option','output','p','pre','section','select','small','span','strong','summary','svg','path','table','tbody','td','th','thead','tr','mark']);
 const ghostAssociations=new Set(['id','name','for','form','tabindex','autofocus','contenteditable','aria-controls','aria-describedby','aria-labelledby','aria-owns','aria-current','aria-activedescendant','href','ping','formaction','target','download','accesskey','popover','popovertarget']);
 function getAirportGhostHost(){
  if(airportGhostHost?.isConnected)return airportGhostHost;
@@ -553,11 +553,12 @@ function createAirportDragGhost(card){
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&cancelAirportDrag){event.preventDefault();cancelAirportDrag();}
 },true);
-window.addEventListener('blur',()=>cancelAirportDrag?.());
-window.addEventListener('resize',()=>cancelAirportDrag?.());
+if(typeof window!=='undefined'){
+ window.addEventListener('blur',()=>cancelAirportDrag?.());
+ window.addEventListener('resize',()=>cancelAirportDrag?.());
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAirportDrag?.();});
 function attachAirportReordering(){
- getAirportGhostHost();
  // Pointer events support mouse, pen and touch without native HTML5 DnD's touch gaps.
  document.querySelectorAll('#cards [data-airport-drag]').forEach(handle=>{
   const code=handle.dataset.airportDrag,card=handle.closest('[data-airport]');
