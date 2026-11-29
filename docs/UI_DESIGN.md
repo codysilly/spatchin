@@ -109,4 +109,4 @@ Excluded airports without retained D-ATIS render one compact NO ATIS AVAILABLE p
 
 ## SPA-129 NOTAM freshness header
 
-Show NOTAM, retrieval UTC and the reload control on one header row. Only when snapshot age exceeds its two-hour production limit, show amber STALE immediately before RETRIEVED HHMMZ. Do not show CURRENT or ACQUISITION INTERRUPTED. Keep the unknown coverage and applicability disclosure in the expanded panel. Retain unavailable, invalid freshness and refresh-failure warnings. No data, acquisition, publication or version changes.
+Show NOTAM, retrieval UTC and the reload control on one header row. Only when snapshot age exceeds its two-hour production limit, show amber STALE immediately before RETRIEVED HHMMZ. Do not show CURRENT or ACQUISITION INTERRUPTED. Keep the general completeness and applicability disclosure in global Sources only, not in any airport NOTAM panel. Retain unavailable, invalid freshness and refresh-failure warnings. No data, acquisition, publication or version changes.

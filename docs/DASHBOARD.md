@@ -161,4 +161,4 @@ The dashboard uses prevailing wind components only in the runway table. The mode
 
 ## SPA-129 NOTAM freshness display
 
-The compact NOTAM header displays STALE to the left of retrieval UTC only when snapshot age exceeds the configured limit (two hours in production). At exactly two hours the tag is absent. Coverage remains UNKNOWN in the data contract and is disclosed in the expanded panel; it is not a freshness state. Unknown freshness, unavailable data and refresh failures remain explicit. This changes presentation only.
+The compact NOTAM header displays STALE to the left of retrieval UTC only when snapshot age exceeds the configured limit (two hours in production). At exactly two hours the tag is absent. Coverage remains UNKNOWN in the data contract; it is not a freshness state. A general completeness and applicability disclaimer is in global Sources only, not in any airport NOTAM panel. Unknown freshness, unavailable data and refresh failures remain explicit. This changes presentation only.
