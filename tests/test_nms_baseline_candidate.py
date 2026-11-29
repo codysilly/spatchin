@@ -297,6 +297,67 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(stale["delta_candidate"]["audit"]["stale_ignored"], 1)
         self.assertEqual(len(stale["unresolved_records"]), len(first["unresolved_records"]))
 
+    def test_automatic_private_conflict_requires_known_non_catalog_location(self):
+        a = feature("PRIVATE", "ZZZZ")
+        b = copy.deepcopy(a)
+        b["geometry"] = {"type": "Point", "coordinates": [0, 0]}
+        candidate = self.candidate()
+        kwargs = {
+            "requested_since_utc": "2026-11-16T12:54:00Z",
+            "received_utc": "2026-11-16T13:00:00Z",
+            "preserve_non_c070_conflicts": True,
+        }
+        accepted = reconcile_delta(candidate, envelope([a, b]), **kwargs)
+        pair = accepted["unresolved_revision_conflicts"][0]
+        self.assertEqual(pair["prior"]["original_feature"], a)
+        self.assertEqual(pair["incoming"]["original_feature"], b)
+        replay = reconcile_delta(accepted, envelope([b, a, b]), **kwargs)
+        self.assertEqual(replay["unresolved_revision_conflicts"], [pair])
+        third = copy.deepcopy(b)
+        third["geometry"]["coordinates"] = [1, 1]
+        expanded = reconcile_delta(replay, envelope([third, a]), **kwargs)
+        self.assertEqual(len(expanded["unresolved_revision_conflicts"]), 2)
+        for airport in ("KMEM", ""):
+            unsafe = feature("PRIVATE", airport)
+            with self.subTest(airport=airport):
+                for ordered in ([a, unsafe], [unsafe, a]):
+                    self.assert_code(
+                        "CONFLICTING_UPDATE",
+                        lambda: reconcile_delta(candidate, envelope(ordered), **kwargs),
+                    )
+        associated_revision = feature(
+            "PRIVATE", "KMEM", updated="2026-11-16T12:55:00Z"
+        )
+        for ordered in ([a, b, associated_revision], [associated_revision, b, a]):
+            self.assert_code(
+                "CONFLICTING_UPDATE",
+                lambda: reconcile_delta(candidate, envelope(ordered), **kwargs),
+            )
+        self.assertNotIn("unresolved_revision_conflicts", candidate)
+
+    def test_automatic_private_conflict_reuses_legacy_manual_pair(self):
+        a = feature("PRIVATE", "ZZZZ")
+        b = copy.deepcopy(a)
+        b["geometry"] = {"type": "Point", "coordinates": [0, 0]}
+        kwargs = {
+            "requested_since_utc": "2026-11-16T12:54:00Z",
+            "received_utc": "2026-11-16T13:00:00Z",
+        }
+        prior = reconcile_delta(self.candidate(), envelope([a]), **kwargs)
+        with self.assertRaises(CandidateError) as error:
+            reconcile_delta(prior, envelope([b]), **kwargs)
+        recovered = reconcile_delta(
+            prior, envelope([b]), preserve_unresolved_pair=error.exception.unresolved_pair_sha256,
+            **kwargs,
+        )
+        pair = recovered["unresolved_revision_conflicts"]
+        self.assertNotIn("prior", pair[0])
+        result = reconcile_delta(
+            recovered, envelope([b, a]), preserve_non_c070_conflicts=True, **kwargs
+        )
+        self.assertEqual(result["unresolved_revision_conflicts"], pair)
+        self.assertEqual(result["delta_candidate"]["audit"]["replayed"], 2)
+
     def test_same_timestamp_cross_format_replay_requires_all_shared_evidence(self):
         cases = []
         cross_airport = feature(airport="KORD")
