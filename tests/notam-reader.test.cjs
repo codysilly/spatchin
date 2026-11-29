@@ -104,3 +104,28 @@ test('aggregate every missing local-text case without changing source records or
  assert.match(reader.cell('KMEM','18L',['18L']),/NOTAMs \(6\)/);
  assert.doesNotMatch(reader.cell('KMEM','18L',['18L']),/Literal matches/);
 });
+
+test('NOTAM header displays only an over-two-hour stale tag beside retrieval time',()=>{
+ const stamp=Date.parse('2026-11-29T02:06:00Z');
+ const snapshot={retrieved_utc:'2026-11-29T02:06:00Z',publication:{freshness_policy:'AGE_LIMIT',stale_after_hours:2},airports:{KMEM:{completeness:'UNKNOWN',notices:[]}}};
+ reader.set(snapshot);
+ const summary=now=>reader.summary('KMEM',now);
+ for(const now of [stamp,stamp+3600000,stamp+7200000]){
+  const html=summary(now),header=html.match(/<summary[^>]*>(.*?)<\/summary>/)[1];
+  assert.match(header,/RETRIEVED 0206Z/);
+  assert.doesNotMatch(header,/STALE|Coverage UNKNOWN|CURRENT|ACQUISITION INTERRUPTED|notam-warning/);
+  assert.match(html,/class="collection-warning"[^>]*>Coverage UNKNOWN/);
+ }
+ const stale=summary(stamp+7200001),header=stale.match(/<summary[^>]*>(.*?)<\/summary>/)[1];
+ assert.match(header,/<span class="notam-meta"><span class="notam-stale">STALE<\/span> RETRIEVED 0206Z<\/span>/);
+ assert.doesNotMatch(header,/Coverage UNKNOWN|notam-warning|CURRENT|ACQUISITION INTERRUPTED/);
+ assert.match(summary(stamp-1),/Freshness UNKNOWN/);
+ reader.set({...snapshot,retrieved_utc:'invalid'});
+ assert.match(summary(stamp),/Freshness UNKNOWN/);
+ assert.doesNotMatch(summary(stamp),/class="notam-stale"/);
+ reader.set({...snapshot,synthetic:true});
+ assert.doesNotMatch(summary(stamp+7200001),/class="notam-stale"/);
+ reader.set(snapshot,'Refresh failed');
+ assert.match(summary(stamp+7200001),/Showing retained snapshot/);
+ assert.match(summary(stamp+7200001),/class="notam-stale"/);
+ });

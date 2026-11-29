@@ -158,3 +158,7 @@ The selected forecast summary uses a compact UTC timestamp and decoded aviation 
 ## SPA-128 seventh UI pass
 
 The dashboard uses prevailing wind components only in the runway table. The model still preserves decoded TEMPO/PROB alternatives; actual alternate wind warnings remain in the forecast summary, while conditional weather without specified alternate wind does not add wind warnings. The raw TAF remains unchanged. The timeline and Current reset remain; exact-time input is removed. Airport NOTAM details omit redundant metadata and the missing-text count explanation while retaining retrieval time and unknown/stale header warnings. An all-undisplayable airport list explicitly reports NO DISPLAYABLE NOTAM TEXT. Runway detail warnings, underlying source representations and counts are unchanged. ATIS source attribution remains in Sources; excluded collection coverage without retained reports is shown as NO ATIS AVAILABLE, without claiming provider support or conflating configured feed outages with excluded airports.
+
+## SPA-129 NOTAM freshness display
+
+The compact NOTAM header displays STALE to the left of retrieval UTC only when snapshot age exceeds the configured limit (two hours in production). At exactly two hours the tag is absent. Coverage remains UNKNOWN in the data contract and is disclosed in the expanded panel; it is not a freshness state. Unknown freshness, unavailable data and refresh failures remain explicit. This changes presentation only.

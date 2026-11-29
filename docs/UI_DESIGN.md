@@ -106,3 +106,7 @@ Runway NOTAM buttons use a common 112px width, constrained by the column width, 
 ## SPA-128 seventh UI pass
 
 Excluded airports without retained D-ATIS render one compact NO ATIS AVAILABLE panel. Status warnings remain without the provider prefix, and retained reports remain accessible. Airport NOTAM details retain retrieval time and header warnings without repeated source, coverage, freshness or missing-text explanations; an all-undisplayable list has a short explicit warning. Runway detail lists retain their counted warning. Headwind components use neutral text, tailwinds retain amber 1–4 KT and red 5+ KT, and longitudinal labels use H/T. Conditional weather groups no longer add component rows; actual alternate-wind and transition warnings remain in the forecast summary. Forecast controls use the bounded UTC slider and timestamp with Current at the bottom left; the exact-time input is removed.
+
+## SPA-129 NOTAM freshness header
+
+Show NOTAM, retrieval UTC and the reload control on one header row. Only when snapshot age exceeds its two-hour production limit, show amber STALE immediately before RETRIEVED HHMMZ. Do not show CURRENT or ACQUISITION INTERRUPTED. Keep the unknown coverage and applicability disclosure in the expanded panel. Retain unavailable, invalid freshness and refresh-failure warnings. No data, acquisition, publication or version changes.
