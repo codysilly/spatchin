@@ -61,7 +61,8 @@ test('original issue times, raw text, timestamps, and source link remain visible
  assert.match(html,/INFO Q · ISSUED <strong>2359Z/);
  assert.match(html,/2359Z<\/strong><\/p><p class="atis-raw">ARR EXP RWY 09\. RAW ARRIVAL/);
  assert.match(html,new RegExp(arr.updatedAt.slice(0,16).replace('T',' ')+"Z"));
- assert.match(html,/href="https:\/\/atis\.info\/api\/KMEM"/);
+ assert.match(html,/href="https:\/\/atis\.info\/KMEM"/);
+ assert.doesNotMatch(html,/href="https:\/\/atis\.info\/api\//);
 });
 
 test('unsupported report content is preserved but does not infer runway use',()=>{
@@ -179,5 +180,22 @@ test('in-use extraction accepts explicit runway-list variants and rejects unrela
   const html=render([report('combined',5,'T','2000',text)]);
   assert.match(html,/LANDING · UNAVAILABLE/);
   assert.match(html,/DEPARTING · UNAVAILABLE/);
+ }
+});
+
+test('explicit approach-in-use grammar covers observed visual and instrument wording',()=>{
+ const variants=[["SIMUL VISUAL APCHS IN USE RY 18L, 18R.",["18L","18R"]],["ILS APCH IN USE RY 36L, 36R.",["36L","36R"]],["VISUAL APCHS IN USE RWY 18L, RWY 18R.",["18L","18R"]],["ILS RWY 19 APCH IN USE.",["19"]],["SIMUL, VISUAL APCHS RWY 20L, RWY 20R IN USE.",["20L","20R"]],["VISUAL APCH 23R, 23L IN USE.",["23R","23L"]],["PARL ILS RWY 23R AND 23L APPROACHES IN USE.",["23R","23L"]],["RNAV Y APCH IN USE RUNWAY 9L.",["09L"]],["ILS APCH IN USE RWYS 9L AND 09R.",["09L","09R"]]];
+ for(const [clause,expected] of variants){
+  const html=render([report('combined',5,'O','0054','SYNTHETIC ATIS. '+clause+' SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.')]);
+  assert.ok(html.includes('LANDING</div><div class="atis-value">'+expected.join(' · ')+'</div>'),clause);
+  assert.match(html,/DEPARTING<\/div><div class="atis-value">18R · 18C · 18L<\/div>/);
+ }
+});
+
+test('approach-in-use grammar rejects negated, ambiguous and nonconfiguration text',()=>{
+ for(const clause of ["NO SIMUL VISUAL APCHS IN USE RY 18L, 18R.","SIMUL VISUAL APCHS IN USE RY 18L, 18R CLOSED.","VISUAL APCH RWY 1L NOT AVAILABLE.","SIMUL APPROACHES IN USE.","SIMUL APCHS TO PARL RWYS IN USE.","ILS APCH IN USE RY 37.","ILS APCH IN USE RY 18.5.","RWY 18R ALIGNMENT INDICATOR LIGHTS OTS.","IF VISUAL APCH IN USE RY 18L.","SIMUL VISUAL APCHS IN USE RY 18L FREQ 118.5."]){
+  const html=render([report('combined',5,'O','0054','SYNTHETIC ATIS. '+clause+' SIMUL DEPS IN USE RY 18R 18C 18L.')]);
+  assert.match(html,/LANDING · UNAVAILABLE/,clause);
+  assert.match(html,/DEPARTING<\/div><div class="atis-value">18R · 18C · 18L<\/div>/);
  }
 });

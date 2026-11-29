@@ -130,11 +130,13 @@ function advertised(text,kind){
    if(/^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/.test(id))found.add(id);
   }
  }
- // Explicit in-use clauses observed in MEM ATIS. Require a complete runway list,
- // not arbitrary numbers in the remainder of the report.
- const inUse=kind==='arr'
-  ? /(?:^|[.!?]\s*)ILS\s+APCH\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g
-  : /(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
+ // Explicit approach-in-use clauses are parsed with a strict, bounded grammar.
+ if(kind==='arr'){
+  for(const id of explicitApproachRunways(normalized))found.add(id);
+  return [...found];
+ }
+ // Explicit simultaneous departure runway lists.
+ const inUse=/(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
  const runwayList=/^(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?(?:(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?)*$/;
  while((match=inUse.exec(normalized))!==null){
   const fragment=match[1].trim();
@@ -142,6 +144,34 @@ function advertised(text,kind){
   for(const token of fragment.matchAll(/\b(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?\b/g)){
    const id=token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0');
    found.add(id);
+  }
+ }
+ return [...found];
+}
+function explicitApproachRunways(text){
+ const qualifier=String.raw`(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?`;
+ const approachType=String.raw`(?:(?:ILS|VISUAL|RNAV(?:\s+[YZ])?|LOC|VOR|RNP)\s+)?`;
+ const approach=String.raw`(?:APCHS?|APPCHS?|APPROACH(?:ES)?)`;
+ const marker=String.raw`(?:R(?:W)?YS?|RUNWAYS?)\s+`;
+ const id=String.raw`(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?`;
+ const separator=String.raw`(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)`;
+ const list=String.raw`(?:${marker})?${id}(?:${separator}(?:${marker})?${id})*`;
+ const patterns=[
+  new RegExp(`^${qualifier}${approachType}${approach}\\s+IN\\s+USE\\s+(${marker}${list})$`),
+  new RegExp(`^${qualifier}${approachType}${approach}\\s+(${list})\\s+IN\\s+USE$`),
+  new RegExp(`^${qualifier}${approachType}(${marker}${list})\\s+${approach}\\s+IN\\s+USE$`),
+ ];
+ const found=new Set();
+ // Require complete, explicit sentences; do not scan arbitrary prose for runway numbers.
+ for(const clause of String(text||'').toUpperCase().split(/[.!?](?:\s+|$)/)){
+  const normalized=clause.trim();
+  for(const pattern of patterns){
+   const match=pattern.exec(normalized);
+   if(!match)continue;
+   for(const token of match[1].matchAll(new RegExp(`\\b${id}\\b`,'g'))){
+    found.add(token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0'));
+   }
+   break;
   }
  }
  return [...found];
@@ -215,7 +245,7 @@ function atisBlock(code){
  const info=report?.code?esc(report.code):'—';
  const issue=report?.time&&/^\d{4}$/.test(String(report.time))?esc(report.time)+'Z':'—';
  const full=list.map(r=>`<p><strong>${esc(r.type.toUpperCase())} · INFO ${esc(r.code||'—')} · ${esc(r.time||'—')}Z</strong></p><p class="atis-raw">${esc(r.datis)}</p>`).join('');
- return `<section class="atis"><div class="atis-top"><div><h3>ATIS</h3>${providerState==='UNOFFICIAL'?'':`<div class="atis-provider">${providerState}</div>`}</div><div class="atis-meta">INFO ${info} · ISSUED <strong>${issue}</strong></div></div><div class="atis-runways"><div class="atis-box"><div class="atis-label">LANDING${arrState==='current'?'':' · '+arrState.toUpperCase()}</div><div class="atis-value">${esc(label(landing))}</div></div><div class="atis-box"><div class="atis-label">DEPARTING${depState==='current'?'':' · '+depState.toUpperCase()}</div><div class="atis-value">${esc(label(departing))}</div></div></div><details class="atis-full"><summary>Full ATIS information</summary>${full}<p>${esc(coverageNote+runwayNote)}</p><p>Landing source update: ${esc(atisSourceTime(arr)!==null?utc(atisSourceTime(arr)):'—')} · Departure source update: ${esc(atisSourceTime(dep)!==null?utc(atisSourceTime(dep)):'—')} · Snapshot retrieved: ${esc(utc(atisTimestamp(atisRetrieved)))}</p><p><a href="https://atis.info/api/${encodeURIComponent(icao(code))}" target="_blank" rel="noopener">Original ATIS source</a></p><p>Do not use for real world flight planning or navigation. Advertised runway extraction is automated and may be incomplete.</p></details></section>`;
+ return `<section class="atis"><div class="atis-top"><div><h3>ATIS</h3>${providerState==='UNOFFICIAL'?'':`<div class="atis-provider">${providerState}</div>`}</div><div class="atis-meta">INFO ${info} · ISSUED <strong>${issue}</strong></div></div><div class="atis-runways"><div class="atis-box"><div class="atis-label">LANDING${arrState==='current'?'':' · '+arrState.toUpperCase()}</div><div class="atis-value">${esc(label(landing))}</div></div><div class="atis-box"><div class="atis-label">DEPARTING${depState==='current'?'':' · '+depState.toUpperCase()}</div><div class="atis-value">${esc(label(departing))}</div></div></div><details class="atis-full"><summary>Full ATIS information</summary>${full}<p>${esc(coverageNote+runwayNote)}</p><p>Landing source update: ${esc(atisSourceTime(arr)!==null?utc(atisSourceTime(arr)):'—')} · Departure source update: ${esc(atisSourceTime(dep)!==null?utc(atisSourceTime(dep)):'—')} · Snapshot retrieved: ${esc(utc(atisTimestamp(atisRetrieved)))}</p><p><a href="https://atis.info/${encodeURIComponent(icao(code))}" target="_blank" rel="noopener">Original ATIS source</a></p><p>Do not use for real world flight planning or navigation. Advertised runway extraction is automated and may be incomplete.</p></details></section>`;
 }
 function tafBlock(code){
  const station=airportInfo[code]?.icao;
