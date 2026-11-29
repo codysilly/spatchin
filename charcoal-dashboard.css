@@ -415,3 +415,7 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 .airport:has(>.airport-content[hidden]){padding-bottom:4px}
 
 .airport:has(.icao:hover),.airport:has(.icao:focus),.airport:has(.icao[data-category-open]){overflow:visible;position:relative;z-index:2}
+
+/* Fixed-column airport masonry; regular grid remains the fallback. */
+.cards[data-masonry]{position:relative;height:var(--masonry-height,0px)}
+.cards[data-masonry]>.airport{position:absolute;grid-column:var(--masonry-column) / span 1;inset-inline:0;top:var(--masonry-top,0px)}
