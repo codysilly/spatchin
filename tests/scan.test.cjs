@@ -125,10 +125,14 @@ test('KMEM observation loads through refresh and renders on the MEM card',async(
   assert.equal(await card.locator('.metar-panel a.report-source').getAttribute('href'),
     'https://aviationweather.gov/data/metar/?ids=KMEM');
   assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'SPECI KMEM');
+  await card.locator('[data-airport-collapse]').click();
+  assert.equal(await card.locator('.airport-content').isHidden(),true);
   await search('KMEM OFFLINE TEST');
   assert.equal(await page.locator('#scan-count').textContent(),'0 / 1 matches');
   await page.locator('#scan-next').click();
   assert.equal((await card.locator('.metar-raw mark.scan-current').allTextContents()).join(''),'KMEM OFFLINE TEST');
+  assert.equal(await card.locator('[data-airport-collapse]').getAttribute('aria-expanded'),'true');
+  assert.equal(await card.locator('.airport-content').isVisible(),true);
   assert.equal(await card.locator('.metar-raw').textContent(),raw);
   await search('');
   assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'SPECI KMEM');

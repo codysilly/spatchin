@@ -503,6 +503,19 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
    });
   });
   assert.equal(geometry.length,3);
+  const aligned=await mem.evaluate(el=>[...el.querySelectorAll('.weather-reload,.notam-reload')].map(b=>{const r=b.getBoundingClientRect(),p=b.closest('.metar-panel,.taf,.atis,.notam-summary').getBoundingClientRect();return [r.right,r.top-p.top,r.width,r.height];}));
+  assert.equal(aligned.length,4);assert.ok(aligned.every(x=>x.every((v,i)=>Math.abs(v-aligned[0][i])<.5)),JSON.stringify(aligned));
+  assert.equal(await mem.locator('.icao').evaluate(el=>getComputedStyle(el).color),'rgb(180, 227, 61)');
+  const toggleCard=mem.locator('[data-airport-collapse]');
+  assert.equal(await toggleCard.evaluate(el=>getComputedStyle(el).color),'rgb(180, 227, 61)');
+  assert.equal(await toggleCard.getAttribute('aria-expanded'),'true');
+  await toggleCard.press('Enter');assert.equal(await toggleCard.getAttribute('aria-expanded'),'false');assert.equal(await mem.locator('.airport-content').isHidden(),true);
+  await ord.locator('[data-weather-reload="metar"]').click();
+  await raw(ord,'metar').filter({hasText:'METAR-2'}).waitFor();
+  assert.equal(await toggleCard.getAttribute('aria-expanded'),'false');
+  await toggleCard.press('Space');assert.equal(await mem.locator('.airport-content').isVisible(),true);
+  assert.equal(await toggleCard.getAttribute('aria-expanded'),'true');
+  assert.ok(await mem.locator('.airport-actions').evaluate(el=>el.firstElementChild.matches('.airport-grip')&&el.lastElementChild.matches('.airport-remove')));
   assert.ok(geometry.every(x=>x.inside&&x.width===44&&x.height===44&&x.color==='rgb(79, 209, 230)'&&!x.collision),JSON.stringify(geometry));
   for(const kind of ['metar','taf','atis'])assert.equal(await reload(kind).locator('svg').innerHTML(),await mem.locator('.notam-reload svg').innerHTML());
   mkdirSync('screenshots',{recursive:true});
@@ -515,15 +528,15 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   assert.equal(await ord.locator('[data-weather-reload="metar"]').getAttribute('aria-disabled'),'true');
   await ord.locator('[data-weather-reload="metar"]').evaluate(el=>el.click());
   release();holdMetar=false;
-  await raw(mem,'metar').filter({hasText:'METAR-2'}).waitFor();
-  assert.deepEqual(requests,{metar:2,taf:1,atis:1});
+  await raw(mem,'metar').filter({hasText:'METAR-3'}).waitFor();
+  assert.deepEqual(requests,{metar:3,taf:1,atis:1});
   assert.equal(await page.evaluate(()=>document.activeElement.id),'weather-reload-metar-MEM');
   for(const kind of ['taf','atis']){
    await reload(kind).click();
    await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-2'}).waitFor();
    assert.match(await raw(ord,kind).textContent(),new RegExp(kind.toUpperCase()+'-2'));
   }
-  assert.deepEqual(requests,{metar:2,taf:2,atis:2});
+  assert.deepEqual(requests,{metar:3,taf:2,atis:2});
   assert.equal(await panel.getAttribute('open'),'');
   assert.equal(await mem.locator('.atis-full').getAttribute('open'),'');
   assert.equal(await ord.locator('.runway-panel').getAttribute('open'),null);
@@ -531,13 +544,13 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   for(const [kind,warning] of [['metar','.metar-retained'],['taf','.taf-retained'],['atis','.atis-retained']]){
    fail.add(kind);await reload(kind).click();
    await mem.locator(warning).waitFor();
-   assert.match(await raw(mem,kind).textContent(),new RegExp(kind.toUpperCase()+'-2'));
+   assert.match(await raw(mem,kind).textContent(),new RegExp(kind.toUpperCase()+(kind==='metar'?'-3':'-2')));
    assert.equal(await reload(kind).getAttribute('aria-disabled'),'false');
    fail.delete(kind);await reload(kind).click();
-   await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-4'}).waitFor();
+   await raw(mem,kind).filter({hasText:kind.toUpperCase()+(kind==='metar'?'-5':'-4')}).waitFor();
    assert.equal(await mem.locator(warning).count(),0);
   }
-  assert.deepEqual(requests,{metar:4,taf:4,atis:4});
+  assert.deepEqual(requests,{metar:5,taf:4,atis:4});
   assert.equal(await panel.getAttribute('open'),'');
   assert.equal(await mem.locator('.atis-full').getAttribute('open'),'');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
