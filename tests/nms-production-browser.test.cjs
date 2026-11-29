@@ -73,6 +73,7 @@ test('accepted and deployed synthetic NMS bytes reach the root dashboard and SCA
         assert.doesNotMatch(await summary.innerText(), /Source: NMS-API snapshot|Freshness: STALE|snapshot references only|notices lack displayable LOCAL_FORMAT text/);assert.equal(await summary.locator('.local-unavailable').count(),0);
         const text = 'SYNTHETIC RWY 18L lighting report\r\nSECOND ORIGINAL LINE\rTHIRD';
         assert.ok((await summary.locator('.reader-raw').allTextContents()).includes(text));
+        await page.locator('#runway-toggle-MEM').click();
         await page.locator('[data-reader-open="KMEM-18L"]').click();
         assert.ok((await page.locator('#reader-KMEM-18L .reader-raw').allTextContents()).includes(text));
         assert.ok(!(await page.locator('#reader-KMEM-36R .reader-raw').allTextContents()).includes(text));

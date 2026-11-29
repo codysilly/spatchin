@@ -26,6 +26,7 @@ test('catalog additions enforce 30 total; removable MEM and deliberate empty sta
   assert.match(await ind.locator('.metar-raw').innerText(),/KIND SYNTHETIC OFFLINE METAR/);
   assert.match(await ind.locator('.metar-panel .report-source').getAttribute('href'),/ids=KIND$/);
   const published=JSON.parse(readFileSync('data/runways.json','utf8'));
+  await ind.locator('.runway-panel > summary').click();
   await ind.locator('.runway-row').first().waitFor();
   assert.deepEqual(await ind.locator('.runway-row td:first-child').allTextContents(),published.airports.IND.map(end=>end.id));
   assert.equal(await ind.locator('.empty').count(),0);
@@ -50,6 +51,7 @@ for(const width of [1440,390])test(`inline rows, keyboard, exact text, SCAN, ind
   await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const all=page.locator('#airport-notams-KMEM');
   assert.equal(await all.locator('.notam-title').textContent(),'NOTAM');assert.equal(await all.getAttribute('open'),null);
+  await page.locator('#runway-toggle-MEM').click();
   const a=page.locator('[data-reader-open="KMEM-18R"]'),b=page.locator('[data-reader-open="KMEM-36L"]');
   await a.focus();await page.keyboard.press('Enter');await b.focus();await page.keyboard.press('Space');
   assert.equal(await a.getAttribute('aria-expanded'),'true');assert.equal(await b.getAttribute('aria-expanded'),'true');

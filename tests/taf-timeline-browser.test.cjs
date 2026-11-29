@@ -57,6 +57,9 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');
   await page.waitForFunction(()=>typeof forecastTimeline!=='undefined'&&tafData?.tafs?.[0]?.fcsts?.length===5);
   const mem=page.locator('[data-airport="MEM"]');
+  const disclosure=mem.locator('.runway-panel');
+  assert.equal(await disclosure.getAttribute('open'),null);
+  await disclosure.locator('summary').click();
   assert.match(await mem.locator('.taf-raw').innerText(),/SYNTHETIC 27012KT/);
   assert.equal(await mem.locator('.taf-meta').count(),0);
   assert.equal(await page.locator('[data-airport="IND"] [data-forecast-controls]').count(),0);
@@ -85,6 +88,8 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass8-forecast-current-'+width+'.png'});
   const selected=await pick(now);
   assert.equal(await mem.locator('.forecast-table').count(),1);
+  assert.equal(await disclosure.getAttribute('open'),'');
+  assert.deepEqual(await mem.locator('.rw-table th').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),Array(4).fill('rgb(230, 230, 225)'));
   const summary=mem.locator('.forecast-controls');
   const output=summary.locator('output');
   assert.equal(await mem.locator('.forecast-summary').count(),0);
@@ -131,6 +136,10 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   });
   assert.match(await output.innerText(),/^\d{2}\/\d{2} \d{2}:\d{2}Z • /);
   await mem.locator('.forecast-controls').screenshot({path:'screenshots/pass8-forecast-selected-'+width+'.png'});
+  await disclosure.locator('summary').click();assert.equal(await disclosure.getAttribute('open'),null);
+  await page.evaluate(()=>render());assert.equal(await disclosure.getAttribute('open'),null);
+  await disclosure.locator('summary').click();assert.equal(await disclosure.getAttribute('open'),'');
+  assert.match(await output.innerText(),/^\d{2}\/\d{2} \d{2}:\d{2}Z • /);
   await current.focus();await page.keyboard.press('Enter');
   assert.equal(await current.getAttribute('aria-pressed'),'true');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'forecast-current-MEM');
