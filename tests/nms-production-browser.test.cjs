@@ -66,8 +66,10 @@ test('accepted and deployed synthetic NMS bytes reach the root dashboard and SCA
         await summary.locator('summary').click();
         await summary.getByText('Retrieved: 2026-01-02 13:03 UTC', { exact: true }).waitFor();
         assert.match(await summary.innerText(), /Retrieved: 2026-01-02 13:03 UTC/);
-        assert.match(await summary.innerText(), /Coverage UNKNOWN/);
-        assert.equal(await summary.locator('.notam-metadata .collection-warning').isVisible(),true);
+        assert.doesNotMatch(await summary.innerText(), /Coverage UNKNOWN|completeness and operational applicability/i);
+        assert.equal(await summary.locator('.collection-warning').count(),0);
+        const sources=page.locator('.sources');
+        assert.doesNotMatch(await sources.textContent(),/Coverage UNKNOWN|Completeness and operational applicability are not verified/i);
         assert.doesNotMatch(await summary.innerText(), /Source: NMS-API snapshot|Freshness: STALE|snapshot references only|notices lack displayable LOCAL_FORMAT text/);assert.equal(await summary.locator('.local-unavailable').count(),0);
         const text = 'SYNTHETIC RWY 18L lighting report\r\nSECOND ORIGINAL LINE\rTHIRD';
         assert.ok((await summary.locator('.reader-raw').allTextContents()).includes(text));

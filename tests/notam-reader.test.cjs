@@ -114,11 +114,12 @@ test('NOTAM header displays only an over-two-hour stale tag beside retrieval tim
   const html=summary(now),header=html.match(/<summary[^>]*>(.*?)<\/summary>/)[1];
   assert.match(header,/RETRIEVED 0206Z/);
   assert.doesNotMatch(header,/STALE|Coverage UNKNOWN|CURRENT|ACQUISITION INTERRUPTED|notam-warning/);
-  assert.match(html,/class="collection-warning"[^>]*>Coverage UNKNOWN/);
+  assert.doesNotMatch(html,/Coverage UNKNOWN|class="collection-warning"/);
  }
  const stale=summary(stamp+7200001),header=stale.match(/<summary[^>]*>(.*?)<\/summary>/)[1];
  assert.match(header,/<span class="notam-meta"><span class="notam-stale">STALE<\/span> RETRIEVED 0206Z<\/span>/);
  assert.doesNotMatch(header,/Coverage UNKNOWN|notam-warning|CURRENT|ACQUISITION INTERRUPTED/);
+ assert.doesNotMatch(stale,/Coverage UNKNOWN|class="collection-warning"/);
  assert.match(summary(stamp-1),/Freshness UNKNOWN/);
  reader.set({...snapshot,retrieved_utc:'invalid'});
  assert.match(summary(stamp),/Freshness UNKNOWN/);
