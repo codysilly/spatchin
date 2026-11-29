@@ -199,7 +199,8 @@ test('all station-specific TAF headers use the public AWC TAF page', () => {
       report: report({ icaoId: station, rawTAF }),
       now: NOW,
     });
-    const expected = `href="https://aviationweather.gov/data/taf/?ids=${station}&amp;metar=0&amp;taf=1"`;
+    const page = `https://aviationweather.gov/data/taf/?ids=${station}`;
+    const expected = `href="${page}&amp;metar=0&amp;taf=1"`;
     assert.ok(html.includes(expected), `wrong AWC link for ${station}`);
     assert.ok(html.includes(`>TAF ${station}</a>`), `missing report header link for ${station}`);
     assert.match(html, /target="_blank" rel="noopener noreferrer"/);
