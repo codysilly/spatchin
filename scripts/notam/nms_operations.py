@@ -357,6 +357,33 @@ class Operations:
         )
         return evidence, body
 
+    def _retained_publication(self, state, ops):
+        if ops == EMPTY:
+            return {}
+        pending, verified = ops["pending"], ops["verified"]
+        enforce(
+            verified is not None
+            and pending is not None
+            and pending.keys() == {"kind", "prior_watermark", "approval", "policy"}
+            and pending["kind"] == "recurring"
+            and pending["prior_watermark"] == state["watermark"]
+            and instant(verified["retrieved_utc"])
+            == instant(retrieval_evidence(accepted_candidate(state))),
+            "RECOVERY_PUBLICATION_MISMATCH",
+        )
+        policy = pending["policy"]
+        expected = self._standing(
+            ops, policy["interval_hours"], policy["freshness_hours"], policy["release_commit"]
+        )
+        enforce(
+            policy == expected and pending["approval"] == expected["approval_sha256"],
+            "RECOVERY_PUBLICATION_MISMATCH",
+        )
+        return {
+            "publication_state_sha256": digest(ops),
+            "publication_freshness_hours": policy["freshness_hours"],
+        }
+
     def _review_retained_delta(self, attempt, response_sha, watermark, preserve_pair):
         with self.store.review_connect() as db:
             db.execute("BEGIN")
@@ -376,7 +403,7 @@ class Operations:
                 "RECOVERY_EVIDENCE_CHANGED",
             )
             return {**evidence, "status": "ALREADY_RECOVERED"}, None
-        enforce(self.state() == EMPTY, "PRODUCTION_PUBLICATION_ALREADY_STARTED")
+        publication = self._retained_publication(state, self.state())
         prior = accepted_candidate(state)
         enforce(
             instant(retrieval_evidence(prior)) <= instant(evidence["attempt_reserved_utc"]),
@@ -411,12 +438,15 @@ class Operations:
                 }, None
             raise
         enforce(instant(candidate["watermark"]) > instant(watermark), "RECOVERY_CURSOR_INVALID")
-        snapshot, manifest, _ = self._project(candidate, None)
+        snapshot, manifest, _ = self._project(
+            candidate, publication.get("publication_freshness_hours")
+        )
         enforce(len(snapshot["airports"]) == 130, "INVALID_C070_REGISTRY")
         values, _ = production_state_values(candidate, generated_utc=evidence["received_utc"])
         binding = {
             "operation": "REPROCESS_RETAINED_NMS_DELTA_V1",
             **evidence,
+            **({"recurring_publication": publication} if publication else {}),
             "preserve_unresolved_pair_sha256": preserve_pair,
             "candidate_sha256": sha256(values["production_candidate_b64"].encode()),
             "private_snapshot_sha256": sha256(values["published_b64"].encode()),
@@ -452,9 +482,10 @@ class Operations:
                     if body is None:
                         approved(approval, evidence["approval_sha256"])
                         return {**evidence, "status": "ALREADY_RECOVERED"}
-                    enforce(self.state() == EMPTY, "PRODUCTION_PUBLICATION_ALREADY_STARTED")
+                    publication = self._retained_publication(state, self.state())
                     enforce(
-                        all(review[key] == value for key, value in evidence.items()),
+                        all(review[key] == value for key, value in evidence.items())
+                        and publication == review.get("recurring_publication", {}),
                         "RECOVERY_EVIDENCE_CHANGED",
                     )
                     state.update(values)
@@ -473,8 +504,9 @@ class Operations:
             raise result
         return {**receipt, "status": "ACCEPTED_PRIVATE_NOT_PUBLISHED"}
 
-    def _publication(self, freshness=None):
-        state, _ = self._ledger()
+    def _publication(self, freshness=None, *, state=None):
+        if state is None:
+            state, _ = self._ledger()
         candidate = accepted_candidate(state)
         enforce(
             state["active"] is None and state["recovery"] is None,
@@ -583,13 +615,15 @@ class Operations:
             return self._deliver(ops, pending, body, binding["manifest"])
 
     def standing(self, interval_hours, freshness_hours, release, anchor=None):
+        return self._standing(self.state(), interval_hours, freshness_hours, release, anchor)
+
+    def _standing(self, ops, interval_hours, freshness_hours, release, anchor=None):
         enforce(
             1 <= interval_hours <= 12
             and interval_hours < freshness_hours <= 24
             and re.fullmatch("[0-9a-f]{40}", release),
             "INVALID_STANDING_CONFIGURATION",
         )
-        ops = self.state()
         enforce(ops["verified"] is not None, "INITIAL_PUBLICATION_REQUIRED")
         policy = {
             "operation": "STANDING_NMS_DELTA_AND_PAGES_V1",
@@ -663,11 +697,21 @@ class Operations:
             "NO_PENDING_RECURRING_PUBLICATION",
         )
         policy = pending["policy"]
-        binding, _, body = self._publication(policy["freshness_hours"])
+        state, _ = self._ledger()
+        binding, _, body = self._publication(policy["freshness_hours"], state=state)
         enforce(
             instant(binding["watermark"]) > instant(pending["prior_watermark"]),
             "DELTA_NOT_ACCEPTED",
         )
+        receipt = state.get("retained_delta_recovery")
+        if receipt and receipt["watermark"] == binding["watermark"]:
+            original_pending = {key: value for key, value in pending.items() if key != "manifest"}
+            enforce(
+                receipt.get("recurring_publication", {}).get("publication_state_sha256")
+                == digest({**ops, "pending": original_pending})
+                and receipt["manifest"] == binding["manifest"],
+                "RECOVERY_PUBLICATION_MISMATCH",
+            )
         return self._deliver(ops, pending, body, binding["manifest"])
 
     def recover_publication(self, approval):

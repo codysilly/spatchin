@@ -47,7 +47,7 @@ Expected result is `ACCEPTED_PRIVATE_NOT_PUBLISHED` and an advanced watermark. C
 
 ### Review and recover a retained conflict offline
 
-Use this path for the last failed supervised delta when its hold is `CONFLICT`, the exact response is retained, and initial publication has yet to start. Keep collectors paused. The failed attempt stays `FAILED_ACCOUNTED`. The original data-call reservation and the accepted cursor determine the wire lower bound and next cursor. Older ledgers record the reservation and accepted cursor without separately recording the wire URL or the response digest. Obtain the expected SHA-256 directly from the retained blob during diagnosis and compare it in the review. The digest identifies the locally retained bytes.
+Use this path for the latest failed delta when its hold is `CONFLICT` and the exact response is retained. Keep collectors paused. Recovery supports an empty publication state or a pending recurring cycle whose prior watermark and last verified publication match the accepted ledger. A recurring review binds the existing publication state and the exact candidate projected with the pending cycle's freshness policy. The failed attempt stays `FAILED_ACCOUNTED`. The original data-call reservation and the accepted cursor determine the wire lower bound and next cursor. Older ledgers record the reservation and accepted cursor without separately recording the wire URL or the response digest. Obtain the expected SHA-256 directly from the retained blob during diagnosis and compare it in the review. The digest identifies the locally retained bytes.
 
 ```powershell
 $Evidence = @('--attempt', (Read-Host 'Reviewed attempt ID'), '--response-sha256',
@@ -72,7 +72,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Recovery failed. Review status.' }
 & $Python @Nms status
 ```
 
-If execution was interrupted, the same command and approval either complete the transaction or report `ALREADY_RECOVERED`. Follow the SQLite journal procedure in section 9 if a hot journal blocks read-only status. Check the original response retrieval time, the recovered watermark and revised lookback deadline, and the unchanged accounting before continuing with section 4. Offline acceptance and publication require distinct approvals.
+If execution was interrupted, the same command and approval either complete the transaction or report `ALREADY_RECOVERED`. Follow the SQLite journal procedure in section 9 if a hot journal blocks read-only status. Check the original response retrieval time, the recovered watermark, the revised lookback deadline and unchanged accounting. For initial publication, continue with section 4. For a pending recurring cycle, obtain owner approval to deliver the exact manifest in the retained recovery review, then resume the existing cycle with its original standing digest.
+
+```powershell
+$PendingStanding = Read-Host 'Standing SHA-256 from the existing pending cycle'
+$Delivered = & $Python @Nms recover-publication --approve $PendingStanding | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $Delivered.status -ne 'PUBLIC_DIGEST_VERIFIED' -or
+    $Delivered.sha256 -cne $Recovery.manifest.sha256) { throw 'Recurring publication needs review' }
+& $Python @Nms status
+```
+
+Both recovery commands make zero FAA requests. A publication retry uses the same approved bytes and original pending cycle. Obtain a fresh standing approval for the new pinned release before updating the existing disabled launcher. Confirm its original principal, protected credential handling, schedule and two-hour freshness before separately authorized activation.
 
 ## 4. Review the exact publication candidate
 

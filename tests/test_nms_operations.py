@@ -367,6 +367,90 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(Path(staged["path"]).read_bytes(), body)
         self.assertEqual(s.delivery.pushes, 0)
 
+    def test_recurring_retained_conflict_recovers_existing_publication(self):
+        s = self.scenario
+        s.first_publish()
+        policy = s.operations.standing(1, 2, RELEASE)
+        previous = notice("SYNTHETIC-OFF-CATALOG")
+        previous["properties"]["coreNOTAMData"]["notam"].update(location="TEST", icaoLocation="ZZZZ")
+        incoming = json.loads(json.dumps(previous))
+        incoming["geometry"] = {"type": "Point", "coordinates": [0, 0]}
+        s.now += timedelta(hours=1)
+        verified = s.cycle(policy, s.transport(previous))
+        s.now += timedelta(hours=1)
+        failed = s.transport(incoming, notice("SYNTHETIC-NEW"))
+        with self.assertRaisesRegex(RefreshError, "^CONFLICT$"):
+            s.cycle(policy, failed)
+        s.reopen()
+
+        def history():
+            with s.store.review_connect() as db:
+                return tuple(
+                    db.execute(f"SELECT * FROM {table} ORDER BY 1, 2").fetchall()
+                    for table in ("attempts", "calls", "responses")
+                )
+
+        rows = history()
+        state = s.operations.status()
+        attempt = next(row[0] for row in rows[0] if row[-2:] == ("FAILED_ACCOUNTED", "CONFLICT"))
+        body = next(row[3] for row in rows[2] if row[:2] == (attempt, "delta"))
+        args = (attempt, sha256(body), state["watermark"])
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_REQUIRED"):
+            s.operations.recover_publication(policy["approval_sha256"])
+        decision = s.operations.review_retained_delta(*args)
+        self.assertEqual(decision["status"], "OWNER_DECISION_REQUIRED")
+        args += (decision["unresolved_pair_sha256"],)
+        review = s.operations.review_retained_delta(*args)
+        approval = review["approval_sha256"]
+        self.assertEqual(review["recurring_publication"]["publication_freshness_hours"], 2)
+        self.assertEqual(s.operations.status(), state)
+
+        ops = state["publication"]
+        changed = {**ops, "verified": {**ops["verified"], "git_commit": "3" * 40}}
+        review_candidate = s.operations._review_retained_delta
+
+        def change_after_review(*args):
+            checked = review_candidate(*args)
+            s.operations._save(changed)
+            return checked
+
+        with patch.object(s.operations, "_review_retained_delta", side_effect=change_after_review):
+            with self.assertRaisesRegex(PublicationError, "RECOVERY_EVIDENCE_CHANGED"):
+                s.operations.recover_retained_delta(*args, approval)
+        s.operations._save(ops)
+        self.assertEqual(s.operations.status(), state)
+        mismatched = {**ops, "pending": {**ops["pending"], "prior_watermark": "2026-01-02T11:58:00Z"}}
+        s.operations._save(mismatched)
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+            s.operations.review_retained_delta(*args)
+        s.operations._save(ops)
+
+        recovered = s.operations.recover_retained_delta(*args, approval)
+        self.assertEqual(recovered["status"], "ACCEPTED_PRIVATE_NOT_PUBLISHED")
+        self.assertEqual(s.operations.state(), ops)
+        self.assertEqual(s.operations.verify_publication(), verified)
+        self.assertEqual(history(), rows)
+        s.reopen()
+        s.operations._save(changed)
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+            s.operations.recover_publication(policy["approval_sha256"])
+        s.operations._save(ops)
+        s.delivery.fail_public = True
+        with self.assertRaises(PublicationError):
+            s.operations.recover_publication(policy["approval_sha256"])
+        s.delivery.fail_public = False
+        s.reopen()
+        delivered = s.operations.recover_publication(policy["approval_sha256"])
+        self.assertEqual(delivered["status"], "PUBLIC_DIGEST_VERIFIED")
+        self.assertEqual(delivered["sha256"], review["manifest"]["sha256"])
+        self.assertEqual(delivered["standing_anchor"], policy["initial_verified_sha256"])
+        self.assertEqual(s.operations.standing(1, 2, RELEASE), policy)
+        self.assertIsNone(s.operations.state()["pending"])
+        self.assertEqual(history(), rows)
+        self.assertEqual(len(failed.requests), 2)
+        self.assertEqual(s.delivery.pushes, 3)
+        self.assertEqual(s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED")
+
     def test_github_race_and_failed_deployment_recover_without_reacquisition(self):
         s = self.scenario
         first = s.first_publish()
