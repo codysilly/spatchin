@@ -266,6 +266,8 @@ test('touch pointer drag reorders a single-column mobile dashboard',async()=>{
   await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
   for(let i=1;i<=10;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(dx-x)*i/10,y:y+(dy-y)*i/10}]});
   assert.equal(await page.locator('[data-airport="IND"].is-dragging').count(),1,'touch movement activates header drag');
+  // CDP touchMove can return before Chromium dispatches the final frame's pointermove.
+  await page.locator('[data-airport="OAK"].is-drop-target').waitFor({state:'visible'});
   assert.equal(await page.locator('[data-airport="OAK"].is-drop-target').count(),1,'touch reaches destination');
   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   assert.deepEqual(await page.locator('.airport').evaluateAll(els=>els.map(el=>el.dataset.airport)),['OAK','IND']);
