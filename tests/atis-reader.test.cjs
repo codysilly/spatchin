@@ -226,3 +226,39 @@ test('new list grammar rejects negated, invalid, and unrelated runway mentions',
   assert.ok(html.includes((kind==='arr'?'LANDING':'DEPARTING')+' · UNAVAILABLE'),text);
  }
 });
+
+const corpus=require('./fixtures/atis-runway-corpus.cjs');
+const expectedRunways=value=>value?value.split(' '):[];
+test('reviewed ATIS corpus includes all 63 stations and 76 source reports',()=>{
+ assert.equal(new Set(corpus.current.map(row=>row[0])).size,63);
+ assert.equal(corpus.current.length,76);
+ assert.equal(new Set(corpus.current.map(row=>row[0]+'/'+row[1])).size,76);
+});
+test('shared ATIS rules produce the reviewed lists regardless of station identity',()=>{
+ for(const [origin,type,text,arr,dep] of [...corpus.current,...corpus.historical]){
+  for(const station of [origin,'KMEM','KATL']){
+   const q={...report(type,5,'S','1200','SYNTHETIC ATIS. '+text),airport:station};
+   context.atisData={airports:{[station]:[q]},configured_airports:[station]};
+   context.atisRetrieved=stamp(1);
+   const html=vm.runInContext('atisBlock('+JSON.stringify(station)+')',context);
+   for(const [direction,label,expected] of [['arr','LANDING',arr],['dep','DEPARTING',dep]]){
+    const values=type==='combined'||type===direction?expectedRunways(expected):[];
+    const wanted=values.length?label+'</div><div class="atis-value">'+values.join(' · ')+'</div>':label+' · UNAVAILABLE</div><div class="atis-value">—</div>';
+    assert.ok(html.includes(wanted),origin+' '+type+' as '+station+' '+label+' '+text);
+   }
+  }
+ }
+});
+test('shared exclusion corpus never promotes notices, restrictions, or unrelated numbers into runway values',()=>{
+ for(const text of corpus.excluded){
+  const html=render([report('combined',5,'T','1200','SYNTHETIC ATIS. '+text)]);
+  assert.match(html,/LANDING · UNAVAILABLE/,text);
+  assert.match(html,/DEPARTING · UNAVAILABLE/,text);
+ }
+});
+test('an expected runway list before a notice stays visible without importing notice numbers',()=>{
+ const html=render([report('combined',5,'T','1200','ARR EXP RWY 18L. DEPS EXP RWYS 22L 28R FROM NOVEMBER 5 9750 FT AVL. NOTAMS... LANDING RWY 27. DEPG RWY 05.')]);
+ assert.match(html,/LANDING<\/div><div class="atis-value">18L<\/div>/);
+ assert.match(html,/DEPARTING<\/div><div class="atis-value">22L · 28R<\/div>/);
+ assert.match(html,/NOTAMS/);
+});
