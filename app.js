@@ -284,11 +284,11 @@ function utc(t){if(!t)return '—';const d=new Date(t);return Number.isNaN(d.get
 const flightCategories=['VFR','MVFR','IFR','LIFR'];
 function flightCategory(m){return flightCategories.includes(m?.flightCategory)?m.flightCategory:null;}
 function categoryMarkup(m){
- const current=flightCategory(m),stale=metarState(m)==='stale';
+ const current=flightCategory(m);
  // The AWC fltCat value represents the limiting (worst) ceiling/visibility category.
  // Do not guess a category if the provider omits it or the observation is unavailable.
  const className='category-'+(current?current.toLowerCase():'unavailable');
- const label=current?current+' — AWC flight category from '+(stale?'stale ':'')+'METAR observation':'NO DATA — flight category unavailable';
+ const label=current||'NO DATA';
  return {className,label};
 }
 function metarState(m){
