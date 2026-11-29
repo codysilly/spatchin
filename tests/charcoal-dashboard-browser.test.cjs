@@ -456,8 +456,11 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
  const pending=new Promise(resolve=>{release=resolve;});
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","ORD"]'));
  await context.route('**/*',r=>{
-  if(new URL(r.request().url()).origin===base)return r.continue();
-  external.push(r.request().url());return r.abort();
+  const url=new URL(r.request().url());
+  if(url.origin===base)return r.continue();
+  // Block existing font assets too, but distinguish them from unexpected external requests.
+  if(['fonts.googleapis.com','fonts.gstatic.com'].includes(url.hostname))return r.abort();
+  external.push(url.href);return r.abort();
  });
  for(const [kind,file] of [['metar','metars'],['taf','tafs'],['atis','atis']]){
   await context.route('**/data/'+file+'.json?*',async r=>{

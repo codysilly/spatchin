@@ -147,8 +147,10 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 /* UI9 — published snapshot reloads and runway disclosure. */
 .weather-reload{width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--blue);cursor:pointer}
 .weather-reload[aria-disabled=true]{opacity:.55;cursor:default}
-.weather-copy:has(>.weather-reload),.taf-copy:has(>.weather-reload){display:flow-root;min-width:0}
-.weather-copy>.weather-reload,.taf-copy>.weather-reload{float:right;margin:-10px -10px 0 2px}
+.weather-copy:has(>.weather-reload){display:flow-root;min-width:0}
+.weather-copy>.weather-reload{float:right;margin:-10px -10px 0 2px}
+.taf-copy:has(>.weather-reload){position:relative;min-height:44px;padding-right:46px}
+.taf-copy>.weather-reload{position:absolute;top:0;right:0;margin:0}
 .atis:has(>.weather-reload){position:relative}
 .atis>.weather-reload{position:absolute;right:4px;top:0}
 .atis:has(>.weather-reload) .atis-top{padding-right:34px;min-height:20px}
@@ -167,4 +169,4 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 @media(max-width:760px){.runway-panel{padding:10px 12px}.atis>.weather-reload{right:2px}}
 
 /* NOTAM advisory text, not status warnings. */
-.notam-summary .reader-raw,.inline-reader .reader-raw{color:#fff}
+.notam-summary .reader-notice .reader-raw,.inline-reader .reader-notice .reader-raw{color:#fff}
