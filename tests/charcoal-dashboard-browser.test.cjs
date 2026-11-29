@@ -361,3 +361,29 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  }finally{await context.close();}
 });
+
+for(const width of [1440,390])test('explicit MEM visual approach configuration renders on the production root at '+width+'px',async()=>{
+ const context=await browser.newContext({viewport:{width,height:1000}});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM"]'));
+ const now=new Date().toISOString();
+ await context.route('**/data/atis.json?*',route=>route.fulfill({json:{
+  retrieved_utc:now,configured_airports:['KMEM'],
+  airports:{KMEM:[{airport:'KMEM',type:'combined',code:'O',time:'0054',updatedAt:now,datis:'SYNTHETIC ATIS. SIMUL VISUAL APCHS IN USE RY 18L, 18R. SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.'}]}
+ }}));
+ try{
+  await page.goto(base+'/');
+  const panel=page.locator('[data-airport="MEM"] .atis');
+  await page.waitForFunction(()=>document.querySelector('[data-airport="MEM"] .atis-value')?.textContent==='18L · 18R');
+  assert.deepEqual(await panel.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
+  assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['18L · 18R','18R · 18C · 18L']);
+  await panel.locator('summary').click();
+  assert.match(await panel.locator('.atis-raw').innerText(),/SIMUL VISUAL APCHS IN USE RY 18L, 18R/);
+  assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+  assert.deepEqual(errors,[]);
+  mkdirSync('screenshots',{recursive:true});
+  await panel.screenshot({path:'screenshots/mem-visual-approach-'+width+'.png'});
+ }finally{await context.close();}
+});

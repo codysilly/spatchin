@@ -130,11 +130,13 @@ function advertised(text,kind){
    if(/^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/.test(id))found.add(id);
   }
  }
- // Explicit in-use clauses observed in MEM ATIS. Require a complete runway list,
- // not arbitrary numbers in the remainder of the report.
- const inUse=kind==='arr'
-  ? /(?:^|[.!?]\s*)ILS\s+APCH\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g
-  : /(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
+ // Explicit approach-in-use clauses are parsed with a strict, bounded grammar.
+ if(kind==='arr'){
+  for(const id of explicitApproachRunways(normalized))found.add(id);
+  return [...found];
+ }
+ // Explicit simultaneous departure runway lists.
+ const inUse=/(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
  const runwayList=/^(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?(?:(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?)*$/;
  while((match=inUse.exec(normalized))!==null){
   const fragment=match[1].trim();
@@ -142,6 +144,484 @@ function advertised(text,kind){
   for(const token of fragment.matchAll(/\b(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?\b/g)){
    const id=token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0');
    found.add(id);
+  }
+ }
+ return [...found];
+}
+function explicitApproachRunways(text){
+ const qualifier=String.raw`(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?`;
+ const approachType=String.raw`(?:(?:ILS|VISUAL|RNAV(?:\s+[YZ])?|LOC|VOR|RNP)\s+)?`;
+ const approach=String.raw`(?:APCHS?|APPCHS?|APPROACH(?:ES)?)`;
+ const marker=String.raw`(?:R(?:W)?YS?|RUNWAYS?)\s+`;
+ const id=String.raw`(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?`;
+ const separator=String.raw`(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)`;
+ const list=String.raw`(?:${marker})?${id}(?:${separator}(?:${marker})?${id})*`;
+ const patterns=[
+  new RegExp(`^${qualifier}${approachType}${approach}\\s+IN\\s+USE\\s+(${marker}${list})'use strict';
+import {currentDiagramMarkup,diagramSearchMarkup} from './airport-diagrams.js';
+// Spatchin v0.9. METARs loaded from GitHub Pages same-origin JSON. Not for operational dispatch use.
+// Explicit dependencies keep browser state inside one dashboard instance.
+export function mountDashboard({AirportCatalog,AirportMetadata,NotamReader,NotamSnapshots,preview,enableForecast=false}={}){
+const SPATCHIN_SYNTHETIC_PREVIEW=preview;
+const runwayPairs={ORD:['04L/22R','04R/22L','09L/27R','09R/27L','09C/27C','10L/28R','10C/28C','10R/28L'],LAX:['06L/24R','06R/24L','07L/25R','07R/25L'],JFK:['04L/22R','04R/22L','13L/31R','13R/31L']};
+const approvedCatalog=typeof AirportCatalog==='undefined'?Object.keys({MEM:1,ORD:1,LAX:1,JFK:1}):AirportCatalog;
+const airportInfo=typeof AirportMetadata==='undefined'?{ORD:{name:'Chicago O’Hare',icao:'KORD'},LAX:{name:'Los Angeles International',icao:'KLAX'},JFK:{name:'John F. Kennedy International',icao:'KJFK'},MEM:{name:'Memphis International Airport',icao:'KMEM'}}:AirportMetadata;
+// Historical chart sources are shown only for chart-derived runway bearings.
+let diagramIndex=null;
+function diagramHeader(code){
+ const search=currentDiagramMarkup(diagramIndex,code,airportInfo[code]?.icao,esc)||diagramSearchMarkup(airportInfo[code]?.icao,esc);
+ const metadata=runwayData?.airport_metadata?.[code];
+ const diagram=metadata?.heading_method==='chart-derived-approximate'?{...metadata,url:metadata.source_url}:null;
+ if(!diagram||!/^https:\/\/aeronav\.faa\.gov\/d-tpp\/[0-9]{4}\/[A-Za-z0-9_-]+\.pdf$/i.test(diagram.url||''))return search;
+ const dates=`Chart effective ${diagram.effective_date||'not supplied'}${diagram.valid_through?' through '+diagram.valid_through:''}`;
+ return search+`<div class="airport-diagram"><a href="${esc(diagram.url)}" target="_blank" rel="noopener" title="${esc(dates)}; historical source, check current FAA edition" aria-label="Airport diagram for ${esc(code)}; historical source; opens in a new tab"><span class="diagram-link-text">Historical diagram </span><span aria-hidden="true">↗</span><span class="sr-only"> (${esc(dates)})</span></a></div>`;
+}
+let runwayData=null;
+const reader=typeof NotamReader==='undefined'?null:NotamReader;
+let notamTransport=null;
+const syntheticNotamTransport=typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&Boolean(SPATCHIN_SYNTHETIC_PREVIEW.useTransport);
+const notamSnapshots=typeof NotamSnapshots==='undefined'||(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&!syntheticNotamTransport)?null:NotamSnapshots.create({
+ fetchFn:(...args)=>syntheticNotamTransport?SPATCHIN_SYNTHETIC_PREVIEW.fetchSnapshot(...args):fetch(...args),baseURL:document.baseURI,allowSynthetic:syntheticNotamTransport,
+ onChange:state=>{notamTransport=state;reader?.set(state.snapshot,state.error&&!state.snapshot?'NOTAM data unavailable · '+state.error:state.error);render();}
+});
+function notamTransportBlock(code){
+ if(!notamSnapshots)return '';
+ const busy=Boolean(notamTransport?.refreshing);
+ const label=busy?'Loading NOTAM snapshot…':'Reload NOTAM snapshot';
+ return `<button class="notam-reload" type="button" data-notam-reload="${esc(code)}" aria-label="${label}" title="${label} (published data only)" aria-disabled="${busy}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7.5 7.5 0 0 1 12.4-2L20 9M4 15l2.1 3A7.5 7.5 0 0 0 18.5 16"/></svg></button>`;
+}
+if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'){runwayData=SPATCHIN_SYNTHETIC_PREVIEW.runways;if(!syntheticNotamTransport)reader?.set(SPATCHIN_SYNTHETIC_PREVIEW.notams);}
+let atisData=null; let atisRetrieved=null;
+let tafData=null,tafFeedError=false;
+// Native module dependencies are absent in the synthetic previews.
+let forecastReader,forecastTimeline;
+const initial=['MEM'];let airports=initial.slice();const metars={};let lastFetch=null,loading=false,metarFeedError=false;
+const METAR_STALE_MS=70*60*1000;
+const AIRPORT_STORAGE_KEY='spatchin-airports';
+// Airport preference normalization and order changes without storage or DOM access.
+const AirportOrder=(()=>{
+ function normalize(saved){
+  return Array.isArray(saved)?[...new Set(saved.filter(x=>typeof x==='string'&&/^[A-Z]{3}$/.test(x)))].slice(0,30):null;
+ }
+ function move(order,code,targetIndex){
+  const from=order.indexOf(code);
+  if(from<0||!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=order.length||from===targetIndex)return false;
+  order.splice(from,1);
+  order.splice(targetIndex,0,code);
+  return true;
+ }
+ return {normalize,move};
+})();
+function readAirports(key){
+ try{
+  const saved=JSON.parse(localStorage.getItem(key));
+  return AirportOrder.normalize(saved);
+ }catch{}
+ return null;
+}
+const savedAirports=readAirports(AIRPORT_STORAGE_KEY);
+if(savedAirports!==null)airports=savedAirports;
+else{
+ const legacyAirports=readAirports('niltsi-airports');
+ if(legacyAirports!==null){airports=legacyAirports;save();}
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function icao(code){return airportInfo[code]?.icao||code;} // No inferred ICAO mapping; unsupported feeds remain unavailable.
+// Link the original report prefix; retain source access for unavailable or unfamiliar reports.
+function metarBadge(code,observation='',hasRaw=false){
+ const station=airportInfo[code]?.icao;
+ const link=label=>station?`<a class="report-source" href="https://aviationweather.gov/data/metar/?ids=${encodeURIComponent(station)}" target="_blank" rel="noopener noreferrer" aria-label="METAR source for ${esc(code)} (${esc(station)}), opens in a new tab">${esc(label)}</a>`:esc(label);
+ const prefix=hasRaw&&station&&/^[A-Z]{4}$/.test(station)?String(observation).match(new RegExp('^(\\s*)((?:(?:METAR|SPECI)\\s+)?'+station+')(?=\\s|$)')):null;
+ return prefix?{raw:esc(prefix[1])+link(prefix[2])+esc(observation.slice(prefix[0].length)),fallback:''}:
+  {raw:esc(observation),fallback:station?link('METAR source'):''};
+}
+// Pure runway wind calculations and display values. Keep provider and DOM state outside this boundary.
+const RunwayWind=(()=>{
+ function components(w,h){const a=(w.direction-h)*Math.PI/180,head=w.speed*Math.cos(a),cross=w.speed*Math.sin(a);return {head:Math.round(head),cross:Math.round(Math.abs(cross)),side:cross>0?'R':cross<0?'L':'—'};}
+ function heading(id){return Number(id.slice(0,2))*10%360;}
+ function longitudinal(v){const head=v.head>=0;return `<span class="${head?'headwind':Math.abs(v.head)<5?'tailwind-low':'tailwind-high'}">${head?v.head+' H':Math.abs(v.head)+' T'}</span>`;}
+ function lateral(v){return `<span class="${v.cross<10?'crosswind-low':v.cross<15?'crosswind-mid':'crosswind-high'}">${v.cross} ${v.side}</span>`;}
+ function values(w,bearing){
+  if(!w||!Number.isFinite(w.direction)||!Number.isFinite(w.speed)||!Number.isFinite(bearing))return ['—','—'];
+  const current=components(w,bearing);
+  const gust=Number.isFinite(w.gust)&&w.gust>w.speed?components({...w,speed:w.gust},bearing):null;
+  return [longitudinal(current)+(gust?'<div class="gust">G '+longitudinal(gust)+'</div>':''),
+   lateral(current)+(gust?'<div class="gust">G '+lateral(gust)+'</div>':'')];
+ }
+ return {components,heading,values};
+})();
+function ends(code){return runwayData?.airports?.[code]?.map(x=>x.id)||(runwayPairs[code]||[]).flatMap(pair=>pair.split('/'));}
+function runwayHeading(code,id){
+ const end=runwayData?.airports?.[code]?.find(x=>x.id===id);
+ if(runwayData?.heading_reference==='MAGNETIC'){
+  const variation=runwayData.airport_metadata?.[code]?.magnetic_variation_deg;
+  return end&&Number.isFinite(end.magnetic_heading)&&Number.isFinite(variation)?(end.magnetic_heading+variation+360)%360:null;
+ }
+ return end?end.true_heading:RunwayWind.heading(id);
+}
+function runwayBasis(code){
+ if(runwayData?.heading_reference!=='MAGNETIC')return '';
+ const metadata=runwayData.airport_metadata?.[code];
+ return Number.isFinite(metadata?.magnetic_variation_deg)?'Approx. wind components · FAA magnetic variation '+metadata.magnetic_variation_year:'Wind components unavailable · magnetic variation missing';
+}
+function runwayBearingLabel(code){
+ if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined')return 'Synthetic placeholder bearing';
+ if(runwayData?.heading_reference==='MAGNETIC')return 'Approximate magnetic runway heading';
+ if(runwayData?.airport_metadata?.[code]?.heading_method==='chart-derived-approximate')return 'Chart-derived approximate true bearing';
+ return runwayData?.airports?.[code]?'FAA NASR true alignment':'Approximate runway-number heading';
+}
+function runwayRow(code,id,wind){
+ const readerStatus=reader?.cell(icao(code),id,ends(code))||'<td class="unknown">—</td>';
+ const bearing=runwayHeading(code,id);
+ const displayedBearing=runwayData?.heading_reference==='MAGNETIC'?runwayData.airports?.[code]?.find(x=>x.id===id)?.magnetic_heading:bearing;
+ const primary=RunwayWind.values(wind,bearing);
+ return `<tr class="runway-row"><td title="${runwayBearingLabel(code)}: ${Number.isFinite(displayedBearing)?displayedBearing+"°":"unavailable"}">${esc(id)}</td><td>${primary[0]}</td><td>${primary[1]}</td>${readerStatus}</tr>`;
+}
+// Conservative extraction: only explicit approach/departure clauses, never generic runway mentions.
+function advertised(text,kind){
+ const normalized=String(text||'').toUpperCase();
+ const pattern=kind==='arr' ? /(?:ARR\s+EXP|ARRIVALS?\s+(?:EXP|EXPECT)|LANDING\s+RWYS?)\s+([\s\S]*?)(?=\.\s|\bDEPS?\s+EXP\b|$)/g : /(?:DEPS?\s+EXP\s+RWYS?|DEPARTURES?\s+(?:EXP|EXPECT)\s+RWYS?)\s+([\s\S]*?)(?=\.\s|$)/g;
+ const found=new Set(); let match;
+ while((match=pattern.exec(normalized))!==null){
+  const fragment=match[1].slice(0,300);
+  for(const runway of fragment.matchAll(/\b(?:RWY\s*)?([0-3]?[0-9][LRC]?)\b/g)){
+   const id=runway[1].padStart(runway[1].match(/[LRC]$/)?3:2,'0');
+   if(/^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/.test(id))found.add(id);
+  }
+ }
+ // Explicit approach-in-use clauses are parsed with a strict, bounded grammar.
+ if(kind==='arr'){
+  for(const id of explicitApproachRunways(normalized))found.add(id);
+  return [...found];
+ }
+ // Explicit simultaneous departure runway lists.
+ const inUse=/(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
+ const runwayList=/^(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?(?:(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?)*$/;
+ while((match=inUse.exec(normalized))!==null){
+  const fragment=match[1].trim();
+  if(!runwayList.test(fragment))continue;
+  for(const token of fragment.matchAll(/\b(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?\b/g)){
+   const id=token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0');
+   found.add(id);
+  }
+ }
+ return [...found];
+}
+),
+  new RegExp(`^${qualifier}${approachType}${approach}\\s+(${list})\\s+IN\\s+USE'use strict';
+import {currentDiagramMarkup,diagramSearchMarkup} from './airport-diagrams.js';
+// Spatchin v0.9. METARs loaded from GitHub Pages same-origin JSON. Not for operational dispatch use.
+// Explicit dependencies keep browser state inside one dashboard instance.
+export function mountDashboard({AirportCatalog,AirportMetadata,NotamReader,NotamSnapshots,preview,enableForecast=false}={}){
+const SPATCHIN_SYNTHETIC_PREVIEW=preview;
+const runwayPairs={ORD:['04L/22R','04R/22L','09L/27R','09R/27L','09C/27C','10L/28R','10C/28C','10R/28L'],LAX:['06L/24R','06R/24L','07L/25R','07R/25L'],JFK:['04L/22R','04R/22L','13L/31R','13R/31L']};
+const approvedCatalog=typeof AirportCatalog==='undefined'?Object.keys({MEM:1,ORD:1,LAX:1,JFK:1}):AirportCatalog;
+const airportInfo=typeof AirportMetadata==='undefined'?{ORD:{name:'Chicago O’Hare',icao:'KORD'},LAX:{name:'Los Angeles International',icao:'KLAX'},JFK:{name:'John F. Kennedy International',icao:'KJFK'},MEM:{name:'Memphis International Airport',icao:'KMEM'}}:AirportMetadata;
+// Historical chart sources are shown only for chart-derived runway bearings.
+let diagramIndex=null;
+function diagramHeader(code){
+ const search=currentDiagramMarkup(diagramIndex,code,airportInfo[code]?.icao,esc)||diagramSearchMarkup(airportInfo[code]?.icao,esc);
+ const metadata=runwayData?.airport_metadata?.[code];
+ const diagram=metadata?.heading_method==='chart-derived-approximate'?{...metadata,url:metadata.source_url}:null;
+ if(!diagram||!/^https:\/\/aeronav\.faa\.gov\/d-tpp\/[0-9]{4}\/[A-Za-z0-9_-]+\.pdf$/i.test(diagram.url||''))return search;
+ const dates=`Chart effective ${diagram.effective_date||'not supplied'}${diagram.valid_through?' through '+diagram.valid_through:''}`;
+ return search+`<div class="airport-diagram"><a href="${esc(diagram.url)}" target="_blank" rel="noopener" title="${esc(dates)}; historical source, check current FAA edition" aria-label="Airport diagram for ${esc(code)}; historical source; opens in a new tab"><span class="diagram-link-text">Historical diagram </span><span aria-hidden="true">↗</span><span class="sr-only"> (${esc(dates)})</span></a></div>`;
+}
+let runwayData=null;
+const reader=typeof NotamReader==='undefined'?null:NotamReader;
+let notamTransport=null;
+const syntheticNotamTransport=typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&Boolean(SPATCHIN_SYNTHETIC_PREVIEW.useTransport);
+const notamSnapshots=typeof NotamSnapshots==='undefined'||(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&!syntheticNotamTransport)?null:NotamSnapshots.create({
+ fetchFn:(...args)=>syntheticNotamTransport?SPATCHIN_SYNTHETIC_PREVIEW.fetchSnapshot(...args):fetch(...args),baseURL:document.baseURI,allowSynthetic:syntheticNotamTransport,
+ onChange:state=>{notamTransport=state;reader?.set(state.snapshot,state.error&&!state.snapshot?'NOTAM data unavailable · '+state.error:state.error);render();}
+});
+function notamTransportBlock(code){
+ if(!notamSnapshots)return '';
+ const busy=Boolean(notamTransport?.refreshing);
+ const label=busy?'Loading NOTAM snapshot…':'Reload NOTAM snapshot';
+ return `<button class="notam-reload" type="button" data-notam-reload="${esc(code)}" aria-label="${label}" title="${label} (published data only)" aria-disabled="${busy}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7.5 7.5 0 0 1 12.4-2L20 9M4 15l2.1 3A7.5 7.5 0 0 0 18.5 16"/></svg></button>`;
+}
+if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'){runwayData=SPATCHIN_SYNTHETIC_PREVIEW.runways;if(!syntheticNotamTransport)reader?.set(SPATCHIN_SYNTHETIC_PREVIEW.notams);}
+let atisData=null; let atisRetrieved=null;
+let tafData=null,tafFeedError=false;
+// Native module dependencies are absent in the synthetic previews.
+let forecastReader,forecastTimeline;
+const initial=['MEM'];let airports=initial.slice();const metars={};let lastFetch=null,loading=false,metarFeedError=false;
+const METAR_STALE_MS=70*60*1000;
+const AIRPORT_STORAGE_KEY='spatchin-airports';
+// Airport preference normalization and order changes without storage or DOM access.
+const AirportOrder=(()=>{
+ function normalize(saved){
+  return Array.isArray(saved)?[...new Set(saved.filter(x=>typeof x==='string'&&/^[A-Z]{3}$/.test(x)))].slice(0,30):null;
+ }
+ function move(order,code,targetIndex){
+  const from=order.indexOf(code);
+  if(from<0||!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=order.length||from===targetIndex)return false;
+  order.splice(from,1);
+  order.splice(targetIndex,0,code);
+  return true;
+ }
+ return {normalize,move};
+})();
+function readAirports(key){
+ try{
+  const saved=JSON.parse(localStorage.getItem(key));
+  return AirportOrder.normalize(saved);
+ }catch{}
+ return null;
+}
+const savedAirports=readAirports(AIRPORT_STORAGE_KEY);
+if(savedAirports!==null)airports=savedAirports;
+else{
+ const legacyAirports=readAirports('niltsi-airports');
+ if(legacyAirports!==null){airports=legacyAirports;save();}
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function icao(code){return airportInfo[code]?.icao||code;} // No inferred ICAO mapping; unsupported feeds remain unavailable.
+// Link the original report prefix; retain source access for unavailable or unfamiliar reports.
+function metarBadge(code,observation='',hasRaw=false){
+ const station=airportInfo[code]?.icao;
+ const link=label=>station?`<a class="report-source" href="https://aviationweather.gov/data/metar/?ids=${encodeURIComponent(station)}" target="_blank" rel="noopener noreferrer" aria-label="METAR source for ${esc(code)} (${esc(station)}), opens in a new tab">${esc(label)}</a>`:esc(label);
+ const prefix=hasRaw&&station&&/^[A-Z]{4}$/.test(station)?String(observation).match(new RegExp('^(\\s*)((?:(?:METAR|SPECI)\\s+)?'+station+')(?=\\s|$)')):null;
+ return prefix?{raw:esc(prefix[1])+link(prefix[2])+esc(observation.slice(prefix[0].length)),fallback:''}:
+  {raw:esc(observation),fallback:station?link('METAR source'):''};
+}
+// Pure runway wind calculations and display values. Keep provider and DOM state outside this boundary.
+const RunwayWind=(()=>{
+ function components(w,h){const a=(w.direction-h)*Math.PI/180,head=w.speed*Math.cos(a),cross=w.speed*Math.sin(a);return {head:Math.round(head),cross:Math.round(Math.abs(cross)),side:cross>0?'R':cross<0?'L':'—'};}
+ function heading(id){return Number(id.slice(0,2))*10%360;}
+ function longitudinal(v){const head=v.head>=0;return `<span class="${head?'headwind':Math.abs(v.head)<5?'tailwind-low':'tailwind-high'}">${head?v.head+' H':Math.abs(v.head)+' T'}</span>`;}
+ function lateral(v){return `<span class="${v.cross<10?'crosswind-low':v.cross<15?'crosswind-mid':'crosswind-high'}">${v.cross} ${v.side}</span>`;}
+ function values(w,bearing){
+  if(!w||!Number.isFinite(w.direction)||!Number.isFinite(w.speed)||!Number.isFinite(bearing))return ['—','—'];
+  const current=components(w,bearing);
+  const gust=Number.isFinite(w.gust)&&w.gust>w.speed?components({...w,speed:w.gust},bearing):null;
+  return [longitudinal(current)+(gust?'<div class="gust">G '+longitudinal(gust)+'</div>':''),
+   lateral(current)+(gust?'<div class="gust">G '+lateral(gust)+'</div>':'')];
+ }
+ return {components,heading,values};
+})();
+function ends(code){return runwayData?.airports?.[code]?.map(x=>x.id)||(runwayPairs[code]||[]).flatMap(pair=>pair.split('/'));}
+function runwayHeading(code,id){
+ const end=runwayData?.airports?.[code]?.find(x=>x.id===id);
+ if(runwayData?.heading_reference==='MAGNETIC'){
+  const variation=runwayData.airport_metadata?.[code]?.magnetic_variation_deg;
+  return end&&Number.isFinite(end.magnetic_heading)&&Number.isFinite(variation)?(end.magnetic_heading+variation+360)%360:null;
+ }
+ return end?end.true_heading:RunwayWind.heading(id);
+}
+function runwayBasis(code){
+ if(runwayData?.heading_reference!=='MAGNETIC')return '';
+ const metadata=runwayData.airport_metadata?.[code];
+ return Number.isFinite(metadata?.magnetic_variation_deg)?'Approx. wind components · FAA magnetic variation '+metadata.magnetic_variation_year:'Wind components unavailable · magnetic variation missing';
+}
+function runwayBearingLabel(code){
+ if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined')return 'Synthetic placeholder bearing';
+ if(runwayData?.heading_reference==='MAGNETIC')return 'Approximate magnetic runway heading';
+ if(runwayData?.airport_metadata?.[code]?.heading_method==='chart-derived-approximate')return 'Chart-derived approximate true bearing';
+ return runwayData?.airports?.[code]?'FAA NASR true alignment':'Approximate runway-number heading';
+}
+function runwayRow(code,id,wind){
+ const readerStatus=reader?.cell(icao(code),id,ends(code))||'<td class="unknown">—</td>';
+ const bearing=runwayHeading(code,id);
+ const displayedBearing=runwayData?.heading_reference==='MAGNETIC'?runwayData.airports?.[code]?.find(x=>x.id===id)?.magnetic_heading:bearing;
+ const primary=RunwayWind.values(wind,bearing);
+ return `<tr class="runway-row"><td title="${runwayBearingLabel(code)}: ${Number.isFinite(displayedBearing)?displayedBearing+"°":"unavailable"}">${esc(id)}</td><td>${primary[0]}</td><td>${primary[1]}</td>${readerStatus}</tr>`;
+}
+// Conservative extraction: only explicit approach/departure clauses, never generic runway mentions.
+function advertised(text,kind){
+ const normalized=String(text||'').toUpperCase();
+ const pattern=kind==='arr' ? /(?:ARR\s+EXP|ARRIVALS?\s+(?:EXP|EXPECT)|LANDING\s+RWYS?)\s+([\s\S]*?)(?=\.\s|\bDEPS?\s+EXP\b|$)/g : /(?:DEPS?\s+EXP\s+RWYS?|DEPARTURES?\s+(?:EXP|EXPECT)\s+RWYS?)\s+([\s\S]*?)(?=\.\s|$)/g;
+ const found=new Set(); let match;
+ while((match=pattern.exec(normalized))!==null){
+  const fragment=match[1].slice(0,300);
+  for(const runway of fragment.matchAll(/\b(?:RWY\s*)?([0-3]?[0-9][LRC]?)\b/g)){
+   const id=runway[1].padStart(runway[1].match(/[LRC]$/)?3:2,'0');
+   if(/^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/.test(id))found.add(id);
+  }
+ }
+ // Explicit approach-in-use clauses are parsed with a strict, bounded grammar.
+ if(kind==='arr'){
+  for(const id of explicitApproachRunways(normalized))found.add(id);
+  return [...found];
+ }
+ // Explicit simultaneous departure runway lists.
+ const inUse=/(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
+ const runwayList=/^(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?(?:(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?)*$/;
+ while((match=inUse.exec(normalized))!==null){
+  const fragment=match[1].trim();
+  if(!runwayList.test(fragment))continue;
+  for(const token of fragment.matchAll(/\b(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?\b/g)){
+   const id=token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0');
+   found.add(id);
+  }
+ }
+ return [...found];
+}
+),
+  new RegExp(`^${qualifier}${approachType}(${marker}${list})\\s+${approach}\\s+IN\\s+USE'use strict';
+import {currentDiagramMarkup,diagramSearchMarkup} from './airport-diagrams.js';
+// Spatchin v0.9. METARs loaded from GitHub Pages same-origin JSON. Not for operational dispatch use.
+// Explicit dependencies keep browser state inside one dashboard instance.
+export function mountDashboard({AirportCatalog,AirportMetadata,NotamReader,NotamSnapshots,preview,enableForecast=false}={}){
+const SPATCHIN_SYNTHETIC_PREVIEW=preview;
+const runwayPairs={ORD:['04L/22R','04R/22L','09L/27R','09R/27L','09C/27C','10L/28R','10C/28C','10R/28L'],LAX:['06L/24R','06R/24L','07L/25R','07R/25L'],JFK:['04L/22R','04R/22L','13L/31R','13R/31L']};
+const approvedCatalog=typeof AirportCatalog==='undefined'?Object.keys({MEM:1,ORD:1,LAX:1,JFK:1}):AirportCatalog;
+const airportInfo=typeof AirportMetadata==='undefined'?{ORD:{name:'Chicago O’Hare',icao:'KORD'},LAX:{name:'Los Angeles International',icao:'KLAX'},JFK:{name:'John F. Kennedy International',icao:'KJFK'},MEM:{name:'Memphis International Airport',icao:'KMEM'}}:AirportMetadata;
+// Historical chart sources are shown only for chart-derived runway bearings.
+let diagramIndex=null;
+function diagramHeader(code){
+ const search=currentDiagramMarkup(diagramIndex,code,airportInfo[code]?.icao,esc)||diagramSearchMarkup(airportInfo[code]?.icao,esc);
+ const metadata=runwayData?.airport_metadata?.[code];
+ const diagram=metadata?.heading_method==='chart-derived-approximate'?{...metadata,url:metadata.source_url}:null;
+ if(!diagram||!/^https:\/\/aeronav\.faa\.gov\/d-tpp\/[0-9]{4}\/[A-Za-z0-9_-]+\.pdf$/i.test(diagram.url||''))return search;
+ const dates=`Chart effective ${diagram.effective_date||'not supplied'}${diagram.valid_through?' through '+diagram.valid_through:''}`;
+ return search+`<div class="airport-diagram"><a href="${esc(diagram.url)}" target="_blank" rel="noopener" title="${esc(dates)}; historical source, check current FAA edition" aria-label="Airport diagram for ${esc(code)}; historical source; opens in a new tab"><span class="diagram-link-text">Historical diagram </span><span aria-hidden="true">↗</span><span class="sr-only"> (${esc(dates)})</span></a></div>`;
+}
+let runwayData=null;
+const reader=typeof NotamReader==='undefined'?null:NotamReader;
+let notamTransport=null;
+const syntheticNotamTransport=typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&Boolean(SPATCHIN_SYNTHETIC_PREVIEW.useTransport);
+const notamSnapshots=typeof NotamSnapshots==='undefined'||(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&!syntheticNotamTransport)?null:NotamSnapshots.create({
+ fetchFn:(...args)=>syntheticNotamTransport?SPATCHIN_SYNTHETIC_PREVIEW.fetchSnapshot(...args):fetch(...args),baseURL:document.baseURI,allowSynthetic:syntheticNotamTransport,
+ onChange:state=>{notamTransport=state;reader?.set(state.snapshot,state.error&&!state.snapshot?'NOTAM data unavailable · '+state.error:state.error);render();}
+});
+function notamTransportBlock(code){
+ if(!notamSnapshots)return '';
+ const busy=Boolean(notamTransport?.refreshing);
+ const label=busy?'Loading NOTAM snapshot…':'Reload NOTAM snapshot';
+ return `<button class="notam-reload" type="button" data-notam-reload="${esc(code)}" aria-label="${label}" title="${label} (published data only)" aria-disabled="${busy}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7.5 7.5 0 0 1 12.4-2L20 9M4 15l2.1 3A7.5 7.5 0 0 0 18.5 16"/></svg></button>`;
+}
+if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'){runwayData=SPATCHIN_SYNTHETIC_PREVIEW.runways;if(!syntheticNotamTransport)reader?.set(SPATCHIN_SYNTHETIC_PREVIEW.notams);}
+let atisData=null; let atisRetrieved=null;
+let tafData=null,tafFeedError=false;
+// Native module dependencies are absent in the synthetic previews.
+let forecastReader,forecastTimeline;
+const initial=['MEM'];let airports=initial.slice();const metars={};let lastFetch=null,loading=false,metarFeedError=false;
+const METAR_STALE_MS=70*60*1000;
+const AIRPORT_STORAGE_KEY='spatchin-airports';
+// Airport preference normalization and order changes without storage or DOM access.
+const AirportOrder=(()=>{
+ function normalize(saved){
+  return Array.isArray(saved)?[...new Set(saved.filter(x=>typeof x==='string'&&/^[A-Z]{3}$/.test(x)))].slice(0,30):null;
+ }
+ function move(order,code,targetIndex){
+  const from=order.indexOf(code);
+  if(from<0||!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=order.length||from===targetIndex)return false;
+  order.splice(from,1);
+  order.splice(targetIndex,0,code);
+  return true;
+ }
+ return {normalize,move};
+})();
+function readAirports(key){
+ try{
+  const saved=JSON.parse(localStorage.getItem(key));
+  return AirportOrder.normalize(saved);
+ }catch{}
+ return null;
+}
+const savedAirports=readAirports(AIRPORT_STORAGE_KEY);
+if(savedAirports!==null)airports=savedAirports;
+else{
+ const legacyAirports=readAirports('niltsi-airports');
+ if(legacyAirports!==null){airports=legacyAirports;save();}
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function icao(code){return airportInfo[code]?.icao||code;} // No inferred ICAO mapping; unsupported feeds remain unavailable.
+// Link the original report prefix; retain source access for unavailable or unfamiliar reports.
+function metarBadge(code,observation='',hasRaw=false){
+ const station=airportInfo[code]?.icao;
+ const link=label=>station?`<a class="report-source" href="https://aviationweather.gov/data/metar/?ids=${encodeURIComponent(station)}" target="_blank" rel="noopener noreferrer" aria-label="METAR source for ${esc(code)} (${esc(station)}), opens in a new tab">${esc(label)}</a>`:esc(label);
+ const prefix=hasRaw&&station&&/^[A-Z]{4}$/.test(station)?String(observation).match(new RegExp('^(\\s*)((?:(?:METAR|SPECI)\\s+)?'+station+')(?=\\s|$)')):null;
+ return prefix?{raw:esc(prefix[1])+link(prefix[2])+esc(observation.slice(prefix[0].length)),fallback:''}:
+  {raw:esc(observation),fallback:station?link('METAR source'):''};
+}
+// Pure runway wind calculations and display values. Keep provider and DOM state outside this boundary.
+const RunwayWind=(()=>{
+ function components(w,h){const a=(w.direction-h)*Math.PI/180,head=w.speed*Math.cos(a),cross=w.speed*Math.sin(a);return {head:Math.round(head),cross:Math.round(Math.abs(cross)),side:cross>0?'R':cross<0?'L':'—'};}
+ function heading(id){return Number(id.slice(0,2))*10%360;}
+ function longitudinal(v){const head=v.head>=0;return `<span class="${head?'headwind':Math.abs(v.head)<5?'tailwind-low':'tailwind-high'}">${head?v.head+' H':Math.abs(v.head)+' T'}</span>`;}
+ function lateral(v){return `<span class="${v.cross<10?'crosswind-low':v.cross<15?'crosswind-mid':'crosswind-high'}">${v.cross} ${v.side}</span>`;}
+ function values(w,bearing){
+  if(!w||!Number.isFinite(w.direction)||!Number.isFinite(w.speed)||!Number.isFinite(bearing))return ['—','—'];
+  const current=components(w,bearing);
+  const gust=Number.isFinite(w.gust)&&w.gust>w.speed?components({...w,speed:w.gust},bearing):null;
+  return [longitudinal(current)+(gust?'<div class="gust">G '+longitudinal(gust)+'</div>':''),
+   lateral(current)+(gust?'<div class="gust">G '+lateral(gust)+'</div>':'')];
+ }
+ return {components,heading,values};
+})();
+function ends(code){return runwayData?.airports?.[code]?.map(x=>x.id)||(runwayPairs[code]||[]).flatMap(pair=>pair.split('/'));}
+function runwayHeading(code,id){
+ const end=runwayData?.airports?.[code]?.find(x=>x.id===id);
+ if(runwayData?.heading_reference==='MAGNETIC'){
+  const variation=runwayData.airport_metadata?.[code]?.magnetic_variation_deg;
+  return end&&Number.isFinite(end.magnetic_heading)&&Number.isFinite(variation)?(end.magnetic_heading+variation+360)%360:null;
+ }
+ return end?end.true_heading:RunwayWind.heading(id);
+}
+function runwayBasis(code){
+ if(runwayData?.heading_reference!=='MAGNETIC')return '';
+ const metadata=runwayData.airport_metadata?.[code];
+ return Number.isFinite(metadata?.magnetic_variation_deg)?'Approx. wind components · FAA magnetic variation '+metadata.magnetic_variation_year:'Wind components unavailable · magnetic variation missing';
+}
+function runwayBearingLabel(code){
+ if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined')return 'Synthetic placeholder bearing';
+ if(runwayData?.heading_reference==='MAGNETIC')return 'Approximate magnetic runway heading';
+ if(runwayData?.airport_metadata?.[code]?.heading_method==='chart-derived-approximate')return 'Chart-derived approximate true bearing';
+ return runwayData?.airports?.[code]?'FAA NASR true alignment':'Approximate runway-number heading';
+}
+function runwayRow(code,id,wind){
+ const readerStatus=reader?.cell(icao(code),id,ends(code))||'<td class="unknown">—</td>';
+ const bearing=runwayHeading(code,id);
+ const displayedBearing=runwayData?.heading_reference==='MAGNETIC'?runwayData.airports?.[code]?.find(x=>x.id===id)?.magnetic_heading:bearing;
+ const primary=RunwayWind.values(wind,bearing);
+ return `<tr class="runway-row"><td title="${runwayBearingLabel(code)}: ${Number.isFinite(displayedBearing)?displayedBearing+"°":"unavailable"}">${esc(id)}</td><td>${primary[0]}</td><td>${primary[1]}</td>${readerStatus}</tr>`;
+}
+// Conservative extraction: only explicit approach/departure clauses, never generic runway mentions.
+function advertised(text,kind){
+ const normalized=String(text||'').toUpperCase();
+ const pattern=kind==='arr' ? /(?:ARR\s+EXP|ARRIVALS?\s+(?:EXP|EXPECT)|LANDING\s+RWYS?)\s+([\s\S]*?)(?=\.\s|\bDEPS?\s+EXP\b|$)/g : /(?:DEPS?\s+EXP\s+RWYS?|DEPARTURES?\s+(?:EXP|EXPECT)\s+RWYS?)\s+([\s\S]*?)(?=\.\s|$)/g;
+ const found=new Set(); let match;
+ while((match=pattern.exec(normalized))!==null){
+  const fragment=match[1].slice(0,300);
+  for(const runway of fragment.matchAll(/\b(?:RWY\s*)?([0-3]?[0-9][LRC]?)\b/g)){
+   const id=runway[1].padStart(runway[1].match(/[LRC]$/)?3:2,'0');
+   if(/^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/.test(id))found.add(id);
+  }
+ }
+ // Explicit approach-in-use clauses are parsed with a strict, bounded grammar.
+ if(kind==='arr'){
+  for(const id of explicitApproachRunways(normalized))found.add(id);
+  return [...found];
+ }
+ // Explicit simultaneous departure runway lists.
+ const inUse=/(?:^|[.!?]\s*)SIMUL\s+DEPS?\s+IN\s+USE\s+R(?:W)?YS?\s+([^.!?]*)(?=[.!?]|$)/g;
+ const runwayList=/^(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?(?:(?:\s*,\s*(?:AND\s+)?|\s+AND\s+|\s+)(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?)*$/;
+ while((match=inUse.exec(normalized))!==null){
+  const fragment=match[1].trim();
+  if(!runwayList.test(fragment))continue;
+  for(const token of fragment.matchAll(/\b(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?\b/g)){
+   const id=token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0');
+   found.add(id);
+  }
+ }
+ return [...found];
+}
+),
+ ];
+ const found=new Set();
+ // Require complete, explicit sentences; do not scan arbitrary prose for runway numbers.
+ for(const clause of String(text||'').toUpperCase().split(/[.!?](?:\s+|$)/)){
+  const normalized=clause.trim();
+  for(const pattern of patterns){
+   const match=pattern.exec(normalized);
+   if(!match)continue;
+   for(const token of match[1].matchAll(new RegExp(`\\b${id}\\b`,'g'))){
+    found.add(token[0].padStart(/[LRC]$/.test(token[0])?3:2,'0'));
+   }
+   break;
   }
  }
  return [...found];
