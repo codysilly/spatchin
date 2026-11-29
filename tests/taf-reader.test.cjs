@@ -203,7 +203,7 @@ test('all station-specific TAF headers use the public AWC TAF page', () => {
     assert.ok(html.includes(expected), `wrong AWC link for ${station}`);
     assert.ok(html.includes(`>TAF ${station}</a>`), `missing report header link for ${station}`);
     assert.match(html, /target="_blank" rel="noopener noreferrer"/);
-    assert.doesNotMatch(html, /aviationweather\\.gov\\/api\\/data\\/taf/);
+    assert.ok(!html.includes('aviationweather.gov/api/data/taf'));
   }
 });
 
@@ -211,7 +211,7 @@ test('unavailable and fallback TAF links use the same public AWC page', () => {
   const expected = 'href="https://aviationweather.gov/data/taf/?ids=KATL&amp;metar=0&amp;taf=1"';
   const unavailable = TafReader.render({ code: 'ATL', station: 'KATL', report: null, now: NOW });
   assert.ok(unavailable.includes(expected));
-  assert.match(unavailable, />TAF UNAVAILABLE<\\/a>/);
+  assert.ok(unavailable.includes('>TAF UNAVAILABLE</a>'));
   const fallback = TafReader.render({
     code: 'ATL',
     station: 'KATL',
@@ -219,6 +219,6 @@ test('unavailable and fallback TAF links use the same public AWC page', () => {
     now: NOW,
   });
   assert.ok(fallback.includes(expected));
-  assert.match(fallback, />TAF source<\\/a>/);
-  assert.doesNotMatch(fallback, /aviationweather\\.gov\\/api\\/data\\/taf/);
+  assert.ok(fallback.includes('>TAF source</a>'));
+  assert.ok(!fallback.includes('aviationweather.gov/api/data/taf'));
 });
