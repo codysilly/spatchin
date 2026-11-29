@@ -16,7 +16,7 @@ for(const width of [1440,390])test(`verified muted AWC source links, footer remo
   for(const [code,station] of [['MEM','KMEM'],['ORD','KORD'],['LAX','KLAX'],['JFK','KJFK'],['IND','KIND']]){
    const card=page.locator(`[data-airport="${code}"]`),badge=card.locator('.metar-panel a.report-source');
    assert.equal(await badge.getAttribute('href'),`https://aviationweather.gov/data/metar/?ids=${station}`);assert.equal(await badge.getAttribute('target'),'_blank');assert.equal(await badge.getAttribute('rel'),'noopener noreferrer');assert.match(await badge.getAttribute('aria-label'),new RegExp(`${station}.*new tab`));
-   assert.equal(await card.locator('a[href^="https://aviationweather.gov/data/metar/"]').count(),1);assert.equal(await card.locator('.taf a').getAttribute('href'),`https://aviationweather.gov/api/data/taf?ids=${station}&format=raw`);assert.deepEqual(await badge.evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{background:'rgba(0, 0, 0, 0)',color:'rgb(79, 209, 230)'});
+   assert.equal(await card.locator('a[href^="https://aviationweather.gov/data/metar/"]').count(),1);assert.equal(await card.locator('.taf a').getAttribute('href'),`https://aviationweather.gov/data/taf/?ids=${station}&metar=0&taf=1`);assert.deepEqual(await badge.evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{background:'rgba(0, 0, 0, 0)',color:'rgb(79, 209, 230)'});
    await badge.focus();assert.equal(await badge.evaluate(el=>el===document.activeElement),true);assert.notEqual(await badge.evaluate(el=>getComputedStyle(el).outlineStyle),'none');
   }
   // Unknown mappings cannot be added through the catalog. Exercise the helper without creating a real airport.
