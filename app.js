@@ -287,8 +287,9 @@ function categoryMarkup(m){
  const current=flightCategory(m),stale=metarState(m)==='stale';
  // The AWC fltCat value represents the limiting (worst) ceiling/visibility category.
  // Do not guess a category if the provider omits it or the observation is unavailable.
- const tag=current?'<span class="category-tag category-'+current.toLowerCase()+'" title="AWC ceiling/visibility flight category from '+(stale?'stale ':'')+'METAR observation">'+current+'</span>':'<span class="category-tag category-unavailable">NO DATA</span>';
- return {tag};
+ const className='category-'+(current?current.toLowerCase():'unavailable');
+ const label=current?current+' — AWC flight category from '+(stale?'stale ':'')+'METAR observation':'NO DATA — flight category unavailable';
+ return {className,label};
 }
 function metarState(m){
  if(!m || !m.wind || !m.observed || !Number.isFinite(Date.parse(m.observed)))return 'unavailable';
@@ -368,7 +369,7 @@ function airportCardMarkup(code,{airportCount,airportInfo,metars,ends,forecastMo
  const observation=m?.raw||m?.error||'Observation unavailable';
  const retained=metarFeedError&&m?.raw?'<span class="metar-retained">Feed refresh failed; showing retained observation.</span>':'';
  const category=categoryMarkup(m),report=metarBadge(code,observation,Boolean(m?.raw));
- return `<article class="airport" data-airport="${code}"><div class="airport-head"><button type="button" class="airport-collapse" data-airport-collapse="${esc(code)}" id="airport-collapse-${esc(code)}" aria-label="Toggle ${esc(code)} airport card" aria-controls="airport-content-${esc(code)}" aria-expanded="true" data-scan-ignore><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 1 L10 6 L2 11 Z"/></svg></button><div class="airport-top-row"><div class="icao">${esc(code)}</div>${category.tag}</div><div class="airport-actions"><button type="button" class="airport-grip" data-airport-drag="${esc(code)}" aria-label="Reorder ${esc(code)} airport: drag or use arrow keys" title="Drag to reorder; arrow keys also work" ${airportCount<2?'disabled':''}><svg viewBox="0 0 16 24" width="16" height="24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="4" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="4" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="4" cy="19" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><button type="button" class="airport-remove" data-remove="${esc(code)}" aria-label="Remove ${esc(code)} airport" title="Remove airport">×</button></div><div class="airport-name-row"><button type="button" class="name" data-airport-name="${esc(code)}" id="airport-name-${esc(code)}" title="${esc(a?.name||'Airport not yet configured')}" aria-expanded="false">${esc(a?.name||'Airport not yet configured')}</button>${diagramHeader(code)}</div></div><div class="airport-content" id="airport-content-${esc(code)}"><section class="weather-row metar-panel" aria-label="${esc(code)} METAR"><div class="weather-copy">${weatherReload(code,'metar')}${metarStatus(m)}<div class="metar-raw" data-scan-flow>${report.raw}</div>${retained}${report.fallback?`<div class="report-fallback">${report.fallback}</div>`:''}</div></section>${tafBlock(code,weatherReload(code,'taf'))}${atisBlock(code,weatherReload(code,'atis'),atisFeedError)}${reader?.summary(icao(code),Date.now(),notamTransportBlock(code))||''}<details class="runway-panel" data-runway-panel="${esc(code)}"><summary id="runway-toggle-${esc(code)}"><span>RUNWAY WIND COMPONENTS</span></summary><div class="runway-content">${timeControl(code,m,model)}<div class="runways">${runwayBasis(code).startsWith('Wind components unavailable')?`<div class="forecast-range">${esc(runwayBasis(code))}</div>`:''}${r.length?`<table class="rw-table${model.forecast?' forecast-table':''}"><thead><tr><th>RWY</th><th>Head/Tail</th><th>Cross</th><th>NOTAMs</th></tr></thead><tbody>${r.map(id=>runwayRow(code,id,w)+(reader?.row(icao(code),id,r)||'')).join('')}</tbody></table>`:'<div class="empty">Runway data pending.</div>'}</div></div></details></div></article>`;
+ return `<article class="airport" data-airport="${code}"><div class="airport-head ${category.className}" data-airport-drag="${esc(code)}" tabindex="0" role="group" aria-label="${esc(code)} airport header; use arrow keys to reorder"><button type="button" class="airport-collapse" data-airport-collapse="${esc(code)}" id="airport-collapse-${esc(code)}" aria-label="Toggle ${esc(code)} airport card" aria-controls="airport-content-${esc(code)}" aria-expanded="true" data-scan-ignore><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 1 L10 6 L2 11 Z"/></svg></button><div class="airport-top-row"><div class="icao" tabindex="0" aria-describedby="airport-category-${esc(code)}">${esc(code)}</div><span class="airport-category-tooltip" role="tooltip" id="airport-category-${esc(code)}" data-scan-ignore>${esc(category.label)}</span></div><div class="airport-actions"><button type="button" class="airport-remove" data-remove="${esc(code)}" aria-label="Remove ${esc(code)} airport" title="Remove airport"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2 2 L14 14 M14 2 L2 14" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt"/></svg></button></div><div class="airport-name-row"><button type="button" class="name" data-airport-name="${esc(code)}" id="airport-name-${esc(code)}" title="${esc(a?.name||'Airport not yet configured')}" aria-expanded="false">${esc(a?.name||'Airport not yet configured')}</button>${diagramHeader(code)}</div></div><div class="airport-content" id="airport-content-${esc(code)}"><section class="weather-row metar-panel" aria-label="${esc(code)} METAR"><div class="weather-copy">${weatherReload(code,'metar')}${metarStatus(m)}<div class="metar-raw" data-scan-flow>${report.raw}</div>${retained}${report.fallback?`<div class="report-fallback">${report.fallback}</div>`:''}</div></section>${tafBlock(code,weatherReload(code,'taf'))}${atisBlock(code,weatherReload(code,'atis'),atisFeedError)}${reader?.summary(icao(code),Date.now(),notamTransportBlock(code))||''}<details class="runway-panel" data-runway-panel="${esc(code)}"><summary id="runway-toggle-${esc(code)}"><span>RUNWAY WIND COMPONENTS</span></summary><div class="runway-content">${timeControl(code,m,model)}<div class="runways">${runwayBasis(code).startsWith('Wind components unavailable')?`<div class="forecast-range">${esc(runwayBasis(code))}</div>`:''}${r.length?`<table class="rw-table${model.forecast?' forecast-table':''}"><thead><tr><th>RWY</th><th>Head/Tail</th><th>Cross</th><th>NOTAMs</th></tr></thead><tbody>${r.map(id=>runwayRow(code,id,w)+(reader?.row(icao(code),id,r)||'')).join('')}</tbody></table>`:'<div class="empty">Runway data pending.</div>'}</div></div></details></div></article>`;
 }
 function render(){const reloadFocus=document.activeElement?.dataset?.notamReload,active=document.activeElement,activeId=active?.id,removeFocus=active?.dataset?.remove,dragFocus=active?.dataset?.airportDrag;
  const cardsClosed=new Set([...document.querySelectorAll('[data-airport-collapse][aria-expanded="false"]')].map(el=>el.dataset.airportCollapse));
@@ -439,33 +440,41 @@ function attachAirportReordering(){
  // Pointer events support mouse, pen and touch without native HTML5 DnD's touch gaps.
  document.querySelectorAll('[data-airport-drag]').forEach(handle=>{
   const code=handle.dataset.airportDrag;
-  let drag=null;
+  let drag=null,suppressClick=false;
+  const excluded=target=>target instanceof Element&&Boolean(target.closest('.airport-collapse,.airport-diagram a,.airport-remove'));
   const clear=()=>{
    document.querySelectorAll('.airport.is-dragging, .airport.is-drop-target')
     .forEach(el=>el.classList.remove('is-dragging','is-drop-target'));
   };
   handle.addEventListener('keydown',event=>{
+   if(event.target!==handle||airports.length<2)return;
+   if(event.key==='Enter'||event.key===' '){
+    event.preventDefault();
+    const i=airports.indexOf(code);moveAirport(code,i===airports.length-1?i-1:i+1);return;
+   }
    const direction=['ArrowLeft','ArrowUp'].includes(event.key)?-1:
     ['ArrowRight','ArrowDown'].includes(event.key)?1:0;
    if(!direction)return;
    event.preventDefault();
    moveAirport(code,airports.indexOf(code)+direction);
   });
-  // A tap or Enter also moves one position; arrows offer both directions.
-  handle.addEventListener('click',()=>{
-   if(handle.dataset.suppressClick==='true'){delete handle.dataset.suppressClick;return;}
-   const i=airports.indexOf(code);
-   if(airports.length>1)moveAirport(code,i===airports.length-1?i-1:i+1);
-  });
+  // A click does not reorder; child controls retain their click behavior.
+  handle.addEventListener('click',event=>{
+   if(suppressClick){suppressClick=false;event.preventDefault();event.stopImmediatePropagation();return;}
+   if(event.target instanceof Element)event.target.closest('.icao')?.focus({preventScroll:true});
+  },true);
   handle.addEventListener('pointerdown',event=>{
    if(event.button!==0||event.isPrimary===false)return;
+   suppressClick=false;
+   if(excluded(event.target)||airports.length<2)return;
    drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,target:null,active:false};
-   try{handle.setPointerCapture(event.pointerId);}catch{}
+   // Capture on the original element so ordinary name/code clicks remain intact.
+   try{event.target.setPointerCapture(event.pointerId);}catch{}
   });
   handle.addEventListener('pointermove',event=>{
    if(!drag||event.pointerId!==drag.pointerId)return;
-   if(!drag.active&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<8)return;
-   drag.active=true;
+   if(!drag.active&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<4)return;
+   if(!drag.active){drag.active=true;try{handle.setPointerCapture(event.pointerId);}catch{}}
    document.querySelector('[data-airport="'+code+'"]')?.classList.add('is-dragging');
    document.querySelectorAll('.airport.is-drop-target').forEach(el=>el.classList.remove('is-drop-target'));
    const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-airport]');
@@ -478,13 +487,13 @@ function attachAirportReordering(){
    drag=null;
    clear();
    if(active){
-    handle.dataset.suppressClick='true';
+    suppressClick=true;
     if(!cancelled&&target)moveAirport(code,airports.indexOf(target));
    }
   };
   handle.addEventListener('pointerup',event=>finish(event,false));
   handle.addEventListener('pointercancel',event=>finish(event,true));
-  handle.addEventListener('lostpointercapture',event=>finish(event,true));
+  handle.addEventListener('lostpointercapture',event=>{if(event.target===handle||!drag?.active)finish(event,true);});
  });
 }
 const catalogOptions=document.getElementById('airport-options');if(catalogOptions)catalogOptions.innerHTML=approvedCatalog.map(c=>`<option value="${c}">${esc(airportInfo[c]?.name||'Airport metadata unverified')}</option>`).join('');
