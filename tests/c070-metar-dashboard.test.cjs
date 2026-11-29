@@ -179,7 +179,7 @@ test('airport card markup consumes explicit data and retains warnings and escapi
    metarBadge:(_code,raw)=>({raw:esc(raw),fallback:''}),metarStatus:()=>'<span>METAR TEST</span>',tafBlock:()=>'',
    atisBlock:()=>'',reader:{summary:()=>'<p>Coverage UNKNOWN</p>',row:()=>'<tr><td>NOTAM test</td></tr>'},
    icao:()=> 'KMEM',timeControl:()=>'',
-   runwayRow:(code,id,w,s)=>{if(code!=='MEM'||id!=='09'||w!==wind||s!==state)throw Error('Incorrect forecast input');return '<tr><td>09</td></tr>';},
+   runwayRow:(...args)=>{const [code,id,w]=args;if(args.length!==3||code!=='MEM'||id!=='09'||w!==wind)throw Error('Incorrect prevailing forecast input');return '<tr><td>09</td></tr>';},
    notamTransportBlock:()=>''};
   const forecast=airportCardMarkup('MEM',context);
   const missing=airportCardMarkup('MEM',{...context,airportCount:2,airportInfo:{},metars:{},ends:()=>[],forecastModel:()=>({forecast:false}),reader:null});
