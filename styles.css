@@ -143,3 +143,28 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 @container (min-width:480px){.rw-table>thead>tr>th:nth-child(2){width:15%}}
 
 .atis.atis-compact{font:400 15px/1.3 Consolas,"Courier New",monospace;color:var(--muted)}
+
+/* UI9 — published snapshot reloads and runway disclosure. */
+.weather-reload{width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--blue);cursor:pointer}
+.weather-reload[aria-disabled=true]{opacity:.55;cursor:default}
+.weather-copy:has(>.weather-reload),.taf-copy:has(>.weather-reload){display:flow-root;min-width:0}
+.weather-copy>.weather-reload,.taf-copy>.weather-reload{float:right;margin:-10px -10px 0 2px}
+.atis:has(>.weather-reload){position:relative}
+.atis>.weather-reload{position:absolute;right:4px;top:0}
+.atis:has(>.weather-reload) .atis-top{padding-right:34px;min-height:20px}
+.atis.atis-compact:has(>.weather-reload){padding-right:48px;min-height:44px}
+.atis-top h3 .report-source{font:inherit;color:var(--blue);text-decoration:underline}
+.atis-retained{color:var(--amber);font-size:12px;margin:4px 0}
+.runway-panel{display:block;border:1px solid var(--line);background:var(--panel2);min-width:0;margin:0 0 10px;padding:12px 14px;color:var(--muted)}
+.runway-panel>summary{display:block;list-style:none;color:var(--blue);cursor:pointer;font:400 15px/1.3 var(--font-data,"Inconsolata",monospace)}
+.runway-panel>summary::-webkit-details-marker{display:none}
+.runway-panel>summary::before{content:"▸ ";display:inline-block;margin-right:2px}
+.runway-panel[open]>summary::before{content:"▾ "}
+.runway-panel>summary span{text-decoration:underline}
+.runway-panel[open]>.runway-content{margin-top:10px;min-width:0}
+.runway-panel .runways{padding:0}
+.rw-table>thead>tr>th{color:var(--text)}
+@media(max-width:760px){.runway-panel{padding:10px 12px}.atis>.weather-reload{right:2px}}
+
+/* NOTAM advisory text, not status warnings. */
+.notam-summary .reader-raw,.inline-reader .reader-raw{color:#fff}

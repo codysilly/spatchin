@@ -32,7 +32,7 @@ export const TafReader=(()=>{
     const issued=time(report.issueTime),from=time(report.validTimeFrom),to=time(report.validTimeTo);
     return [issued,from,to].every(Number.isFinite)&&issued<=now+300000&&issued<=to&&to>from&&to-from<=72*HOUR;
   }
-  function render({code,station,report,feedError=false,now=Date.now()}){
+  function render({code,station,report,feedError=false,now=Date.now(),reload=''}){
     const source=label=>station?`<a class="report-source" href="https://aviationweather.gov/data/taf/?ids=${encodeURIComponent(station)}&amp;metar=0&amp;taf=1" target="_blank" rel="noopener noreferrer" aria-label="TAF source for ${esc(code)} (${esc(station)}), opens in a new tab">${esc(label)}</a>`:esc(label);
     const usable=valid(report,station,now);
     let content;
@@ -48,7 +48,7 @@ export const TafReader=(()=>{
       const status=state==='TAF CURRENT'?'':`<div class="taf-status${statusClass}">${state}</div>`;
       content=`${status}<pre class="taf-raw" data-scan-flow>${raw}</pre>${feedError?'<div class="taf-retained">Snapshot refresh failed; retained previous TAF.</div>':''}${prefix?'':`<div class="report-fallback">${source('TAF source')}</div>`}`;
     }
-    return `<section class="taf" aria-label="${esc(code)} TAF"><div class="taf-copy">${content}</div></section>`;
+    return `<section class="taf" aria-label="${esc(code)} TAF"><div class="taf-copy">${reload}${content}</div></section>`;
   }
   return {valid,render,time,formatRaw,STALE_MS};
 })();

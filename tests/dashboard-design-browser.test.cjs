@@ -40,6 +40,7 @@ for(const width of [1440,390])test(`actual app synthetic visual review and brand
   assert.deepEqual(sizes,[true,true,true,true]);
   const columns=await page.locator('.cards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);assert.equal(columns,width===1440?3:1);
   assert.equal(await page.locator('.airport').count(),3);assert.equal(await page.locator('[data-observed-time]').count(),0);
+  await page.locator('#runway-toggle-MEM').click();
   await page.locator('[data-reader-open="KMEM-36L"]').click();
   await page.screenshot({path:join(screenshots,`synthetic-${width}.png`),fullPage:true});
   await upperCardScreenshot(page,join(screenshots,`synthetic-current-populated-upper-${width}.png`));
@@ -78,6 +79,7 @@ test('pinned historical public MEM retains all 38 notices and 59 typed represent
   assert.match(await page.locator('.notam-summary').innerText(),/Retrieved: 2026-11-15 10:39 UTC/);
   assert.match(await page.evaluate(()=>NotamReader.availability('KMEM')),/Coverage UNKNOWN/);assert.equal(await page.locator('.notam-summary [data-notam-reload]').count(),1);assert.doesNotMatch(await page.locator('.notam-summary').innerText(),/No live provider request/);
   assert.equal(data.airports.KMEM.completeness,'UNKNOWN');assert.equal(await page.locator('#airport-notams-KMEM .reader-notice').count(),38);
+  await page.locator('#runway-toggle-MEM').click();
   await page.locator('[data-reader-open="KMEM-36L"]').click();await page.screenshot({path:join(screenshots,'public-historical-mem-desktop.png'),fullPage:true});await upperCardScreenshot(page,join(screenshots,'public-historical-mem-upper-desktop.png'));
   await page.setViewportSize({width:390,height:1200});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:join(screenshots,'public-historical-mem-mobile.png'),fullPage:true});await upperCardScreenshot(page,join(screenshots,'public-historical-mem-upper-mobile.png'));
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);

@@ -44,6 +44,7 @@ for(const width of [1440,390])test(`LOCAL_FORMAT-only DOM and SCAN retain all un
  try{
   await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const before=await page.evaluate(()=>JSON.stringify(notamTransport.snapshot));
+  await page.locator('#runway-toggle-MEM').click();
   const a=page.locator('[data-reader-open="KMEM-18R"]'),b=page.locator('[data-reader-open="KMEM-36L"]');assert.equal(await a.innerText(),'NOTAMs (4)');assert.match(await a.getAttribute('aria-label'),/NOTAMs \(4\).*18R.*KMEM/);
   await a.click();await b.click();assert.equal(await page.locator('#reader-KMEM-18R .reader-notice').count(),2);assert.equal(await page.locator('#reader-KMEM-18R .local-unavailable').count(),0);assert.match(await page.locator('#reader-KMEM-18R .notam-format-note').textContent(),/2 of 4 notices lack displayable LOCAL_FORMAT text/);
   const expected=[text,'SYNTHETIC multi first','SYNTHETIC multi second'];assert.deepEqual(await page.locator('#reader-KMEM-18R .reader-raw').allTextContents(),expected);

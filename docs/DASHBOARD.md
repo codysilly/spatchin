@@ -166,3 +166,8 @@ The dashboard uses prevailing wind components only in the runway table. The mode
 ## SPA-129 NOTAM freshness display
 
 The compact NOTAM header displays STALE to the left of retrieval UTC only when snapshot age exceeds the configured limit (two hours in production). At exactly two hours the tag is absent. Coverage remains UNKNOWN in the data contract; it is not a freshness state. Do not display a general coverage or completeness disclaimer in the dashboard. Original source attribution and actionable warnings remain. Unknown freshness, unavailable data and refresh failures remain explicit. This changes presentation only.
+
+## SPA-133 ninth UI pass
+
+METAR, TAF and ATIS panels have independent cyan snapshot reload controls. Each reload reads only that feed's existing same-origin published snapshot and updates the displayed airports; simultaneous requests for the same feed are coalesced. Polling and provider acquisition remain unchanged. ATIS links from its heading to the existing station page; expanded details contain raw reports and issue information, not a duplicate link. RUNWAY WIND COMPONENTS is a compact default-closed disclosure containing the forecast timeline and complete runway table. Its state survives in-page rerenders and SCAN can reveal nested matches. Column headings use neutral white text in observed and forecast modes; component color rules remain unchanged.
+NOTAM advisory body text is white in both airport and runway lists. Status warnings retain their existing colors.

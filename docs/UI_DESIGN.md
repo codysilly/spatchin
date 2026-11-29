@@ -114,3 +114,8 @@ Excluded airports without retained D-ATIS render one compact NO ATIS AVAILABLE p
 ## SPA-129 NOTAM freshness header
 
 Show NOTAM, retrieval UTC and the reload control on one header row. Only when snapshot age exceeds its two-hour production limit, show amber STALE immediately before RETRIEVED HHMMZ. Do not show CURRENT or ACQUISITION INTERRUPTED. Do not display a general coverage or completeness disclaimer in the dashboard. Preserve original source attribution and actionable warnings. Retain unavailable, invalid freshness and refresh-failure warnings. No data, acquisition, publication or version changes.
+
+## SPA-133 ninth UI pass
+
+METAR, TAF and ATIS panels have independent cyan snapshot reload controls. Each reload reads only that feed's existing same-origin published snapshot and updates the displayed airports; simultaneous requests for the same feed are coalesced. Polling and provider acquisition remain unchanged. ATIS links from its heading to the existing station page; expanded details contain raw reports and issue information, not a duplicate link. RUNWAY WIND COMPONENTS is a compact default-closed disclosure containing the forecast timeline and complete runway table. Its state survives in-page rerenders and SCAN can reveal nested matches. Column headings use neutral white text in observed and forecast modes; component color rules remain unchanged.
+NOTAM advisory body text is white in both airport and runway lists. Status warnings retain their existing colors.

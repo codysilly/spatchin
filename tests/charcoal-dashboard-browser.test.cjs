@@ -52,6 +52,7 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
    assert.equal(await page.locator('[data-airport="'+code+'"] .category-tag').innerText(),'NO DATA');
    assert.equal(await page.locator('[data-airport="'+code+'"] .flight-strip').count(),0);
    const card=page.locator('[data-airport="'+code+'"]');
+   await card.locator('.runway-panel > summary').click();
    await card.locator('.runway-row').first().waitFor();
    assert.deepEqual(await card.locator('.runway-row td:first-child').allTextContents(),published.airports[code].map(end=>end.id));
    assert.equal(await card.locator('.empty').count(),0);
@@ -98,6 +99,7 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   await panel.screenshot({path:'screenshots/notam-collapsed-'+width+'.png'});
   await panel.locator('.notam-title').click();
   assert.equal(await panel.locator('.notam-metadata').isVisible(),true);
+  assert.equal(await panel.locator('.reader-raw').first().evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
   await panel.screenshot({path:'screenshots/notam-expanded-'+width+'.png'});
   await panel.locator('.notam-title').click();
   assert.equal(await panel.locator('.notam-metadata').isVisible(),false);
@@ -109,7 +111,17 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   assert.match(type,/Inconsolata/);
   const raw=await mem.locator('.metar-raw').evaluate(el=>({size:parseFloat(getComputedStyle(el).fontSize),line:parseFloat(getComputedStyle(el).lineHeight)}));
   assert.equal(raw.size,15);assert.ok(Math.abs(raw.line/raw.size-1.3)<.01);
+  const runwayPanel=mem.locator('.runway-panel');
+  assert.equal(await runwayPanel.getAttribute('open'),null);
+  assert.equal(await runwayPanel.locator('summary').innerText(),'RUNWAY WIND COMPONENTS');
+  assert.equal(await mem.locator('.rw-table').isVisible(),false);
+  await runwayPanel.screenshot({path:'screenshots/pass9-runways-collapsed-'+width+'.png'});
+  await runwayPanel.locator('summary').press('Enter');
+  assert.equal(await runwayPanel.getAttribute('open'),'');
+  assert.equal(await mem.locator('.rw-table').isVisible(),true);
   assert.equal(await mem.locator('.runway-row').count(),8);
+  assert.deepEqual(await mem.locator('.rw-table th').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),Array(4).fill('rgb(230, 230, 225)'));
+  await runwayPanel.screenshot({path:'screenshots/pass9-runways-expanded-'+width+'.png'});
   const metrics=await mem.locator('.runway-row').evaluateAll(rows=>rows.map(row=>{
    const b=row.querySelector('[data-reader-open]'),s=getComputedStyle(b),r=row.getBoundingClientRect(),br=b.getBoundingClientRect();
    return {height:r.height,button:br.height,width:br.width,pad:[s.paddingTop,s.paddingBottom,s.paddingLeft,s.paddingRight],
@@ -155,6 +167,7 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   assert.equal(await list.locator('.notam-format-note').count(),1);
   assert.match(await list.locator('.notam-format-note').innerText(),/5 of 6 notices lack displayable LOCAL_FORMAT text/);
   assert.equal(await list.locator('.local-unavailable').count(),0);
+  assert.equal(await mem.locator('.inline-reader .reader-raw').first().evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass5-runway-expanded-'+width+'.png'});
   await rw27.click();
   assert.equal(await rw27.getAttribute('aria-expanded'),'false');
@@ -272,6 +285,7 @@ for(const width of [1440,390])test('ATIS coverage states render at '+width+'px',
   const excluded=page.locator('[data-airport="ABE"] .atis');
   assert.equal(await excluded.innerText(),'NO ATIS AVAILABLE');
   assert.equal(await excluded.locator('.atis-box,.atis-full,.atis-provider').count(),0);
+  assert.equal(await excluded.locator('[data-weather-reload="atis"]').count(),1);
   assert.match(await excluded.getAttribute('title'),/NOT CONFIGURED/);
   assert.equal(await page.locator('[data-airport="ORD"] .atis-provider').innerText(),'UNAVAILABLE');
   assert.doesNotMatch(await page.locator('.atis-provider').allTextContents().then(a=>a.join(' ')),/atis\.info/);
@@ -388,11 +402,10 @@ for(const width of [1440,390])test('explicit MEM visual approach configuration r
   assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['18L · 18R','18R · 18C · 18L']);
   await panel.locator('summary').click();
   assert.match(await panel.locator('.atis-raw').innerText(),/SIMUL VISUAL APCHS IN USE RY 18L, 18R/);
-  assert.equal(await panel.getByRole('link',{name:'atis.info'}).getAttribute('href'),'https://atis.info/KMEM');
+  assert.equal(await panel.getByRole('link',{name:'ATIS',exact:true}).getAttribute('href'),'https://atis.info/KMEM');
   assert.deepEqual(await panel.locator('.atis-full > p').allTextContents(),[
    'COMBINED · INFO O · 0054Z',
-   'SYNTHETIC ATIS. SIMUL VISUAL APCHS IN USE RY 18L, 18R. SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.',
-   'atis.info'
+   'SYNTHETIC ATIS. SIMUL VISUAL APCHS IN USE RY 18L, 18R. SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.'
   ]);
   assert.match(await page.locator('.sources').textContent(),/Advertised runway extraction is automated and may be incomplete/);
   assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
@@ -423,12 +436,108 @@ for(const width of [1440,390])test('ATL split ATIS runway lists render on the pr
   assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26R · 27L · 28','26L · 27R']);
   await panel.locator('summary').click();
   assert.equal(await panel.locator('.atis-raw').count(),2);
-  assert.equal(await panel.getByRole('link',{name:'atis.info'}).getAttribute('href'),'https://atis.info/KATL');
-  assert.equal(await panel.locator('.atis-full > p').count(),5);
+  assert.equal(await panel.getByRole('link',{name:'ATIS',exact:true}).getAttribute('href'),'https://atis.info/KATL');
+  assert.equal(await panel.locator('.atis-full > p').count(),4);
+  assert.equal(await panel.locator('.atis-full a').count(),0);
   assert.doesNotMatch(await panel.locator('.atis-full').innerText(),/Configured airport|source update:|Snapshot retrieved:|Original ATIS source|Do not use for real world/);
   assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
   assert.deepEqual(errors,[]);
   mkdirSync('screenshots',{recursive:true});
   await panel.screenshot({path:'screenshots/atl-split-atis-'+width+'.png'});
  }finally{await context.close();}
+});
+
+for(const width of [1440,390])test('UI9 independent weather snapshot reloads and runway disclosure at '+width+'px',async()=>{
+ const context=await browser.newContext({viewport:{width,height:1000}});
+ const page=await context.newPage(),errors=[],external=[],requests={metar:0,taf:0,atis:0},fail=new Set();
+ const now=Date.now(),epoch=t=>Math.floor(t/1000),stamp=t=>new Date(t).toISOString();
+ const stations=['KMEM','KORD'];
+ let release=()=>{},holdMetar=false;
+ const pending=new Promise(resolve=>{release=resolve;});
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","ORD"]'));
+ await context.route('**/*',r=>{
+  if(new URL(r.request().url()).origin===base)return r.continue();
+  external.push(r.request().url());return r.abort();
+ });
+ for(const [kind,file] of [['metar','metars'],['taf','tafs'],['atis','atis']]){
+  await context.route('**/data/'+file+'.json?*',async r=>{
+   const n=++requests[kind],when=now-600000+n*60000;
+   if(kind==='metar'&&holdMetar)await pending;
+   if(fail.has(kind))return r.fulfill({status:503,body:'offline synthetic failure'});
+   const speed=5+n;
+   const payload=kind==='metar'?{updated_utc:stamp(when),metars:stations.map(icaoId=>({icaoId,obsTime:epoch(when),wdir:90,wspd:speed,fltCat:'VFR',rawOb:'METAR '+icaoId+' SYNTHETIC METAR-'+n+' 090'+String(speed).padStart(2,'0')+'KT 10SM CLR'}))}:
+    kind==='taf'?{updated_utc:stamp(when),tafs:stations.map(icaoId=>({icaoId,issueTime:stamp(when),validTimeFrom:epoch(now-3600000),validTimeTo:epoch(now+12*3600000),rawTAF:'TAF '+icaoId+' SYNTHETIC TAF-'+n+' 090'+String(speed).padStart(2,'0')+'KT P6SM SKC',fcsts:[{timeFrom:epoch(now-3600000),timeTo:epoch(now+12*3600000),fcstChange:null,wdir:90,wspd:speed}]}))}:
+    {retrieved_utc:stamp(when),configured_airports:stations,airports:Object.fromEntries(stations.map(s=>[s,[{type:'combined',code:'Q',time:'0254',updatedAt:stamp(when),datis:'SYNTHETIC ATIS-'+n+'. LANDING RWY 18R. DEP EXP RWYS 36L.'}]]))};
+   return r.fulfill({json:payload});
+  });
+ }
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.goto(base+'/');
+  const mem=page.locator('[data-airport="MEM"]'),ord=page.locator('[data-airport="ORD"]');
+  const reload=kind=>mem.locator('[data-weather-reload="'+kind+'"]');
+  const raw=(card,kind)=>card.locator('.'+kind+'-raw');
+  for(const kind of ['metar','taf','atis'])await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-1'}).waitFor({state:'attached'});
+  assert.deepEqual(requests,{metar:1,taf:1,atis:1});
+  const panel=mem.locator('.runway-panel');
+  assert.equal(await panel.getAttribute('open'),null);
+  assert.equal(await mem.locator('.forecast-controls').isVisible(),false);
+  assert.equal(await panel.locator('summary').innerText(),'RUNWAY WIND COMPONENTS');
+  assert.equal(await mem.locator('.atis-top h3 a').textContent(),'ATIS');
+  assert.equal(await mem.locator('.atis-top h3 a').getAttribute('href'),'https://atis.info/KMEM');
+  assert.equal(await mem.locator('.atis-full a').count(),0);
+  const geometry=await mem.evaluate(el=>{
+   const overlap=(a,b)=>a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5;
+   return [...el.querySelectorAll('[data-weather-reload]')].map(b=>{
+    const p=b.closest('.metar-panel,.taf,.atis'),r=b.getBoundingClientRect(),box=p.getBoundingClientRect();
+    const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let collision=false;
+    while(walker.nextNode()){
+     const n=walker.currentNode;if(!n.textContent.trim()||n.parentElement.closest('button'))continue;
+     const range=document.createRange();range.selectNodeContents(n);
+     if([...range.getClientRects()].some(x=>x.width>0&&x.height>0&&overlap(r,x)))collision=true;
+    }
+    return {kind:b.dataset.weatherReload,inside:r.left>=box.left-.5&&r.right<=box.right+.5&&r.top>=box.top-.5&&r.bottom<=box.bottom+.5,width:r.width,height:r.height,color:getComputedStyle(b).color,collision};
+   });
+  });
+  assert.equal(geometry.length,3);
+  assert.ok(geometry.every(x=>x.inside&&x.width===44&&x.height===44&&x.color==='rgb(79, 209, 230)'&&!x.collision),JSON.stringify(geometry));
+  for(const kind of ['metar','taf','atis'])assert.equal(await reload(kind).locator('svg').innerHTML(),await mem.locator('.notam-reload svg').innerHTML());
+  mkdirSync('screenshots',{recursive:true});
+  await mem.screenshot({path:'screenshots/pass9-weather-collapsed-'+width+'.png'});
+  await panel.locator('summary').click();
+  await mem.locator('.atis-full summary').click();
+  holdMetar=true;
+  await reload('metar').click();
+  await page.waitForFunction(()=>document.querySelector('#weather-reload-metar-MEM')?.getAttribute('aria-disabled')==='true');
+  assert.equal(await ord.locator('[data-weather-reload="metar"]').getAttribute('aria-disabled'),'true');
+  await ord.locator('[data-weather-reload="metar"]').evaluate(el=>el.click());
+  release();holdMetar=false;
+  await raw(mem,'metar').filter({hasText:'METAR-2'}).waitFor();
+  assert.deepEqual(requests,{metar:2,taf:1,atis:1});
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'weather-reload-metar-MEM');
+  for(const kind of ['taf','atis']){
+   await reload(kind).click();
+   await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-2'}).waitFor();
+   assert.match(await raw(ord,kind).textContent(),new RegExp(kind.toUpperCase()+'-2'));
+  }
+  assert.deepEqual(requests,{metar:2,taf:2,atis:2});
+  assert.equal(await panel.getAttribute('open'),'');
+  assert.equal(await mem.locator('.atis-full').getAttribute('open'),'');
+  assert.equal(await ord.locator('.runway-panel').getAttribute('open'),null);
+  await mem.screenshot({path:'screenshots/pass9-weather-expanded-'+width+'.png'});
+  for(const [kind,warning] of [['metar','.metar-retained'],['taf','.taf-retained'],['atis','.atis-retained']]){
+   fail.add(kind);await reload(kind).click();
+   await mem.locator(warning).waitFor();
+   assert.match(await raw(mem,kind).textContent(),new RegExp(kind.toUpperCase()+'-2'));
+   assert.equal(await reload(kind).getAttribute('aria-disabled'),'false');
+   fail.delete(kind);await reload(kind).click();
+   await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-4'}).waitFor();
+   assert.equal(await mem.locator(warning).count(),0);
+  }
+  assert.deepEqual(requests,{metar:4,taf:4,atis:4});
+  assert.equal(await panel.getAttribute('open'),'');
+  assert.equal(await mem.locator('.atis-full').getAttribute('open'),'');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ }finally{release();await context.close();}
 });

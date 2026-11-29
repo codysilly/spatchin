@@ -42,6 +42,7 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
   const summary=page.locator('#coverage-KMEM');assert.match(await summary.innerText(),/RETRIEVED 0000Z/);assert.equal(await summary.locator('.notam-metadata').isVisible(),false);assert.match(await page.evaluate(()=>NotamReader.availability('KMEM')),/Coverage UNKNOWN/);
   assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);assert.equal(await page.locator('unsafe').count(),0);
   assert.equal(await page.locator('.reader-note').filter({hasText:'UNKNOWN'}).count(),0);
+  await page.locator('#runway-toggle-MEM').click();await page.locator('#runway-toggle-LAX').click();
   const toggle=page.locator('[data-reader-open="KMEM-36L"]'),region=page.locator('#scroll-KMEM-36L');
   assert.equal(await toggle.getAttribute('aria-describedby'),'coverage-KMEM');
   await page.locator('[data-reader-open="KLAX-06L"]').click();await page.locator('[data-reader-open="KMEM-18R"]').click();
@@ -57,6 +58,7 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
   await page.evaluate(()=>render());assert.equal(await page.evaluate(()=>document.activeElement.id),'scroll-KMEM-36L');
   assert.ok(Math.abs(await region.evaluate(el=>el.scrollTop)-prior)<=2,`Scroll before ${prior}; after ${await region.evaluate(el=>el.scrollTop)}`);
   await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  await page.locator('#runway-toggle-MEM').click();assert.equal(await card.locator('.runway-panel').getAttribute('open'),null);
   await page.locator('#scan-toggle').click();await page.locator('#scan-terms').fill('LOWER_MATCH_A, LOWER_MATCH_B');
   await page.waitForFunction(()=>document.querySelectorAll('#scroll-KMEM-36L mark').length===2);
   const visible=async token=>{
@@ -64,7 +66,7 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
    assert.equal(await page.locator('.scan-current').evaluate(el=>el.closest('[data-reader-scroll]')?.id),'scroll-KMEM-36L');
    assert.ok(await page.locator('.scan-current').evaluate(el=>{const r=el.getBoundingClientRect(),panel=el.closest('[data-reader-scroll]'),p=panel.getBoundingClientRect(),title=panel.querySelector('.reader-scroll-title').getBoundingClientRect();return r.top>=Math.max(0,title.bottom)&&r.bottom<=Math.min(innerHeight,p.bottom)&&panel.scrollTop>(panel.scrollHeight-panel.clientHeight)*.8;}));
   };
-  for(let i=0;i<await page.locator('#cards mark[data-scan-match]').count();i++){await page.locator('#scan-next').click();if(await region.locator('.scan-current').count()&&await region.locator('.scan-current').textContent()==='LOWER_MATCH_A')break;}await visible('LOWER_MATCH_A');assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  for(let i=0;i<await page.locator('#cards mark[data-scan-match]').count();i++){await page.locator('#scan-next').click();if(await region.locator('.scan-current').count()&&await region.locator('.scan-current').textContent()==='LOWER_MATCH_A')break;}await visible('LOWER_MATCH_A');assert.equal(await toggle.getAttribute('aria-expanded'),'true');assert.equal(await card.locator('.runway-panel').getAttribute('open'),'');
   await page.locator('#scan-next').click();await visible('LOWER_MATCH_B');
   await page.locator('#scan-prev').click();await visible('LOWER_MATCH_A');
   for(const key of ['KMEM-18R','KLAX-06L'])assert.equal(await page.locator(`[data-reader-open="${key}"]`).getAttribute('aria-expanded'),'true');

@@ -64,7 +64,7 @@ test('synthetic preview loads current stylesheet without external requests',asyn
   const stylesheet=page.waitForResponse(response=>new URL(response.url()).pathname==='/charcoal-dashboard.css');
   await page.goto(origin+'/preview/');
   assert.equal((await stylesheet).status(),200);
-  await page.waitForSelector('.runway-row');
+  await page.waitForSelector('.runway-row',{state:'attached'});
   assert.equal(await page.locator('.runway-row').count(),8);
   assert.match(await page.locator('.synthetic-banner').innerText(),/SYNTHETIC/);
   assert.ok(await page.evaluate(()=>Array.from(document.styleSheets).some(sheet=>sheet.href&&new URL(sheet.href).pathname==='/charcoal-dashboard.css'&&sheet.cssRules.length>0)));
@@ -144,7 +144,7 @@ test('synthetic previews do not load forecast modules or forecast snapshots',asy
  try{
   for(const entry of ['/preview/','/preview/snapshot-loader.html']){
    await page.goto(origin+entry);
-   await page.waitForSelector('.runway-row');
+   await page.waitForSelector('.runway-row',{state:'attached'});
    await page.waitForLoadState('networkidle');
    assert.match(await page.locator('.synthetic-banner').innerText(),/SYNTHETIC/);
   }
@@ -198,7 +198,7 @@ for(const entry of ['/','/dashboard/','/preview/','/preview/snapshot-loader.html
  });
  try{
   await page.goto(origin+entry);
-  await page.waitForSelector('[data-airport="MEM"] .runway-row');
+  await page.waitForSelector('[data-airport="MEM"] .runway-row',{state:'attached'});
   await page.waitForLoadState('networkidle');
   const app=await page.evaluate(async()=>({
    exports:Object.keys(await import('/app.js')),

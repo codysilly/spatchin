@@ -6,7 +6,7 @@ const vm=require('node:vm');
 
 const app=readFileSync('app.js','utf8');
 const advertisedStart=app.indexOf('function advertised(text,kind){');
-const atisEnd=app.indexOf('\nfunction tafBlock(code){',advertisedStart);
+const atisEnd=app.indexOf('\nfunction tafBlock(code,',advertisedStart);
 const utcStart=app.indexOf('function utc(t){');
 const utcEnd=app.indexOf('\nconst flightCategories=',utcStart);
 assert.ok(advertisedStart>=0&&atisEnd>advertisedStart&&utcStart>=0&&utcEnd>utcStart);
@@ -64,7 +64,7 @@ test('original issue times, raw text and renamed source link remain; redundant m
  assert.doesNotMatch(html,/Landing source update:|Departure source update:|Snapshot retrieved:|Configured airport|Do not use for real world flight planning|Advertised runway extraction/);
  assert.ok(!html.includes(arr.updatedAt));
  assert.equal(context.atisData.airports.KMEM[0].updatedAt,arr.updatedAt);
- assert.match(html,/href="https:\/\/atis\.info\/KMEM"[^>]*>atis\.info<\/a>/);
+ assert.match(html,/href="https:\/\/atis\.info\/KMEM"[^>]*>ATIS<\/a>/);
  assert.doesNotMatch(html,/href="https:\/\/atis\.info\/api\//);
 });
 
