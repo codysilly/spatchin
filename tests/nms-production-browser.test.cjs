@@ -69,7 +69,7 @@ test('accepted and deployed synthetic NMS bytes reach the root dashboard and SCA
         assert.doesNotMatch(await summary.innerText(), /Coverage UNKNOWN|completeness and operational applicability/i);
         assert.equal(await summary.locator('.collection-warning').count(),0);
         const sources=page.locator('.sources');
-        assert.match(await sources.textContent(),/Completeness and operational applicability are not verified/);
+        assert.doesNotMatch(await sources.textContent(),/Coverage UNKNOWN|Completeness and operational applicability are not verified/i);
         assert.doesNotMatch(await summary.innerText(), /Source: NMS-API snapshot|Freshness: STALE|snapshot references only|notices lack displayable LOCAL_FORMAT text/);assert.equal(await summary.locator('.local-unavailable').count(),0);
         const text = 'SYNTHETIC RWY 18L lighting report\r\nSECOND ORIGINAL LINE\rTHIRD';
         assert.ok((await summary.locator('.reader-raw').allTextContents()).includes(text));
