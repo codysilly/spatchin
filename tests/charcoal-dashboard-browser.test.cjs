@@ -388,3 +388,32 @@ for(const width of [1440,390])test('explicit MEM visual approach configuration r
   await panel.screenshot({path:'screenshots/mem-visual-approach-'+width+'.png'});
  }finally{await context.close();}
 });
+
+for(const width of [1440,390])test('ATL split ATIS runway lists render on the production root at '+width+'px',async()=>{
+ const context=await browser.newContext({viewport:{width,height:1000}});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["ATL"]'));
+ const now=new Date().toISOString();
+ await context.route('**/data/atis.json?*',route=>route.fulfill({json:{
+  retrieved_utc:now,configured_airports:['KATL'],airports:{KATL:[
+   {airport:'KATL',type:'arr',code:'C',time:'0152',updatedAt:now,datis:'SYNTHETIC ATIS. SIMULTANEOUS APCHS IN USE VIS 26R, VIS 27L, VIS 28. NOTAMS... RWY 9R OTS.'},
+   {airport:'KATL',type:'dep',code:'P',time:'0152',updatedAt:now,datis:'SYNTHETIC ATIS. SIMUL DEPS, DEPG RWYS, 26L, 27R. XPECT RNAV OFF THE GROUND DEPTG RWY 26L. NOTAMS... TWY R10 CLSD.'}
+  ]}
+ }}));
+ try{
+  await page.goto(base+'/');
+  const panel=page.locator('[data-airport="ATL"] .atis');
+  await page.waitForFunction(()=>document.querySelector('[data-airport="ATL"] .atis-value')?.textContent==='26R · 27L · 28');
+  assert.deepEqual(await panel.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
+  assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26R · 27L · 28','26L · 27R']);
+  await panel.locator('summary').click();
+  assert.equal(await panel.locator('.atis-raw').count(),2);
+  assert.equal(await panel.getByRole('link',{name:'Original ATIS source'}).getAttribute('href'),'https://atis.info/KATL');
+  assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+  assert.deepEqual(errors,[]);
+  mkdirSync('screenshots',{recursive:true});
+  await panel.screenshot({path:'screenshots/atl-split-atis-'+width+'.png'});
+ }finally{await context.close();}
+});
