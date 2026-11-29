@@ -189,3 +189,41 @@ test('formatting is idempotent, avoids partial words, and still escapes HTML', (
   assert.match(html, /&lt;danger&gt;&amp;/);
   assert.doesNotMatch(html, /<danger>/);
 });
+
+test('TAF headers use the public AWC TAF page for each ICAO station', () => {
+  for (const station of ['KATL', 'KMEM', 'KJFK']) {
+    const html = TafReader.render({
+      code: station.slice(1),
+      station,
+      report: report({
+        icaoId: station,
+        rawTAF: `TAF ${station} 290134Z 2902/3006 22005KT`,
+      }),
+      now: NOW,
+    });
+    const url = `https://aviationweather.gov/data/taf/?ids=${station}`;
+    assert.ok(html.includes(`${url}&amp;metar=0&amp;taf=1`));
+    assert.ok(html.includes(`>TAF ${station}</a>`));
+    assert.ok(!html.includes('/api/data/taf'));
+  }
+});
+
+test('unavailable and fallback TAF links use the same public AWC page', () => {
+  const url = 'https://aviationweather.gov/data/taf/?ids=KATL&amp;metar=0&amp;taf=1';
+  const unavailable = TafReader.render({
+    code: 'ATL',
+    station: 'KATL',
+    report: null,
+    now: NOW,
+  });
+  assert.ok(unavailable.includes(url));
+  assert.ok(unavailable.includes('>TAF UNAVAILABLE</a>'));
+  const fallback = TafReader.render({
+    code: 'ATL',
+    station: 'KATL',
+    report: report({ icaoId: 'KATL', rawTAF: 'UNRECOGNIZED 2902/3006 22005KT P6SM' }),
+    now: NOW,
+  });
+  assert.ok(fallback.includes(url));
+  assert.ok(fallback.includes('>TAF source</a>'));
+});

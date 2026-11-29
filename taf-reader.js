@@ -33,7 +33,7 @@ export const TafReader=(()=>{
     return [issued,from,to].every(Number.isFinite)&&issued<=now+300000&&issued<=to&&to>from&&to-from<=72*HOUR;
   }
   function render({code,station,report,feedError=false,now=Date.now()}){
-    const source=label=>station?`<a class="report-source" href="https://aviationweather.gov/api/data/taf?ids=${encodeURIComponent(station)}&amp;format=raw" target="_blank" rel="noopener noreferrer" aria-label="TAF source for ${esc(code)} (${esc(station)}), opens in a new tab">${esc(label)}</a>`:esc(label);
+    const source=label=>station?`<a class="report-source" href="https://aviationweather.gov/data/taf/?ids=${encodeURIComponent(station)}&amp;metar=0&amp;taf=1" target="_blank" rel="noopener noreferrer" aria-label="TAF source for ${esc(code)} (${esc(station)}), opens in a new tab">${esc(label)}</a>`:esc(label);
     const usable=valid(report,station,now);
     let content;
     if(!usable){
