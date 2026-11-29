@@ -35,7 +35,7 @@ export const NotamReader = (() => {
  function freshness(retrieved,now){
   const policy=snapshot?.publication,limit=policy?.stale_after_hours;
   if(policy?.freshness_policy!=='AGE_LIMIT'||!Number.isInteger(limit)||!Number.isFinite(retrieved)||retrieved>now)return 'UNKNOWN';
-  return now-retrieved>=limit*3600000?'STALE':'Within snapshot age limit';
+  return now-retrieved>limit*3600000?'STALE':'Within snapshot age limit';
  }
  function summary(code,now=Date.now(),reload=''){
   const entry=snapshot?.airports?.[code],stamp=Date.parse(snapshot?.retrieved_utc);
@@ -44,8 +44,10 @@ export const NotamReader = (() => {
   const short=date?date.slice(11,16).replace(':','')+'Z':'UNAVAILABLE';
   const all=entry?airportRecords(code):[];
   const age=freshness(stamp,now);
-  const warnings=entry&&!snapshot?.synthetic?[...(!verifiedZero(code)?['Coverage UNKNOWN']:[]),...(age==='UNKNOWN'?['Freshness UNKNOWN']:age==='STALE'?['STALE']:[])]:[];
-  const header=`<span class="notam-title">NOTAM</span><span class="notam-meta">RETRIEVED ${esc(short)}</span>`;
+  const liveEntry=entry&&!snapshot?.synthetic;
+  const warnings=liveEntry&&age==='UNKNOWN'?['Freshness UNKNOWN']:[];
+  const stale=liveEntry&&age==='STALE'?'<span class="notam-stale">STALE</span> ':'';
+  const header=`<span class="notam-title">NOTAM</span><span class="notam-meta">${stale}RETRIEVED ${esc(short)}</span>`;
   const metadata=`<div class="notam-metadata"><p>Retrieved: ${esc(retrieved)}</p></div>`;
   return `<section id="coverage-${esc(code)}" class="notam-summary${reload?' has-reload':''}" aria-label="${esc(code)} NOTAM coverage">${entry?`<details class="airport-notam-list" id="airport-notams-${esc(code)}"><summary id="airport-notam-toggle-${esc(code)}"><span class="notam-heading">${header}</span>${warnings.length?`<span class="notam-warning">${esc(warnings.join(' · '))}</span>`:''}</summary>${metadata}${all.length?list(all,false):verifiedZero(code)?'<p>Verified zero notices in this airport snapshot.</p>':'<p>No notices in this airport snapshot.</p>'}</details>`:`<div class="notam-heading">${header}</div><p class="notam-warning">NOTAM DATA UNAVAILABLE</p>`}${reload}${snapshot?.synthetic?'<p class="notam-warning">SYNTHETIC — NO LIVE DATA</p>':''}${error?`<p class="notam-warning" role="status">${esc(error)}</p>${entry?'<p>Showing retained snapshot after reader error.</p>':''}`:''}</section>`;
  }
