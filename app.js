@@ -429,7 +429,7 @@ function createAirportMasonry(container){
  window.addEventListener('resize',schedule);
  return {observe,reset};
 }
-function render(){const reloadFocus=document.activeElement?.dataset?.notamReload,active=document.activeElement,activeId=active?.id,removeFocus=active?.dataset?.remove,dragFocus=active?.dataset?.airportDrag;
+function render(){cancelAirportDrag?.();const reloadFocus=document.activeElement?.dataset?.notamReload,active=document.activeElement,activeId=active?.id,removeFocus=active?.dataset?.remove,dragFocus=active?.dataset?.airportDrag;
  const cardsClosed=new Set([...document.querySelectorAll('[data-airport-collapse][aria-expanded="false"]')].map(el=>el.dataset.airportCollapse));
  const namesOpen=new Set([...document.querySelectorAll('[data-airport-name][aria-expanded="true"]')].map(el=>el.dataset.airportName));
  const atisOpen=new Set([...document.querySelectorAll('.atis-full[open]')].map(el=>el.closest('[data-airport]')?.dataset.airport));
@@ -501,18 +501,74 @@ function moveAirport(code,targetIndex){
 function dismissTouchCategory(){document.querySelectorAll('.icao[data-category-open]').forEach(el=>el.removeAttribute('data-category-open'));}
 document.addEventListener('pointerdown',dismissTouchCategory,true);
 document.addEventListener('keydown',event=>{if(event.key==='Escape')dismissTouchCategory();},true);
+// A ghost is a decorative snapshot, not another airport or application control.
+let airportGhostHost=null,cancelAirportDrag=null;
+const ghostVisualAttributes=new Set(['data-airport-drag','data-reader-open','data-forecast-current','data-remove','data-scan-match','data-category-open']);
+const ghostElements=new Set(['a','article','button','details','div','h3','input','label','option','output','p','section','select','small','span','strong','summary','svg','path','table','tbody','td','th','thead','tr','mark']);
+const ghostAssociations=new Set(['id','name','for','form','tabindex','autofocus','contenteditable','aria-controls','aria-describedby','aria-labelledby','aria-owns','aria-current','aria-activedescendant','href','ping','formaction','target','download','accesskey','popover','popovertarget']);
+function getAirportGhostHost(){
+ if(airportGhostHost?.isConnected)return airportGhostHost;
+ const host=document.createElement('div');
+ host.className='airport-ghost-host';
+ host.setAttribute('aria-hidden','true');
+ host.setAttribute('data-scan-ignore','');
+ host.inert=true;
+ document.body.appendChild(host);
+ airportGhostHost=host;
+ return host;
+}
+function createAirportDragGhost(card){
+ const originals=[card,...card.querySelectorAll('*')];
+ // Reject resource-bearing or unknown markup before cloning. Ordinary drag still works.
+ if(!originals.every(el=>ghostElements.has(el.localName)&&
+  !el.hasAttribute('is')&&!(el.localName==='input'&&el.type==='image')&&
+  [...el.attributes].every(a=>!['src','srcset','poster','xlink:href'].includes(a.name)&&
+   (a.name!=='href'||el.localName==='a')&&
+   (a.name!=='style'||!/url\s*\(|image-set\s*\(/i.test(a.value)))))return null;
+ const rect=card.getBoundingClientRect(),ghost=card.cloneNode(true);
+ const copies=[ghost,...ghost.querySelectorAll('*')];
+ copies.forEach((el,i)=>{
+  for(const a of [...el.attributes]){
+   const name=a.name;
+   if(ghostVisualAttributes.has(name))el.setAttribute(name.replace('data-','data-ghost-'),a.value);
+   if(name.startsWith('data-')||name.startsWith('on')||ghostAssociations.has(name))el.removeAttribute(name);
+  }
+  const source=originals[i];
+  if(source instanceof HTMLDetailsElement)el.open=source.open;
+  if(source instanceof HTMLInputElement){el.value=source.value;el.checked=source.checked;}
+  if(source instanceof HTMLSelectElement)el.selectedIndex=source.selectedIndex;
+ });
+ ghost.classList.remove('is-dragging','is-drop-target');
+ ghost.classList.add('airport-drag-ghost');
+ ghost.style.removeProperty('--masonry-column');
+ ghost.style.removeProperty('--masonry-top');
+ ghost.style.width=rect.width+'px';
+ ghost.style.height=rect.height+'px';
+ ghost.setAttribute('aria-hidden','true');
+ ghost.inert=true;
+ getAirportGhostHost().appendChild(ghost);
+ originals.forEach((source,i)=>{copies[i].scrollTop=source.scrollTop;copies[i].scrollLeft=source.scrollLeft;});
+ return ghost;
+}
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&cancelAirportDrag){event.preventDefault();cancelAirportDrag();}
+},true);
+window.addEventListener('blur',()=>cancelAirportDrag?.());
+window.addEventListener('resize',()=>cancelAirportDrag?.());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAirportDrag?.();});
 function attachAirportReordering(){
+ getAirportGhostHost();
  // Pointer events support mouse, pen and touch without native HTML5 DnD's touch gaps.
- document.querySelectorAll('[data-airport-drag]').forEach(handle=>{
-  const code=handle.dataset.airportDrag;
+ document.querySelectorAll('#cards [data-airport-drag]').forEach(handle=>{
+  const code=handle.dataset.airportDrag,card=handle.closest('[data-airport]');
   let drag=null,suppressClick=false,categoryTap=null;
   const excluded=target=>target instanceof Element&&Boolean(target.closest('.airport-collapse,.airport-diagram a,.airport-remove'));
   const clear=()=>{
-   document.querySelectorAll('.airport.is-dragging, .airport.is-drop-target')
+   document.querySelectorAll('#cards .airport.is-dragging, #cards .airport.is-drop-target')
     .forEach(el=>el.classList.remove('is-dragging','is-drop-target'));
   };
   handle.addEventListener('keydown',event=>{
-   if(event.target!==handle||airports.length<2)return;
+   if(drag?.active||event.target!==handle||airports.length<2)return;
    if(event.key==='Enter'||event.key===' '){
     event.preventDefault();
     const i=airports.indexOf(code);moveAirport(code,i===airports.length-1?i-1:i+1);return;
@@ -529,34 +585,46 @@ function attachAirportReordering(){
    if(event.target instanceof Element)event.target.closest('.icao')?.focus({preventScroll:true});
   },true);
   handle.addEventListener('pointerdown',event=>{
-   if(event.button!==0||event.isPrimary===false)return;
+   if(event.button!==0||event.isPrimary===false||cancelAirportDrag)return;
    suppressClick=false;
    categoryTap=null;
    const identity=event.target instanceof Element?event.target.closest('.icao'):null;
    if(identity&&event.pointerType==='touch')categoryTap={identity,pointerId:event.pointerId,x:event.clientX,y:event.clientY};
    if(excluded(event.target)||airports.length<2)return;
-   drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,target:null,active:false};
+   const rect=card.getBoundingClientRect();
+   drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top,target:null,active:false,ghost:null};
+   cancelAirportDrag=()=>{if(drag)finish({pointerId:drag.pointerId},true);};
    // Capture on the original element so ordinary name/code clicks remain intact.
-   try{event.target.setPointerCapture(event.pointerId);}catch{}
+   try{event.target.setPointerCapture(event.pointerId);}catch{cancelAirportDrag?.();}
   });
   handle.addEventListener('pointermove',event=>{
    if(categoryTap?.pointerId===event.pointerId&&Math.hypot(event.clientX-categoryTap.x,event.clientY-categoryTap.y)>=4)categoryTap=null;
    if(!drag||event.pointerId!==drag.pointerId)return;
    if(!drag.active&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<4)return;
    // Keep the original pointer capture through release, including implicit touch capture.
-   drag.active=true;
-   document.querySelector('[data-airport="'+code+'"]')?.classList.add('is-dragging');
-   document.querySelectorAll('.airport.is-drop-target').forEach(el=>el.classList.remove('is-drop-target'));
-   const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-airport]');
-   drag.target=target?.dataset.airport&&target.dataset.airport!==code?target.dataset.airport:null;
-   if(drag.target)target.classList.add('is-drop-target');
+   if(!drag.active){
+    drag.ghost=createAirportDragGhost(card);
+    drag.active=true;
+    card.classList.add('is-dragging');
+   }
+   if(drag.ghost)drag.ghost.style.transform='translate3d('+(event.clientX-drag.offsetX)+'px,'+(event.clientY-drag.offsetY)+'px,0)';
+   const hit=document.elementFromPoint(event.clientX,event.clientY)?.closest('#cards > [data-airport]');
+   const target=hit?.dataset.airport&&hit.dataset.airport!==code?hit:null;
+   if(target!==drag.target){
+    drag.target?.classList.remove('is-drop-target');
+    target?.classList.add('is-drop-target');
+    drag.target=target;
+   }
   });
   const finish=(event,cancelled)=>{
    if(!drag||event.pointerId!==drag.pointerId)return;
-   const {active}=drag;
-   const hit=active&&!cancelled?document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-airport]'):null;
+   const {active,ghost}=drag;
+   const hit=active&&!cancelled?document.elementFromPoint(event.clientX,event.clientY)?.closest('#cards > [data-airport]'):null;
    const target=hit?.dataset.airport!==code?hit?.dataset.airport:null;
    drag=null;
+   categoryTap=null;
+   cancelAirportDrag=null;
+   ghost?.remove();
    clear();
    if(active){
     suppressClick=true;
