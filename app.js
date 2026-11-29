@@ -131,7 +131,7 @@ function advertised(text,kind){
  const id=String.raw`(?:3[0-6]|[12][0-9]|0?[1-9])[LRC]?(?![A-Z0-9])`;
  const marker=String.raw`(?:RWYS?|R\s?YS?|RUNWAYS?)\s*,?\s*`;
  const apch=String.raw`(?:APCHS?|APPCHS?|APPROACH(?:ES)?)`;
- const type=String.raw`(?:ILS(?:\s+PRM)?(?:\s+[YZ])?|VISUAL|VIS|VISA|VA|LOC(?:ALIZER)?|VOR|RNAV(?:\s+[YZ])?(?:\s+(?:GPS|VISUAL|RNP))?|GPS|RNP|CHARTED\s+VISUAL|FAIRGROUNDS\s+VISUAL|QUIET\s+BRIDGE\s+VISUAL)`;
+ const type=String.raw`(?:ILS(?:\s+PRM)?(?:\s+[A-Z])?|VISUAL|VIS|VISA|VA|LOC(?:ALIZER)?(?:\s+[A-Z])?|VOR(?:\s+[A-Z])?|RNAV(?:\s+[A-Z](?:\s+(?:GPS|VISUAL|RNP|\((?:GPS|RNP)\)))?|\s+(?:GPS|VISUAL|RNP|\((?:GPS|RNP)\))(?:\s+[A-Z])?)?|(?:GPS|RNP)(?:\s+[A-Z])?|CHARTED\s+VISUAL|FAIRGROUNDS\s+VISUAL|QUIET\s+BRIDGE\s+VISUAL)`;
  const types=String.raw`${type}(?:(?:\s+(?:OR|AND)\s+|\s*/\s*|\s*,\s*(?:AND\s+)?)${type})*`;
  const qualifier=String.raw`(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?`;
  const sep=String.raw`(?:\s*,\s*(?:(?:AND|OR)\s+)?|\s+(?:AND|OR)\s+|\s+)`;

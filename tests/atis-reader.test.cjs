@@ -269,3 +269,19 @@ test('an expected runway list before a notice stays visible without importing no
  assert.match(html,/DEPARTING<\/div><div class="atis-value">22L · 28R<\/div>/);
  assert.match(html,/NOTAMS/);
 });
+
+test('procedure designators are independent of airport and of RNAV qualifier order',()=>{
+ for(const [text,arr,dep] of [["APPROACH IN USE RNAV GPS Z RY 13L, RNAV GPS X RY 22L. DEPG RY 13R.","13L 22L","13R"],["APPROACH IN USE RNAV (GPS) Y RWY 18L, RNAV (RNP) W RWY 18R.","18L 18R",""],["RNAV Y GPS APCH RWY 32L IN USE.","32L",""],["ARRIVALS EXPECT RNAV RNP W RWY 25L, RNAV GPS V RWY 25R.","25L 25R",""],["ILS PRM X RWY 10C APCH IN USE. LOC Z RWY 10R APCH IN USE.","10C 10R",""],["GPS Y APCH IN USE RWY 9L. RNP Z RWY 9R APCH IN USE.","09L 09R",""]]){
+  const html=render([report('combined',5,'K','1751','SYNTHETIC ATIS. '+text)]);
+  assert.ok(html.includes('LANDING</div><div class="atis-value">'+arr.split(' ').join(' · ')+'</div>'),text);
+  if(dep)assert.ok(html.includes('DEPARTING</div><div class="atis-value">'+dep.split(' ').join(' · ')+'</div>'),text);
+  else assert.match(html,/DEPARTING · UNAVAILABLE/,text);
+ }
+});
+test('procedure designators never authorize partial, negated or malformed clauses',()=>{
+ for(const text of ["APPROACH IN USE RNAV GPS X.","APPROACH IN USE RNAV GPS X RY 37.","APPROACH IN USE RNAV GPS X RY 22L NOT AUTHORIZED.","RNAV GPS X RWY 22L OTS.","IF RNAV GPS Z APCH IN USE RWY 13L.","APPROACH IN USE RNAV GPS X Z RY 22L.","APPROACH IN USE RNAV GPS 22.5.","NOTAMS... RNAV GPS X APCH IN USE RWY 22L."]){
+  const html=render([report('combined',5,'K','1751','SYNTHETIC ATIS. '+text)]);
+  assert.match(html,/LANDING · UNAVAILABLE/,text);
+  assert.match(html,/DEPARTING · UNAVAILABLE/,text);
+ }
+});

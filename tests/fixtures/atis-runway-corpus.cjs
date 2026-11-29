@@ -1,6 +1,7 @@
 'use strict';
 // Minimal synthetic clauses model reviewed public snapshot wording; station is provenance, not a rule selector.
 // Current source: 6a51e283f9b28a9ca62d99ac54171d720594cb0d (2026-11-29 02:00Z); historical: f7aed0005215f55a432da14188153c86dfffd2e4 (2026-11-25 20:14Z).
+// JFK designator example: 92af78aeecd03ab15f99197907bc0dcb1bfe2d17 (2026-11-29 18:00Z).
 // Row: [origin ICAO, report type, text, expected arrival IDs, expected departure IDs, optional unresolved note].
 // Empty expected list means no supported unconditional list; see notes for unresolved formats.
 module.exports={
@@ -622,6 +623,8 @@ module.exports={
     "",
     "Side-only departure shorthand unresolved"
   ]
+  ,
+  ["KJFK","combined","APPROACH IN USE RNAV GPS Z RY 13L, RNAV GPS X RY 22L. DEPG RY 13R.","13L 22L","13R"]
 ],
  excluded:[
   "RWY 18R CONDITION CODES 5 5 5. RWY 27 ALS OTS.",
