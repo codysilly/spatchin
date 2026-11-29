@@ -436,11 +436,15 @@ function moveAirport(code,targetIndex){
  if(status)status.textContent=code+' moved to position '+(targetIndex+1)+' of '+airports.length;
  return true;
 }
+// A touch disclosure is independent of synthesized click/focus behavior.
+function dismissTouchCategory(){document.querySelectorAll('.icao[data-category-open]').forEach(el=>el.removeAttribute('data-category-open'));}
+document.addEventListener('pointerdown',dismissTouchCategory,true);
+document.addEventListener('keydown',event=>{if(event.key==='Escape')dismissTouchCategory();},true);
 function attachAirportReordering(){
  // Pointer events support mouse, pen and touch without native HTML5 DnD's touch gaps.
  document.querySelectorAll('[data-airport-drag]').forEach(handle=>{
   const code=handle.dataset.airportDrag;
-  let drag=null,suppressClick=false;
+  let drag=null,suppressClick=false,categoryTap=null;
   const excluded=target=>target instanceof Element&&Boolean(target.closest('.airport-collapse,.airport-diagram a,.airport-remove'));
   const clear=()=>{
    document.querySelectorAll('.airport.is-dragging, .airport.is-drop-target')
@@ -466,12 +470,16 @@ function attachAirportReordering(){
   handle.addEventListener('pointerdown',event=>{
    if(event.button!==0||event.isPrimary===false)return;
    suppressClick=false;
+   categoryTap=null;
+   const identity=event.target instanceof Element?event.target.closest('.icao'):null;
+   if(identity&&event.pointerType==='touch')categoryTap={identity,pointerId:event.pointerId,x:event.clientX,y:event.clientY};
    if(excluded(event.target)||airports.length<2)return;
    drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,target:null,active:false};
    // Capture on the original element so ordinary name/code clicks remain intact.
    try{event.target.setPointerCapture(event.pointerId);}catch{}
   });
   handle.addEventListener('pointermove',event=>{
+   if(categoryTap?.pointerId===event.pointerId&&Math.hypot(event.clientX-categoryTap.x,event.clientY-categoryTap.y)>=4)categoryTap=null;
    if(!drag||event.pointerId!==drag.pointerId)return;
    if(!drag.active&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<4)return;
    // Keep the original pointer capture through release, including implicit touch capture.
@@ -494,9 +502,16 @@ function attachAirportReordering(){
     if(!cancelled&&target)moveAirport(code,airports.indexOf(target));
    }
   };
-  handle.addEventListener('pointerup',event=>finish(event,false));
-  handle.addEventListener('pointercancel',event=>finish(event,true));
-  handle.addEventListener('lostpointercapture',event=>finish(event,true));
+  handle.addEventListener('pointerup',event=>{
+   const tap=categoryTap;
+   categoryTap=null;
+   if(tap?.pointerId===event.pointerId&&!drag?.active&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<4){
+    tap.identity.setAttribute('data-category-open','');
+   }
+   finish(event,false);
+  });
+  handle.addEventListener('pointercancel',event=>{categoryTap=null;finish(event,true);});
+  handle.addEventListener('lostpointercapture',event=>{categoryTap=null;finish(event,true);});
  });
 }
 const catalogOptions=document.getElementById('airport-options');if(catalogOptions)catalogOptions.innerHTML=approvedCatalog.map(c=>`<option value="${c}">${esc(airportInfo[c]?.name||'Airport metadata unverified')}</option>`).join('');

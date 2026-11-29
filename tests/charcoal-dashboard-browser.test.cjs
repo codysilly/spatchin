@@ -273,9 +273,13 @@ test('touch pointer drag reorders a single-column mobile dashboard',async()=>{
   assert.deepEqual(await page.locator('.airport').evaluateAll(els=>els.map(el=>el.dataset.airport)),['OAK','IND']);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-airports')),'["OAK","IND"]');
   await page.locator('[data-airport="OAK"] .icao').tap();
+  await page.locator('[data-airport="OAK"] .icao[data-category-open]').waitFor({state:'visible'});
+  await page.locator('[data-airport="OAK"] .airport-category-tooltip').waitFor({state:'visible'});
   assert.equal(await page.locator('[data-airport="OAK"] .airport-category-tooltip').isVisible(),true);
   assert.deepEqual(await page.locator('.airport').evaluateAll(els=>els.map(el=>el.dataset.airport)),['OAK','IND']);
   await page.locator('[data-airport="OAK"] .airport-collapse').tap();
+  await page.locator('[data-airport="OAK"] .airport-content').waitFor({state:'hidden'});
+  assert.equal(await page.locator('[data-airport="OAK"] .icao[data-category-open]').count(),0);
   assert.equal(await page.locator('[data-airport="OAK"] .airport-content').isHidden(),true);
   assert.deepEqual(await page.locator('.airport').evaluateAll(els=>els.map(el=>el.dataset.airport)),['OAK','IND']);
   assert.deepEqual(errors,[]);
