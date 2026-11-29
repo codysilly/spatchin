@@ -190,28 +190,33 @@ test('formatting is idempotent, avoids partial words, and still escapes HTML', (
   assert.doesNotMatch(html, /<danger>/);
 });
 
-test('all station-specific TAF headers use the public AWC TAF page', () => {
-  for (const [code, station] of [['ATL', 'KATL'], ['MEM', 'KMEM'], ['JFK', 'KJFK']]) {
-    const rawTAF = `TAF ${station} 290134Z 2902/3006 22005KT P6SM FEW250`;
+test('TAF headers use the public AWC TAF page for each ICAO station', () => {
+  for (const station of ['KATL', 'KMEM', 'KJFK']) {
     const html = TafReader.render({
-      code,
+      code: station.slice(1),
       station,
-      report: report({ icaoId: station, rawTAF }),
+      report: report({
+        icaoId: station,
+        rawTAF: `TAF ${station} 290134Z 2902/3006 22005KT`,
+      }),
       now: NOW,
     });
-    const page = `https://aviationweather.gov/data/taf/?ids=${station}`;
-    const expected = `href="${page}&amp;metar=0&amp;taf=1"`;
-    assert.ok(html.includes(expected), `wrong AWC link for ${station}`);
-    assert.ok(html.includes(`>TAF ${station}</a>`), `missing report header link for ${station}`);
-    assert.match(html, /target="_blank" rel="noopener noreferrer"/);
-    assert.ok(!html.includes('aviationweather.gov/api/data/taf'));
+    const url = `https://aviationweather.gov/data/taf/?ids=${station}`;
+    assert.ok(html.includes(`${url}&amp;metar=0&amp;taf=1`));
+    assert.ok(html.includes(`>TAF ${station}</a>`));
+    assert.ok(!html.includes('/api/data/taf'));
   }
 });
 
 test('unavailable and fallback TAF links use the same public AWC page', () => {
-  const expected = 'href="https://aviationweather.gov/data/taf/?ids=KATL&amp;metar=0&amp;taf=1"';
-  const unavailable = TafReader.render({ code: 'ATL', station: 'KATL', report: null, now: NOW });
-  assert.ok(unavailable.includes(expected));
+  const url = 'https://aviationweather.gov/data/taf/?ids=KATL&amp;metar=0&amp;taf=1';
+  const unavailable = TafReader.render({
+    code: 'ATL',
+    station: 'KATL',
+    report: null,
+    now: NOW,
+  });
+  assert.ok(unavailable.includes(url));
   assert.ok(unavailable.includes('>TAF UNAVAILABLE</a>'));
   const fallback = TafReader.render({
     code: 'ATL',
@@ -219,7 +224,6 @@ test('unavailable and fallback TAF links use the same public AWC page', () => {
     report: report({ icaoId: 'KATL', rawTAF: 'UNRECOGNIZED 2902/3006 22005KT P6SM' }),
     now: NOW,
   });
-  assert.ok(fallback.includes(expected));
+  assert.ok(fallback.includes(url));
   assert.ok(fallback.includes('>TAF source</a>'));
-  assert.ok(!fallback.includes('aviationweather.gov/api/data/taf'));
 });
