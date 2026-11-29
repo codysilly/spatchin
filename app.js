@@ -474,7 +474,8 @@ function attachAirportReordering(){
   handle.addEventListener('pointermove',event=>{
    if(!drag||event.pointerId!==drag.pointerId)return;
    if(!drag.active&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<4)return;
-   if(!drag.active){drag.active=true;try{handle.setPointerCapture(event.pointerId);}catch{}}
+   // Keep the original pointer capture through release, including implicit touch capture.
+   drag.active=true;
    document.querySelector('[data-airport="'+code+'"]')?.classList.add('is-dragging');
    document.querySelectorAll('.airport.is-drop-target').forEach(el=>el.classList.remove('is-drop-target'));
    const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-airport]');
@@ -483,7 +484,9 @@ function attachAirportReordering(){
   });
   const finish=(event,cancelled)=>{
    if(!drag||event.pointerId!==drag.pointerId)return;
-   const {active,target}=drag;
+   const {active}=drag;
+   const hit=active&&!cancelled?document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-airport]'):null;
+   const target=hit?.dataset.airport!==code?hit?.dataset.airport:null;
    drag=null;
    clear();
    if(active){
@@ -493,7 +496,7 @@ function attachAirportReordering(){
   };
   handle.addEventListener('pointerup',event=>finish(event,false));
   handle.addEventListener('pointercancel',event=>finish(event,true));
-  handle.addEventListener('lostpointercapture',event=>{if(event.target===handle||!drag?.active)finish(event,true);});
+  handle.addEventListener('lostpointercapture',event=>finish(event,true));
  });
 }
 const catalogOptions=document.getElementById('airport-options');if(catalogOptions)catalogOptions.innerHTML=approvedCatalog.map(c=>`<option value="${c}">${esc(airportInfo[c]?.name||'Airport metadata unverified')}</option>`).join('');
