@@ -423,9 +423,8 @@ def _private_conflict_skips(result, features, codes, received):
             ):
                 raise CandidateError("CONFLICTING_UPDATE")
             continue
-        if group["initial"] or (
-            identity in catalog_identities and set(variants) != set(known)
-        ):
+        has_new_variant = set(variants) != set(known)
+        if group["initial"] or (identity in catalog_identities and has_new_variant):
             raise CandidateError("CONFLICTING_UPDATE")
         if identity in result["catalog"]:
             prior = result["catalog"][identity]["current"]
@@ -433,7 +432,7 @@ def _private_conflict_skips(result, features, codes, received):
             if (
                 prior_updated is None
                 or instant(prior_updated) <= _revision
-                or set(variants) != set(known)
+                or has_new_variant
             ):
                 raise CandidateError("CONFLICTING_UPDATE")
         for current in variants.values():
