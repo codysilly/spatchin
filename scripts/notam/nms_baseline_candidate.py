@@ -354,7 +354,11 @@ def _private_conflict_skips(result, features, codes, received):
         group = groups.setdefault(key, {"incoming": [], "known": {}, "initial": False})
         group["incoming"].append((index, feature))
 
+    identities = {identity for identity, _revision in groups}
+
     def remember(current):
+        if current.get("source_identity") not in identities:
+            return
         updated = _one(current.get("last_updated", []))
         if updated is None:
             return
@@ -404,10 +408,9 @@ def _private_conflict_skips(result, features, codes, received):
         for _index, feature in group["incoming"]:
             record = source_record(feature)
             airports, status = _delta_airports(record, codes)
-            variants.setdefault(
-                _feature_key(feature),
-                _delta_current(feature, record, airports, status, received),
-            )
+            key = _feature_key(feature)
+            if key not in variants:
+                variants[key] = _delta_current(feature, record, airports, status, received)
         if len(variants) < 2:
             # The old insertion path does not compare a newly associated record
             # against the private unresolved index.
@@ -417,8 +420,17 @@ def _private_conflict_skips(result, features, codes, received):
             ):
                 raise CandidateError("CONFLICTING_UPDATE")
             continue
-        if identity in result["catalog"] or group["initial"]:
+        if group["initial"]:
             raise CandidateError("CONFLICTING_UPDATE")
+        if identity in result["catalog"]:
+            prior = result["catalog"][identity]["current"]
+            prior_updated = _one(prior.get("last_updated", []))
+            if (
+                prior_updated is None
+                or instant(prior_updated) <= _revision
+                or set(variants) != set(known)
+            ):
+                raise CandidateError("CONFLICTING_UPDATE")
         for current in variants.values():
             feature = current["original_feature"]
             record = source_record(feature)

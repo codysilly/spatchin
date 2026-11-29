@@ -618,16 +618,31 @@ class Operations:
             return self._deliver(ops, pending, body, binding["manifest"])
 
     def standing(
-        self, interval_hours, freshness_hours, release, anchor=None, *,
+        self,
+        interval_hours,
+        freshness_hours,
+        release,
+        anchor=None,
+        *,
         preserve_non_c070_conflicts=False,
     ):
         return self._standing(
-            self.state(), interval_hours, freshness_hours, release, anchor,
+            self.state(),
+            interval_hours,
+            freshness_hours,
+            release,
+            anchor,
             preserve_non_c070_conflicts=preserve_non_c070_conflicts,
         )
 
     def _standing(
-        self, ops, interval_hours, freshness_hours, release, anchor=None, *,
+        self,
+        ops,
+        interval_hours,
+        freshness_hours,
+        release,
+        anchor=None,
+        *,
         preserve_non_c070_conflicts=False,
     ):
         enforce(
@@ -845,6 +860,9 @@ def verify_release(expected):
 
 
 def task_configuration(store, policy):
+    conflict_args = (
+        ["--preserve-non-c070-conflicts"] if policy.get("preserve_non_c070_conflicts") else []
+    )
     return {
         "task_name": "Spatchin-NMS-Production",
         "working_directory": str(ROOT),
@@ -871,7 +889,7 @@ def task_configuration(store, policy):
                 "--approve",
                 policy["approval_sha256"],
                 "--external-history-attested",
-                *(["--preserve-non-c070-conflicts"] if policy.get("preserve_non_c070_conflicts") else []),
+                *conflict_args,
             ]
         ),
         "initial_state": "Disabled",

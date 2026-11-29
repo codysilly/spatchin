@@ -457,6 +457,14 @@ class OperationsTests(unittest.TestCase):
         policy = s.operations.standing(1, 2, RELEASE, preserve_non_c070_conflicts=True)
         old_policy = s.operations.standing(1, 2, RELEASE)
         self.assertNotEqual(policy["approval_sha256"], old_policy["approval_sha256"])
+        from nms_operations import task_configuration
+        self.assertIn("--preserve-non-c070-conflicts", task_configuration(s.store, policy)["arguments"])
+        self.assertNotIn("--preserve-non-c070-conflicts", task_configuration(s.store, old_policy)["arguments"])
+        tampered = {**old_policy, "preserve_non_c070_conflicts": True}
+        forbidden = s.transport()
+        with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
+            s.cycle(tampered, forbidden)
+        self.assertEqual(forbidden.requests, [])
         previous = notice("SYNTHETIC-PRIVATE-A")
         previous["properties"]["coreNOTAMData"]["notam"].update(
             location="TEST", icaoLocation="ZZZZ"
@@ -499,7 +507,11 @@ class OperationsTests(unittest.TestCase):
             location="MEM", icaoLocation="KMEM"
         )
         s.now += timedelta(hours=1)
-        transport = s.transport(associated)
+        eligible = json.loads(json.dumps(other))
+        eligible["properties"]["coreNOTAMData"]["notam"]["id"] = "SYNTHETIC-PRIVATE-C"
+        eligible_variant = json.loads(json.dumps(eligible))
+        eligible_variant["geometry"] = incoming["geometry"]
+        transport = s.transport(eligible, eligible_variant, associated)
         with self.assertRaisesRegex(RefreshError, "^CONFLICT$"):
             s.cycle(policy, transport)
         self.assertEqual(len(transport.requests), 2)
