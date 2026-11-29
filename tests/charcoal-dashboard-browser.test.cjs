@@ -381,6 +381,7 @@ for(const width of [1440,390])test('explicit MEM visual approach configuration r
   assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['18L · 18R','18R · 18C · 18L']);
   await panel.locator('summary').click();
   assert.match(await panel.locator('.atis-raw').innerText(),/SIMUL VISUAL APCHS IN USE RY 18L, 18R/);
+  assert.equal(await panel.getByRole('link',{name:'Original ATIS source'}).getAttribute('href'),'https://atis.info/KMEM');
   assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
   assert.deepEqual(errors,[]);
   mkdirSync('screenshots',{recursive:true});

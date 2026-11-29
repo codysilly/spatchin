@@ -61,7 +61,8 @@ test('original issue times, raw text, timestamps, and source link remain visible
  assert.match(html,/INFO Q · ISSUED <strong>2359Z/);
  assert.match(html,/2359Z<\/strong><\/p><p class="atis-raw">ARR EXP RWY 09\. RAW ARRIVAL/);
  assert.match(html,new RegExp(arr.updatedAt.slice(0,16).replace('T',' ')+"Z"));
- assert.match(html,/href="https:\/\/atis\.info\/api\/KMEM"/);
+ assert.match(html,/href="https:\/\/atis\.info\/KMEM"/);
+ assert.doesNotMatch(html,/href="https:\/\/atis\.info\/api\//);
 });
 
 test('unsupported report content is preserved but does not infer runway use',()=>{
