@@ -154,3 +154,7 @@ The draggable forecast timeline and exact UTC time control remain available for 
 ## SPA-127 sixth UI pass
 
 The selected forecast summary uses a compact UTC timestamp and decoded aviation wind notation. Applicable uncertainty, unavailable and bearing warnings remain visible, and alternate wind components remain separate from prevailing components. Raw TAF text, validity, calculations and source data are unchanged.
+
+## SPA-128 seventh UI pass
+
+The dashboard uses prevailing wind components only in the runway table. The model still preserves decoded TEMPO/PROB alternatives; actual alternate wind warnings remain in the forecast summary, while conditional weather without specified alternate wind does not add wind warnings. The raw TAF remains unchanged. The timeline and Current reset remain; exact-time input is removed. Airport NOTAM details omit redundant metadata and the missing-text count explanation while retaining retrieval time and unknown/stale header warnings. An all-undisplayable airport list explicitly reports NO DISPLAYABLE NOTAM TEXT. Runway detail warnings, underlying source representations and counts are unchanged. ATIS source attribution remains in Sources; excluded collection coverage without retained reports is shown as NO ATIS AVAILABLE, without claiming provider support or conflating configured feed outages with excluded airports.

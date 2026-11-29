@@ -16,7 +16,7 @@ test('duplicates, raw times, missing text, explicit scope and unmatched notices 
  const records=reader.records('KMEM',['18L','36R']);assert.equal(records.length,4);assert.notEqual(records[0].key,records[1].key);
  assert.equal(reader.airportRecords('KMEM').length,4);
  const html=render('KMEM',['18L','36R']);
- assert.equal(records.find(n=>n.effectiveEnd).effectiveEnd,'PERM');assert.match(html,/4 of 4 notices lack displayable LOCAL_FORMAT text/);assert.doesNotMatch(html,/class="reader-notice"|class="local-unavailable"/);assert.match(html,/<span class="notam-title">NOTAM<\/span>/);assert.match(html,/Retrieved: Unavailable/);assert.doesNotMatch(html,/Completeness:|Historical snapshot/);
+ assert.equal(records.find(n=>n.effectiveEnd).effectiveEnd,'PERM');assert.match(html,/NO DISPLAYABLE NOTAM TEXT/);assert.doesNotMatch(html,/class="reader-notice"|class="local-unavailable"/);assert.match(html,/<span class="notam-title">NOTAM<\/span>/);assert.match(html,/Retrieved: Unavailable/);assert.doesNotMatch(html,/Completeness:|Historical snapshot/);
  assert.equal(records.filter(n=>!n.references.length&&n.scope!=='airport-wide').length,2);assert.equal(records.filter(n=>n.scope==='airport-wide').length,1);assert.doesNotMatch(html,/Unmatched \/ scope|airport-wide/);assert.doesNotMatch(html,/All airport snapshot notices|Literal matches/);
  assert.match(reader.cell('KMEM','36R',['18L','36R']),/NOTAMs \(0\)/);
 });
@@ -92,14 +92,14 @@ test('aggregate every missing local-text case without changing source records or
  assert.match(html,/RETRIEVED 2244Z/);
  assert.match(html,/RWY 18L LOCAL/);
  assert.doesNotMatch(html,/HIDDEN|All airport snapshot notices/);
- assert.equal((html.match(/class="notam-format-note"/g)||[]).length,1);
- assert.match(html,/5 of 6 notices lack displayable LOCAL_FORMAT text/);
+ assert.equal((html.match(/class="notam-format-note"/g)||[]).length,0);
+ assert.doesNotMatch(html,/lack displayable LOCAL_FORMAT text|Counts include these notices|Source:|Freshness:|snapshot references only/);
  assert.equal((html.match(/class="reader-notice"/g)||[]).length,1);
  assert.doesNotMatch(html,/local-unavailable|LOCAL_FORMAT text unavailable/);
  const row=reader.row('KMEM','18L',['18L']);
  assert.match(row,/5 of 6 notices lack displayable LOCAL_FORMAT text/);
  assert.equal((row.match(/class="reader-notice"/g)||[]).length,1);
- assert.match(html,/Counts include these notices/);
+ assert.match(row,/Counts include these notices/);
  assert.equal(reader.records('KMEM',['18L']).length,6);
  assert.match(reader.cell('KMEM','18L',['18L']),/NOTAMs \(6\)/);
  assert.doesNotMatch(reader.cell('KMEM','18L',['18L']),/Literal matches/);

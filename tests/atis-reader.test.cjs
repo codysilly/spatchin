@@ -109,20 +109,19 @@ test('timezone-less snapshot retrieval cannot mark report current',()=>{
 
 test('configured missing MEM differs from explicitly excluded MEM',()=>{
  let html=render(null,stamp(1),['KMEM','KORD']);
- assert.match(html,/atis.info · UNAVAILABLE/);
+ assert.match(html,/atis-provider">UNAVAILABLE/);
  assert.match(html,/LANDING · UNAVAILABLE/);
  assert.match(html,/Configured airport; no usable ATIS report/);
  html=render(null,stamp(1),['KORD']);
- assert.match(html,/atis.info · NOT CONFIGURED/);
- assert.match(html,/LANDING · NOT CONFIGURED/);
- assert.match(html,/DEPARTING · NOT CONFIGURED/);
- assert.match(html,/outside collection coverage/);
+ assert.match(html,/>NO ATIS AVAILABLE<\/section>/);
+ assert.doesNotMatch(html,/atis-provider|atis-box|atis-full|LANDING|DEPARTING|atis\.info/);
+ assert.match(html,/NOT CONFIGURED.*outside collection coverage/);
 });
 
 test('legacy or malformed coverage is unknown, not excluded',()=>{
  for(const coverage of [null,[],['KORD','KORD'],['bad']]){
   const html=render(null,stamp(1),coverage);
-  assert.match(html,/atis.info · COVERAGE UNKNOWN/);
+  assert.match(html,/atis-provider">COVERAGE UNKNOWN/);
   assert.doesNotMatch(html,/NOT CONFIGURED/);
  }
  const html=render([arrival(5)],stamp(1),null);
@@ -140,6 +139,7 @@ test('full catalog metadata distinguishes excluded stations and malformed catalo
  let html=vm.runInContext("atisBlock('KMEM')",context);
  assert.match(html,/NOT CONFIGURED/);
  assert.match(html,/Provider support is not established/);
+ assert.match(html,/>NO ATIS AVAILABLE<\/section>/);
  context.atisData.catalog_airports=catalog.slice(1);
  html=vm.runInContext("atisBlock('KMEM')",context);
  assert.match(html,/COVERAGE UNKNOWN/);

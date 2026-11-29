@@ -76,7 +76,7 @@ for(const width of [1440,390])test(`inline rows, keyboard, exact text, SCAN, ind
   assert.equal(await page.evaluate(()=>NotamReader.records('KMEM',ends('MEM')).length),3);
   assert.equal(await page.evaluate(()=>NotamReader.records('KMEM',ends('MEM')).some(n=>n.text==='SYNTHETIC unmatched source record')),true);
   assert.equal(await all.getAttribute('open'),'','SCAN reveals the airport-wide match and render preserves the disclosure');
-  assert.match(await all.textContent(),/1 of 3 notices lack displayable LOCAL_FORMAT text/);assert.equal(await all.locator('.reader-notice').count(),2);assert.doesNotMatch(await all.textContent(),/unmatched source record/);
+  assert.doesNotMatch(await all.textContent(),/notices lack displayable LOCAL_FORMAT text|Counts include these notices/);assert.equal(await all.locator('.reader-notice').count(),2);assert.doesNotMatch(await all.textContent(),/unmatched source record/);
   await page.evaluate(()=>{metars.MEM={observed:'2026-11-12T23:59:00Z',wind:{direction:100,speed:5}};airports.push('LAX');metars.LAX={observed:'2026-11-13T00:01:00Z',wind:{direction:200,speed:8}};render();});
   assert.deepEqual(await page.evaluate(()=>['MEM','LAX'].map(code=>{const m=forecastModel(code,metars[code]);return [m.observed,m.forecast];})),[['2026-11-12T23:59:00Z',false],['2026-11-13T00:01:00Z',false]]);
   assert.equal(await page.locator('[data-observed-time], [data-forecast-controls]').count(),0);

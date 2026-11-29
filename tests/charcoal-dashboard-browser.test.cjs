@@ -130,7 +130,16 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   assert.ok(Math.abs(columnsGeometry.first-columnsGeometry.width*.12)<2,JSON.stringify(columnsGeometry));
   assert.ok(columnsGeometry.second<columnsGeometry.width*.31,JSON.stringify(columnsGeometry));
   assert.ok(Math.abs(columnsGeometry.second-Math.max(columnsGeometry.first,6*columnsGeometry.headFont))<=2&&columnsGeometry.headOverflow<=1,JSON.stringify(columnsGeometry));
-  await mem.locator('.rw-table').screenshot({path:'screenshots/pass6-runway-compact-'+width+'.png'});
+  const windColors=await mem.locator('.runway-row').evaluateAll(rows=>rows.flatMap(row=>[...row.querySelectorAll('.headwind,.tailwind-low,.tailwind-high')].map(el=>{
+   const color=getComputedStyle(el).color;
+   const ref=document.createElement('span');
+   ref.style.color=el.classList.contains('headwind')?'var(--text)':el.classList.contains('tailwind-low')?'var(--amber)':'var(--red)';
+   row.cells[0].append(ref);const expected=getComputedStyle(ref).color;ref.remove();
+   return {color,expected,text:el.textContent};
+  })));
+  assert.ok(windColors.some(x=>/ H$/.test(x.text))&&windColors.some(x=>/ T$/.test(x.text)));
+  assert.ok(windColors.every(x=>x.color===x.expected&&/^[0-9]+ [HT]$/.test(x.text)),JSON.stringify(windColors));
+  await mem.locator('.rw-table').screenshot({path:'screenshots/pass7-runway-compact-'+width+'.png'});
   const rw27=mem.locator('[data-reader-open="KMEM-27"]');
   assert.equal(await rw27.innerText(),'NOTAMs (6)');
   await rw27.focus();await page.keyboard.press('Enter');
@@ -253,7 +262,14 @@ for(const width of [1440,390])test('ATIS coverage states render at '+width+'px',
   assert.equal(await label('MEM',0),'LANDING');
   assert.match(await label('MEM',1),/UNAVAILABLE/);
   assert.match(await label('ORD',0),/UNAVAILABLE/);
-  assert.match(await label('ABE',0),/NOT CONFIGURED/);
+  const excluded=page.locator('[data-airport="ABE"] .atis');
+  assert.equal(await excluded.innerText(),'NO ATIS AVAILABLE');
+  assert.equal(await excluded.locator('.atis-box,.atis-full,.atis-provider').count(),0);
+  assert.match(await excluded.getAttribute('title'),/NOT CONFIGURED/);
+  assert.equal(await page.locator('[data-airport="ORD"] .atis-provider').innerText(),'UNAVAILABLE');
+  assert.doesNotMatch(await page.locator('.atis-provider').allTextContents().then(a=>a.join(' ')),/atis\.info/);
+  mkdirSync('screenshots',{recursive:true});
+  await excluded.screenshot({path:'screenshots/pass7-no-atis-'+width+'.png'});
   await page.locator('[data-airport="MEM"] .atis-full summary').click();
   assert.match(await page.locator('[data-airport="MEM"] .atis-raw').innerText(),/SYNTHETIC ATIS/);
   const overflow=await page.locator('.atis').evaluateAll(els=>els.map(el=>el.scrollWidth-el.clientWidth));
