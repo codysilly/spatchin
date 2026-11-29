@@ -792,3 +792,68 @@ test('airport grid remains usable without ResizeObserver',async()=>{
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test('UI14 ghost is excluded from SCAN, requests and render state',async()=>{
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ const page=await context.newPage(),errors=[],requests=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('request',request=>requests.push(request.url()));
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","IND","OAK"]'));
+ const {installDashboardProbe}=require('./dashboard-module-support.cjs');
+ await installDashboardProbe(page,base);
+ try{
+  await page.goto(base+'/');
+  const card=page.locator('#cards > [data-airport="MEM"]');
+  await card.waitFor();
+  await page.waitForLoadState('networkidle');
+  await card.locator('.runway-panel > summary').click();
+  await page.locator('#scan-toggle').click();
+  await page.locator('#scan-terms').fill('MEM');
+  await card.locator('mark[data-scan-match]').first().waitFor({state:'attached'});
+  const count=await page.locator('#scan-count').textContent();
+  const ghost=page.locator('.airport-drag-ghost');
+  const start=async()=>{
+   const b=await card.locator('.airport-head').boundingBox();
+   await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+   await page.mouse.down();
+   await page.mouse.move(b.x+b.width/2+15,b.y+b.height/2);
+  };
+  const checkClean=async()=>{
+   assert.equal(await ghost.count(),0);
+   assert.equal(await page.locator('#cards .is-dragging,#cards .is-drop-target').count(),0);
+   assert.deepEqual(await page.locator('#cards > .airport').evaluateAll(els=>els.map(el=>el.dataset.airport)),['MEM','IND','OAK']);
+  };
+  const before=requests.length;
+  await start();
+  await ghost.waitFor({state:'visible'});
+  assert.equal(await ghost.locator('.runway-panel').getAttribute('open'),'');
+  assert.ok(await ghost.locator('mark[data-ghost-scan-match]').count()>0);
+  const marks=await ghost.locator('mark[data-ghost-scan-match]').count();
+  // Trigger SCAN's global cleanup while the decorative snapshot exists.
+  await page.locator('#scan-terms').evaluate(el=>el.dispatchEvent(new Event('input',{bubbles:true})));
+  assert.equal(await page.locator('#scan-count').textContent(),count);
+  assert.equal(await ghost.locator('mark[data-ghost-scan-match]').count(),marks);
+  assert.equal(await ghost.locator('mark[data-scan-match]').count(),0);
+  assert.equal(requests.length,before,'drag must not start resource requests');
+  await page.evaluate(()=>render());
+  await checkClean();
+  await page.mouse.up();
+  await page.waitForFunction(()=>document.querySelector('#cards [data-airport="MEM"] mark[data-scan-match]'));
+  await start();
+  await ghost.waitFor({state:'visible'});
+  await page.mouse.move(1,1);
+  await page.mouse.up();
+  await checkClean();
+  // A future resource-bearing element must not be cloned.
+  await card.evaluate(el=>el.appendChild(document.createElement('img')));
+  await start();
+  assert.equal(await ghost.count(),0);
+  assert.equal(await card.evaluate(el=>el.classList.contains('is-dragging')),true);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await checkClean();
+  assert.equal(await page.locator('.airport-ghost-host').count(),1);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
