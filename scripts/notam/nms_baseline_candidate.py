@@ -429,11 +429,7 @@ def _private_conflict_skips(result, features, codes, received):
         if identity in result["catalog"]:
             prior = result["catalog"][identity]["current"]
             prior_updated = _one(prior.get("last_updated", []))
-            if (
-                prior_updated is None
-                or instant(prior_updated) <= _revision
-                or has_new_variant
-            ):
+            if prior_updated is None or instant(prior_updated) <= _revision or has_new_variant:
                 raise CandidateError("CONFLICTING_UPDATE")
         for current in variants.values():
             feature = current["original_feature"]
