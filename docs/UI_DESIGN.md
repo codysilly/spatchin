@@ -131,3 +131,7 @@ Remove the flight category badge and dedicated reorder handle. The IATA code and
 ## SPA-137 twelfth UI pass
 
 The airport name and diagram arrow use a start-aligned flex row with a 4px gap. The name does not stretch. The arrow is start-aligned inside its existing 24px link area. IATA hover, keyboard focus and touch show only the observed category (VFR, MVFR, IFR, LIFR), or NO DATA. METAR staleness warnings and source attribution remain in the weather panel. Other header positions, acquisition and version are unchanged.
+
+## SPA-138: Independent airport columns
+
+Airport cards retain saved order in the DOM. At each existing CSS breakpoint, assign cards by their list index modulo the actual grid track count. Each column stacks independently at the configured card gap; the tallest column determines the container height. Single-column and unsupported browsers retain normal grid flow. A ResizeObserver schedules one animation-frame layout pass, ignoring container height-only changes; SCAN reveal scrolls again after placement. Mouse, touch, keyboard order, airport state and data acquisition are unchanged.
