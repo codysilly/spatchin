@@ -90,7 +90,7 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   assert.equal(await mem.locator('.forecast-summary').count(),0);
   assert.equal(await output.count(),1);
   assert.equal(await output.innerText(),fmt(selected).slice(5).replace('-','/').replace('T',' ')+'Z • 27012G18KT');
-  assert.equal(await output.evaluate(el=>getComputedStyle(el).color),'rgb(79, 209, 229)');
+  assert.equal(await output.evaluate(el=>getComputedStyle(el).color),'rgb(79, 209, 230)');
   assert.equal(await output.evaluate(el=>el.nextElementSibling.matches('[data-forecast-current]')),true);
   assert.doesNotMatch(await summary.innerText(),/\d{4}-\d{2}-\d{2}|TAF \d{2}\//);
   assert.equal(await summary.locator('.forecast-warning').count(),0);
