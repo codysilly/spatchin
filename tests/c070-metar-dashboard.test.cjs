@@ -175,7 +175,7 @@ test('airport card markup consumes explicit data and retains warnings and escapi
   const context={airportCount:1,airportInfo:{MEM:{name:'Synthetic <airport>'}},
    metars:{MEM:{raw:'SYNTHETIC <report>',wind:{direction:180,speed:4}}},
    ends:()=>['09'],forecastModel:()=>({forecast:true,state}),metarFeedError:true,
-   categoryMarkup:()=>({tag:'<span>Category test</span>'}),esc,diagramHeader:()=>'',
+   categoryMarkup:()=>({className:'category-unavailable',label:'Category test'}),esc,diagramHeader:()=>'',
    metarBadge:(_code,raw)=>({raw:esc(raw),fallback:''}),metarStatus:()=>'<span>METAR TEST</span>',tafBlock:()=>'',
    atisBlock:()=>'',reader:{summary:()=>'<p>Coverage UNKNOWN</p>',row:()=>'<tr><td>NOTAM test</td></tr>'},
    icao:()=> 'KMEM',timeControl:()=>'',
@@ -191,12 +191,13 @@ test('airport card markup consumes explicit data and retains warnings and escapi
  assert.match(result.forecast,/Coverage UNKNOWN/);
  assert.match(result.forecast,/class="rw-table forecast-table"/);
  assert.match(result.forecast,/NOTAM test/);
- assert.match(result.forecast,/title="Drag to reorder; arrow keys also work" disabled/);
+ assert.match(result.forecast,/aria-label="MEM airport header"/);
+ assert.doesNotMatch(result.forecast,/airport-grip/);
  assert.match(result.missing,/Airport not yet configured/);
  assert.match(result.missing,/Observation unavailable/);
  assert.match(result.missing,/Runway data pending/);
  assert.doesNotMatch(result.missing,/Feed refresh failed; showing retained observation/);
- assert.doesNotMatch(result.missing,/title="Drag to reorder; arrow keys also work" disabled/);
+ assert.match(result.missing,/aria-label="MEM airport header; use arrow keys to reorder"/);
  assert.equal(app.run('airports.length'),0);
 });
 

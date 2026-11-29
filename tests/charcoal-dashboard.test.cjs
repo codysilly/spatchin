@@ -36,14 +36,16 @@ test('only the four AWC flight-category values are accepted', () => {
     const metar = record(category);
     assert.equal(metar.flightCategory, category);
     const markup = context.categoryMarkup(metar);
-    assert.match(markup.tag, new RegExp('>' + category + '<'));
+    assert.equal(markup.className, 'category-' + category.toLowerCase());
+    assert.match(markup.label, new RegExp('^' + category + ' — AWC'));
     assert.equal(markup.strip, undefined, 'four-part legend is removed');
   }
   for (const value of [undefined, null, '', 'NO DATA', 'UNKNOWN', 'vfr', 'SYNTHETIC']) {
     const metar = record(value);
     assert.equal(metar.flightCategory, null);
     const markup = context.categoryMarkup(metar);
-    assert.match(markup.tag, /NO DATA/);
+    assert.equal(markup.className, 'category-unavailable');
+    assert.match(markup.label, /NO DATA/);
     assert.equal(markup.strip, undefined);
   }
 });
@@ -60,7 +62,7 @@ test('METAR becomes stale at 70 minutes, not 65', () => {
 test('stale categories remain marked as observation-based, not live', () => {
   const metar = record('VFR', 120);
   assert.equal(context.metarState(metar), 'stale');
-  assert.match(context.categoryMarkup(metar).tag, /stale METAR observation/);
+  assert.match(context.categoryMarkup(metar).label, /stale METAR observation/);
   assert.equal(context.categoryMarkup(metar).strip, undefined);
   assert.match(context.metarStatus(metar), /STALE/);
 });

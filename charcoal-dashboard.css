@@ -78,12 +78,6 @@ button:hover{background:#243034}
 .airport-head{border:0;}
 .airport-head>div:first-child{min-width:0;flex:none}
 .icao{font:800 clamp(70px,7.4vw,96px)/.95 var(--font-ui,"Overpass",sans-serif);color:var(--text);}
-.category-tag{display:inline-block;flex:none;margin-bottom:3px;border:1px solid var(--line);font:800 22px/1.1 var(--font-ui,"Overpass",sans-serif);white-space:nowrap}
-.category-vfr{background:var(--flight-vfr);border-color:var(--flight-vfr);color:#111}
-.category-mvfr{background:var(--flight-mvfr);border-color:var(--flight-mvfr);color:#111}
-.category-ifr{background:var(--flight-ifr);border-color:var(--flight-ifr);color:#111}
-.category-lifr{background:var(--flight-lifr);border-color:var(--flight-lifr);color:#111}
-.category-unavailable{color:var(--muted);background:transparent;border-color:var(--muted)}
 .name{font:600 20px/1.2 var(--font-ui,"Overpass",sans-serif);color:var(--text);margin-top:12px;overflow-wrap:anywhere}
 .airport-diagram{position:absolute;top:4px;right:0;width:82px;max-width:26%;text-align:left;padding:0;font:600 14px/1.12 var(--font-ui,"Overpass",sans-serif)}
 .airport-diagram a{display:inline;color:var(--blue);text-decoration:underline;text-underline-offset:2px}
@@ -167,7 +161,6 @@ footer{border-color:var(--line);color:var(--muted)}
 @media(max-width:1120px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 .icao{font-size:clamp(64px,7.6vw,90px)}
-  .category-tag{font-size:18px}
 }
 @media(max-width:760px){
   header{padding:1px 16px;gap:6px}
@@ -182,7 +175,6 @@ footer{border-color:var(--line);color:var(--muted)}
   .cards{grid-template-columns:minmax(0,1fr)}
   .airport{padding:9px 16px 16px}
 
-  .category-tag{font-size:17px;padding:3px 7px 2px}
   .airport-diagram{width:80px;top:2px;font-size:12px}
   .name{font-size:17px;margin-top:9px}
 .atis{padding:12px;margin-bottom:24px}
@@ -227,24 +219,18 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 /* SPA-65: compact two-row card header and raw-METAR-first presentation. */
 .airport-head{padding:0 0 8px;min-height:0;display:grid;grid-template-columns:44px minmax(0,1fr) auto;grid-template-rows:min-content min-content;gap:4px 6px;align-items:start;position:relative}
 .airport-top-row{grid-column:2;grid-row:1;display:flex;align-items:flex-end;gap:8px;min-width:0;padding:0}
-.airport-head .airport-grip{grid-column:1;grid-row:1 / span 2;align-self:start;margin-bottom:-4px}
 .airport-actions{grid-column:3;grid-row:1 / span 2;display:flex;align-items:start;gap:0;min-width:0;margin-bottom:-4px}
 .airport-actions .airport-remove{flex:none}
 
-.airport-grip,.airport-remove{
+.airport-remove{
   flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;
   display:inline-flex;align-items:center;justify-content:center;
   border:1px solid transparent;color:var(--muted);
   background:transparent;padding:0;border-radius:0;
 }
-.airport-grip{cursor:grab;touch-action:none}
-.airport-grip:active{cursor:grabbing}
-.airport-grip:disabled{opacity:.4;cursor:default}
-.airport-grip:hover,.airport-remove:hover{background:#292c2e;border-color:var(--line);color:var(--text)}
+.airport-remove:hover{background:#292c2e;border-color:var(--line);color:var(--text)}
 .airport-remove{font:400 30px/1 var(--font-ui,"Overpass",sans-serif);cursor:pointer}
 .icao{font:700 24px/.95 var(--font-data,"Inconsolata",monospace);letter-spacing:-.045em;white-space:nowrap;flex:none}
-.category-tag{align-self:flex-end;margin:0 0 5px;padding:1px 2px;font:800 8px/1.1 var(--font-ui,"Overpass",sans-serif);letter-spacing:.05em}
-.category-unavailable{font-size:8px;font-weight:700}
 .airport-head .airport-diagram{
   position:static;flex:0 1 auto;max-width:76px;width:auto;
   padding:0;text-align:right;font:600 12px/1.18 var(--font-ui,"Overpass",sans-serif);
@@ -391,14 +377,13 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 .airport-top-row{align-self:center}
 .airport-head .airport-collapse{grid-column:1;grid-row:1;display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;border:1px solid transparent;background:transparent;color:var(--airport-category-color,var(--text));cursor:pointer}
 .airport-collapse[aria-expanded="true"] svg{transform:rotate(90deg)}
-.airport-head:has(.category-vfr){--airport-category-color:var(--flight-vfr)}
-.airport-head:has(.category-mvfr){--airport-category-color:var(--flight-mvfr)}
-.airport-head:has(.category-ifr){--airport-category-color:var(--flight-ifr)}
-.airport-head:has(.category-lifr){--airport-category-color:var(--flight-lifr)}
-.airport-head:has(.category-unavailable){--airport-category-color:var(--muted)}
+.airport-head.category-vfr{--airport-category-color:var(--flight-vfr)}
+.airport-head.category-mvfr{--airport-category-color:var(--flight-mvfr)}
+.airport-head.category-ifr{--airport-category-color:var(--flight-ifr)}
+.airport-head.category-lifr{--airport-category-color:var(--flight-lifr)}
+.airport-head.category-unavailable{--airport-category-color:var(--muted)}
 .airport-head .icao{color:var(--airport-category-color,var(--text))}
 .airport-head .airport-actions{grid-row:1;align-self:start}
-.airport-head .airport-actions .airport-grip{grid-column:auto;grid-row:auto;margin:0;flex:none}
 .airport-head .airport-name-row{grid-column:2 / -1;grid-row:2;display:flex;align-items:center;min-width:0;gap:2px}
 .airport-head .airport-name-row .name{width:auto;flex:0 1 auto;min-width:0}
 .airport-head .airport-name-row .airport-diagram{position:static;flex:none;width:24px;max-width:none;padding:0}
@@ -412,3 +397,21 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 .atis:has(>.weather-reload) .atis-top{padding-right:44px;min-height:32px}
 .notam-summary.has-reload .notam-heading,.notam-summary.has-reload summary .notam-warning{padding-right:44px}
 .scan-title{color:#fff}
+
+/* UI11: header drag and category tooltip. */
+.airport-head[data-airport-drag]{grid-template-columns:32px minmax(0,1fr) 44px;grid-template-rows:23px minmax(20px,auto);gap:1px 4px;padding:0 0 8px;min-height:0;cursor:grab;touch-action:none;user-select:none;border:0}
+.airport-head[data-airport-drag]:focus-visible,.airport-head .icao:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.airport.is-dragging .airport-head,.airport.is-dragging .airport-head *{cursor:grabbing}
+.airport-head .airport-collapse{grid-row:1 / span 2;justify-self:end;align-self:start;display:flex;justify-content:flex-end;align-items:flex-start;padding:5px 7px 0 0}
+.airport-head .airport-top-row{grid-column:2;grid-row:1;align-self:center;position:relative;gap:0}
+.airport-head .icao{cursor:inherit}
+.airport-head .airport-actions{grid-column:3;grid-row:1 / span 2;align-self:start;justify-self:end;margin:0 -8px 0 0}
+.airport-head .airport-remove{display:flex;justify-content:flex-end;align-items:flex-start;padding:0 2px 0 0;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}
+.airport-head .airport-name-row{grid-column:2;grid-row:2;align-items:center;gap:2px}
+.airport-head .airport-name-row .airport-diagram a{height:20px;min-height:20px}
+.airport-head .airport-name-row .name{cursor:inherit}
+.airport-category-tooltip{position:absolute;top:100%;left:0;z-index:5;max-width:min(240px,100%);width:max-content;white-space:normal;overflow-wrap:anywhere;padding:4px 6px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:12px/1.25 var(--font-ui,Arial,sans-serif);visibility:hidden;pointer-events:none}
+.icao:hover+.airport-category-tooltip,.icao:focus+.airport-category-tooltip,.icao[data-category-open]+.airport-category-tooltip{visibility:visible}
+.airport:has(>.airport-content[hidden]){padding-bottom:4px}
+
+.airport:has(.icao:hover),.airport:has(.icao:focus),.airport:has(.icao[data-category-open]){overflow:visible;position:relative;z-index:2}
