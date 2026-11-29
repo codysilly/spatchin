@@ -44,12 +44,12 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   await page.goto(base+'/dashboard/');
   await page.waitForFunction(()=>document.querySelector('[data-airport="MEM"] .category-vfr'));
   assert.equal(await page.locator('.airport').count(),3);
-  assert.match(await page.locator('[data-airport="MEM"] .airport-category-tooltip').textContent(),/^VFR/);
+  assert.equal(await page.locator('[data-airport="MEM"] .airport-category-tooltip').textContent(),'VFR');
   assert.equal(await page.locator('.flight-strip,.flight-segment').count(),0);
   assert.match(await page.locator('[data-airport="MEM"] .metar-status').innerText(),/STALE/);
   const published=JSON.parse(readFileSync('data/runways.json','utf8'));
   for(const code of ['IND','OAK']){
-   assert.match(await page.locator('[data-airport="'+code+'"] .airport-category-tooltip').textContent(),/^NO DATA/);
+   assert.equal(await page.locator('[data-airport="'+code+'"] .airport-category-tooltip').textContent(),'NO DATA');
    assert.equal(await page.locator('[data-airport="'+code+'"] .flight-strip').count(),0);
    const card=page.locator('[data-airport="'+code+'"]');
    await card.locator('.runway-panel > summary').click();
@@ -353,6 +353,15 @@ for(const width of [1440,390])test('current diagram links on the production root
      overlap:rect.left<code.right&&code.left<rect.right&&rect.top<code.bottom&&code.top<rect.bottom};
    });
    assert.equal(geometry.inside,true,code);assert.equal(geometry.overlap,false,code);
+   const spacing=await link.evaluate(el=>{
+    const row=el.closest('.airport-name-row'),name=row.querySelector('.name');
+    const nameBox=name.getBoundingClientRect(),linkBox=el.getBoundingClientRect(),arrow=el.querySelector('span').getBoundingClientRect();
+    const range=document.createRange();range.selectNodeContents(name);
+    const rowBox=row.getBoundingClientRect(),style=getComputedStyle(row);
+    return {gap:linkBox.left-nameBox.right,arrowOffset:arrow.left-linkBox.left,extraNameWidth:nameBox.right-range.getBoundingClientRect().right,linkWidth:linkBox.width,rowStartOffset:nameBox.left-rowBox.left,alignment:style.justifyContent};
+   });
+   // Test actual start alignment, independent of Chromium's CSS keyword serialization.
+   assert.ok(Math.abs(spacing.gap-4)<1&&Math.abs(spacing.arrowOffset)<1&&spacing.extraNameWidth<1&&spacing.linkWidth===24&&Math.abs(spacing.rowStartOffset)<1,JSON.stringify({code,...spacing}));
   }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   mkdirSync('screenshots',{recursive:true});
@@ -544,6 +553,8 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   assert.equal(await toggleCard.getAttribute('aria-expanded'),'true');
   const code=mem.locator('.icao'),tooltip=mem.locator('.airport-category-tooltip');
   await code.hover();assert.equal(await tooltip.isVisible(),true);
+  assert.equal(await tooltip.textContent(),'VFR');
+  await mem.locator('.airport-head').screenshot({path:'screenshots/ui12-category-'+width+'.png'});
   await page.mouse.move(0,0);await code.focus();assert.equal(await tooltip.isVisible(),true);
   await toggleCard.focus();assert.equal(await tooltip.isHidden(),true);
   assert.equal(await mem.locator('.airport-actions button').count(),1);
