@@ -139,6 +139,13 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   })));
   assert.ok(windColors.some(x=>/ H$/.test(x.text))&&windColors.some(x=>/ T$/.test(x.text)));
   assert.ok(windColors.every(x=>x.color===x.expected&&/^[0-9]+ [HT]$/.test(x.text)),JSON.stringify(windColors));
+  const reload=mem.locator('[data-notam-reload="MEM"]');
+  assert.equal(await reload.getAttribute('aria-label'),'Reload NOTAM snapshot');
+  assert.equal(await reload.locator('svg path').count(),2);
+  assert.equal(await reload.locator('svg path').nth(0).getAttribute('d'),'M19 7 A8.5 8.5 0 1 0 20.5 13');
+  assert.equal(await reload.locator('svg path').nth(1).getAttribute('fill'),'currentColor');
+  assert.equal(await reload.locator('svg path').nth(1).getAttribute('d'),'M20 2 L20 9 L13 9 Z');
+  await mem.locator('.notam-summary').screenshot({path:'screenshots/pass8-notam-reload-'+width+'.png'});
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass7-runway-compact-'+width+'.png'});
   const rw27=mem.locator('[data-reader-open="KMEM-27"]');
   assert.equal(await rw27.innerText(),'NOTAMs (6)');
@@ -381,7 +388,13 @@ for(const width of [1440,390])test('explicit MEM visual approach configuration r
   assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['18L · 18R','18R · 18C · 18L']);
   await panel.locator('summary').click();
   assert.match(await panel.locator('.atis-raw').innerText(),/SIMUL VISUAL APCHS IN USE RY 18L, 18R/);
-  assert.equal(await panel.getByRole('link',{name:'Original ATIS source'}).getAttribute('href'),'https://atis.info/KMEM');
+  assert.equal(await panel.getByRole('link',{name:'atis.info'}).getAttribute('href'),'https://atis.info/KMEM');
+  assert.deepEqual(await panel.locator('.atis-full > p').allTextContents(),[
+   'COMBINED · INFO O · 0054Z',
+   'SYNTHETIC ATIS. SIMUL VISUAL APCHS IN USE RY 18L, 18R. SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.',
+   'atis.info'
+  ]);
+  assert.match(await page.locator('.sources').textContent(),/Advertised runway extraction is automated and may be incomplete/);
   assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
   assert.deepEqual(errors,[]);
   mkdirSync('screenshots',{recursive:true});
@@ -410,7 +423,9 @@ for(const width of [1440,390])test('ATL split ATIS runway lists render on the pr
   assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26R · 27L · 28','26L · 27R']);
   await panel.locator('summary').click();
   assert.equal(await panel.locator('.atis-raw').count(),2);
-  assert.equal(await panel.getByRole('link',{name:'Original ATIS source'}).getAttribute('href'),'https://atis.info/KATL');
+  assert.equal(await panel.getByRole('link',{name:'atis.info'}).getAttribute('href'),'https://atis.info/KATL');
+  assert.equal(await panel.locator('.atis-full > p').count(),5);
+  assert.doesNotMatch(await panel.locator('.atis-full').innerText(),/Configured airport|source update:|Snapshot retrieved:|Original ATIS source|Do not use for real world/);
   assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
   assert.deepEqual(errors,[]);
   mkdirSync('screenshots',{recursive:true});

@@ -52,16 +52,19 @@ test('invalid source timestamps are unavailable and never replaced by retrieval 
  const invalid=arrival(5);delete invalid.updatedAt;
  const html=render([invalid]);
  assert.match(html,/LANDING · UNAVAILABLE/);assert.match(html,/INFO — · ISSUED <strong>—/);
- assert.match(html,/Landing source update: —/);
+ assert.doesNotMatch(html,/Landing source update:/);
+ assert.match(html,/RAW ARRIVAL/);
 });
 
-test('original issue times, raw text, timestamps, and source link remain visible',()=>{
+test('original issue times, raw text and renamed source link remain; redundant metadata is not rendered',()=>{
  const arr=arrival(5,'Q','2359');
  const html=render([arr]);
  assert.match(html,/INFO Q · ISSUED <strong>2359Z/);
  assert.match(html,/2359Z<\/strong><\/p><p class="atis-raw">ARR EXP RWY 09\. RAW ARRIVAL/);
- assert.match(html,new RegExp(arr.updatedAt.slice(0,16).replace('T',' ')+"Z"));
- assert.match(html,/href="https:\/\/atis\.info\/KMEM"/);
+ assert.doesNotMatch(html,/Landing source update:|Departure source update:|Snapshot retrieved:|Configured airport|Do not use for real world flight planning|Advertised runway extraction/);
+ assert.ok(!html.includes(arr.updatedAt));
+ assert.equal(context.atisData.airports.KMEM[0].updatedAt,arr.updatedAt);
+ assert.match(html,/href="https:\/\/atis\.info\/KMEM"[^>]*>atis\.info<\/a>/);
  assert.doesNotMatch(html,/href="https:\/\/atis\.info\/api\//);
 });
 
@@ -105,14 +108,16 @@ test('source times require explicit timezone and valid calendar values',()=>{
 test('timezone-less snapshot retrieval cannot mark report current',()=>{
  const html=render([arrival(5)],stamp(1).slice(0,-1));
  assert.match(html,/LANDING · STALE/);
- assert.match(html,/Snapshot retrieved: —/);
+ assert.doesNotMatch(html,/Snapshot retrieved:/);
+ assert.match(html,/STALE \/ UNVERIFIED/);
 });
 
 test('configured missing MEM differs from explicitly excluded MEM',()=>{
  let html=render(null,stamp(1),['KMEM','KORD']);
  assert.match(html,/atis-provider">UNAVAILABLE/);
  assert.match(html,/LANDING · UNAVAILABLE/);
- assert.match(html,/Configured airport; no usable ATIS report/);
+ assert.doesNotMatch(html,/Configured airport; no usable ATIS report/);
+ assert.doesNotMatch(html,/NO ATIS AVAILABLE/);
  html=render(null,stamp(1),['KORD']);
  assert.match(html,/>NO ATIS AVAILABLE<\/section>/);
  assert.doesNotMatch(html,/atis-provider|atis-box|atis-full|LANDING|DEPARTING|atis\.info/);
@@ -127,7 +132,8 @@ test('legacy or malformed coverage is unknown, not excluded',()=>{
  }
  const html=render([arrival(5)],stamp(1),null);
  assert.match(html,/LANDING<\/div>/);
- assert.match(html,/ATIS collection coverage is unknown/);
+ assert.match(html,/atis-provider">COVERAGE UNKNOWN/);
+ assert.doesNotMatch(html,/ATIS collection coverage is unknown/);
  const inconsistent=render([arrival(5)],stamp(1),['KORD']);
  assert.match(inconsistent,/LANDING<\/div>/);
  assert.doesNotMatch(inconsistent,/NOT CONFIGURED/);
@@ -153,7 +159,8 @@ test('a delisted station retains raw text without claiming current runway use',(
  context.atisRetrieved=stamp(1);
  const html=vm.runInContext("atisBlock('KMEM')",context);
  assert.match(html,/NOT CONFIGURED/);
- assert.match(html,/Retained historical reports/);
+ assert.match(html,/HISTORICAL · ARR · INFO A · 1201Z/);
+ assert.doesNotMatch(html,/Retained historical reports/);
  assert.match(html,/RAW ARRIVAL/);
  assert.doesNotMatch(html,/class="atis-value">09|LANDING<\/div>/);
 });
