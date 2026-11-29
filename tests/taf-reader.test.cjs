@@ -189,3 +189,36 @@ test('formatting is idempotent, avoids partial words, and still escapes HTML', (
   assert.match(html, /&lt;danger&gt;&amp;/);
   assert.doesNotMatch(html, /<danger>/);
 });
+
+test('all station-specific TAF headers use the public AWC TAF page', () => {
+  for (const [code, station] of [['ATL', 'KATL'], ['MEM', 'KMEM'], ['JFK', 'KJFK']]) {
+    const rawTAF = `TAF ${station} 290134Z 2902/3006 22005KT P6SM FEW250`;
+    const html = TafReader.render({
+      code,
+      station,
+      report: report({ icaoId: station, rawTAF }),
+      now: NOW,
+    });
+    const expected = `href="https://aviationweather.gov/data/taf/?ids=${station}&amp;metar=0&amp;taf=1"`;
+    assert.ok(html.includes(expected), `wrong AWC link for ${station}`);
+    assert.ok(html.includes(`>TAF ${station}</a>`), `missing report header link for ${station}`);
+    assert.match(html, /target="_blank" rel="noopener noreferrer"/);
+    assert.doesNotMatch(html, /aviationweather\\.gov\\/api\\/data\\/taf/);
+  }
+});
+
+test('unavailable and fallback TAF links use the same public AWC page', () => {
+  const expected = 'href="https://aviationweather.gov/data/taf/?ids=KATL&amp;metar=0&amp;taf=1"';
+  const unavailable = TafReader.render({ code: 'ATL', station: 'KATL', report: null, now: NOW });
+  assert.ok(unavailable.includes(expected));
+  assert.match(unavailable, />TAF UNAVAILABLE<\\/a>/);
+  const fallback = TafReader.render({
+    code: 'ATL',
+    station: 'KATL',
+    report: report({ icaoId: 'KATL', rawTAF: 'UNRECOGNIZED 2902/3006 22005KT P6SM' }),
+    now: NOW,
+  });
+  assert.ok(fallback.includes(expected));
+  assert.match(fallback, />TAF source<\\/a>/);
+  assert.doesNotMatch(fallback, /aviationweather\\.gov\\/api\\/data\\/taf/);
+});
