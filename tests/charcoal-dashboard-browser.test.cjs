@@ -225,16 +225,43 @@ test('airport order persists through keyboard and pointer dragging',async()=>{
   await page.waitForSelector('.airport-head[data-airport-drag]',{state:'visible'});
   await page.waitForLoadState('networkidle');
   assert.deepEqual(await order(),['IND','MEM','OAK']);
-  const src=await page.locator('[data-airport="MEM"] .airport-head[data-airport-drag]').boundingBox();
+  const srcCard=page.locator('[data-airport="MEM"]');
+  const sourceBox=await srcCard.boundingBox();
+  const src=await srcCard.locator('.airport-head[data-airport-drag]').boundingBox();
   const dst=await page.locator('[data-airport="OAK"] .airport-head[data-airport-drag]').boundingBox();
   await page.mouse.move(src.x+src.width/2,src.y+src.height/2);
   await page.mouse.down();
   await page.mouse.move(src.x+src.width/2+3,src.y+src.height/2);
   assert.equal(await page.locator('.airport.is-dragging').count(),0);
+  assert.equal(await page.locator('.airport-drag-ghost').count(),0);
   await page.mouse.move(src.x+src.width/2+4,src.y+src.height/2);
   assert.equal(await page.locator('.airport.is-dragging').count(),1);
+  const ghost=page.locator('.airport-drag-ghost');
+  await ghost.waitFor({state:'visible'});
+  const box=await ghost.boundingBox();
+  assert.ok(Math.abs(box.x-sourceBox.x-4)<1&&Math.abs(box.y-sourceBox.y)<1);
+  assert.ok(Math.abs(box.width-sourceBox.width)<1&&Math.abs(box.height-sourceBox.height)<1);
+  assert.equal(await ghost.getAttribute('aria-hidden'),'true');
+  assert.equal(await ghost.evaluate(el=>el.inert),true);
+  assert.equal(await ghost.locator('[id],[data-airport],[data-airport-drag],[href],[data-reader-open]').count(),0);
+  assert.equal(await ghost.evaluate(el=>getComputedStyle(el).opacity),'0.75');
+  const visual=el=>{const s=getComputedStyle(el.querySelector('.icao'));return [s.color,s.fontFamily,s.fontSize,s.fontWeight];};
+  assert.deepEqual(await ghost.evaluate(visual),await srcCard.evaluate(visual));
   await page.mouse.move(dst.x+dst.width/2,dst.y+dst.height/2,{steps:9});
+  assert.equal(await page.locator('[data-airport="OAK"].is-drop-target').count(),1);
+  mkdirSync('screenshots',{recursive:true});
+  await page.screenshot({path:'screenshots/ui14-drag-ghost-1440.png'});
+  await page.keyboard.press('Escape');
+  assert.equal(await ghost.count(),0);
   await page.mouse.up();
+  assert.deepEqual(await order(),['IND','MEM','OAK']);
+  await page.mouse.move(src.x+src.width/2,src.y+src.height/2);
+  await page.mouse.down();
+  await page.mouse.move(dst.x+dst.width/2,dst.y+dst.height/2,{steps:9});
+  await ghost.waitFor({state:'visible'});
+  await page.mouse.up();
+  assert.equal(await ghost.count(),0);
+  assert.equal(await page.locator('.airport-ghost-host').count(),1);
   assert.deepEqual(await order(),['IND','OAK','MEM']);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-airports')),'["IND","OAK","MEM"]');
   await page.reload();
@@ -269,7 +296,11 @@ test('touch pointer drag reorders a single-column mobile dashboard',async()=>{
   // CDP touchMove can return before Chromium dispatches the final frame's pointermove.
   await page.locator('[data-airport="OAK"].is-drop-target').waitFor({state:'visible'});
   assert.equal(await page.locator('[data-airport="OAK"].is-drop-target').count(),1,'touch reaches destination');
+  await page.locator('.airport-drag-ghost').waitFor({state:'visible'});
+  mkdirSync('screenshots',{recursive:true});
+  await page.screenshot({path:'screenshots/ui14-drag-ghost-390.png'});
   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  assert.equal(await page.locator('.airport-drag-ghost').count(),0);
   assert.deepEqual(await page.locator('.airport').evaluateAll(els=>els.map(el=>el.dataset.airport)),['OAK','IND']);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-airports')),'["OAK","IND"]');
   await page.locator('[data-airport="OAK"] .icao').tap();
@@ -758,6 +789,71 @@ test('airport grid remains usable without ResizeObserver',async()=>{
   assert.equal(await page.locator('#cards > .airport').count(),4);
   await page.locator('[data-airport="JFK"] .airport-collapse').click();
   assert.equal(await page.locator('[data-airport="JFK"] .airport-content').isHidden(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('UI14 ghost is excluded from SCAN, requests and render state',async()=>{
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ const page=await context.newPage(),errors=[],requests=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('request',request=>requests.push(request.url()));
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","IND","OAK"]'));
+ const {installDashboardProbe}=require('./dashboard-module-support.cjs');
+ await installDashboardProbe(page,base);
+ try{
+  await page.goto(base+'/');
+  const card=page.locator('#cards > [data-airport="MEM"]');
+  await card.waitFor();
+  await page.waitForLoadState('networkidle');
+  await card.locator('.runway-panel > summary').click();
+  await page.locator('#scan-toggle').click();
+  await page.locator('#scan-terms').fill('MEM');
+  await card.locator('mark[data-scan-match]').first().waitFor({state:'attached'});
+  const count=await page.locator('#scan-count').textContent();
+  const ghost=page.locator('.airport-drag-ghost');
+  const start=async()=>{
+   const b=await card.locator('.airport-head').boundingBox();
+   await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+   await page.mouse.down();
+   await page.mouse.move(b.x+b.width/2+15,b.y+b.height/2);
+  };
+  const checkClean=async()=>{
+   assert.equal(await ghost.count(),0);
+   assert.equal(await page.locator('#cards .is-dragging,#cards .is-drop-target').count(),0);
+   assert.deepEqual(await page.locator('#cards > .airport').evaluateAll(els=>els.map(el=>el.dataset.airport)),['MEM','IND','OAK']);
+  };
+  const before=requests.length;
+  await start();
+  await ghost.waitFor({state:'visible'});
+  assert.equal(await ghost.locator('.runway-panel').getAttribute('open'),'');
+  assert.ok(await ghost.locator('mark[data-ghost-scan-match]').count()>0);
+  const marks=await ghost.locator('mark[data-ghost-scan-match]').count();
+  // Trigger SCAN's global cleanup while the decorative snapshot exists.
+  await page.locator('#scan-terms').evaluate(el=>el.dispatchEvent(new Event('input',{bubbles:true})));
+  assert.equal(await page.locator('#scan-count').textContent(),count);
+  assert.equal(await ghost.locator('mark[data-ghost-scan-match]').count(),marks);
+  assert.equal(await ghost.locator('mark[data-scan-match]').count(),0);
+  assert.equal(requests.length,before,'drag must not start resource requests');
+  await page.evaluate(()=>render());
+  await checkClean();
+  await page.mouse.up();
+  await page.waitForFunction(()=>document.querySelector('#cards [data-airport="MEM"] mark[data-scan-match]'));
+  await start();
+  await ghost.waitFor({state:'visible'});
+  await page.mouse.move(1,1);
+  await page.mouse.up();
+  await checkClean();
+  // A future resource-bearing element must not be cloned.
+  await card.evaluate(el=>el.appendChild(document.createElement('img')));
+  await start();
+  assert.equal(await ghost.count(),0);
+  assert.equal(await card.evaluate(el=>el.classList.contains('is-dragging')),true);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await checkClean();
+  assert.equal(await page.locator('.airport-ghost-host').count(),1);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
