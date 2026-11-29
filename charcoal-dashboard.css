@@ -240,9 +240,6 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
   grid-column:2;grid-row:2;display:block;min-width:0;width:100%;margin:0;padding:0;border:0;background:transparent;color:var(--muted);text-align:left;
   font:500 12px/1.15 var(--font-ui,"Overpass",sans-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.airport-head .name:hover{color:var(--text)}
-.airport-head .name:focus-visible{outline-offset:1px}
-.airport-head .name[aria-expanded="true"]{white-space:normal;overflow-wrap:anywhere}
 .airport-actions:has(.airport-diagram + .airport-diagram) .diagram-link-text{display:none}
 
 .metar-panel,.taf,.atis,.notam-summary{
@@ -409,7 +406,7 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 .airport-head .airport-remove{display:flex;justify-content:flex-end;align-items:flex-start;padding:0 2px 0 0;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}
 .airport-head .airport-name-row{grid-column:2;grid-row:2;align-items:center;justify-content:flex-start;gap:4px}
 .airport-head .airport-name-row .airport-diagram a{height:20px;min-height:20px}
-.airport-head .airport-name-row .name{cursor:inherit}
+.airport-head .airport-name-row .name{cursor:default}
 .airport-category-tooltip{position:absolute;top:100%;left:0;z-index:5;max-width:min(240px,100%);width:max-content;white-space:normal;overflow-wrap:anywhere;padding:4px 6px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:12px/1.25 var(--font-ui,Arial,sans-serif);visibility:hidden;pointer-events:none}
 .icao:hover+.airport-category-tooltip,.icao:focus+.airport-category-tooltip,.icao:is([data-category-open], [data-ghost-category-open])+.airport-category-tooltip{visibility:visible}
 .airport:has(>.airport-content[hidden]){padding-bottom:4px}

@@ -151,7 +151,9 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   }
   const name=page.locator('[data-airport="MEM"] .name');
   assert.equal(await name.getAttribute('title'),await name.textContent());
-  assert.equal(await name.getAttribute('aria-expanded'),'false');
+  assert.equal(await name.getAttribute('aria-expanded'),null);
+  assert.equal(await name.evaluate(el=>el.tagName),'SPAN');
+  assert.equal(await name.evaluate(el=>el.tabIndex),-1);
   assert.equal(await page.locator('label[for="iata"]').count(),0);
   assert.match(await page.locator('#iata').getAttribute('aria-label'),/Add airport/);
   mkdirSync('screenshots',{recursive:true});
@@ -211,9 +213,13 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   });
   assert.deepEqual(hit,[]);
   if(width===320)assert.equal(await name.evaluate(el=>el.scrollWidth>el.clientWidth),true);
-  await name.focus();await name.press('Enter');assert.equal(await name.getAttribute('aria-expanded'),'true');
-  assert.equal(await name.evaluate(el=>getComputedStyle(el).whiteSpace),'normal');
-  await name.press('Space');assert.equal(await name.getAttribute('aria-expanded'),'false');
+  const before=await name.evaluate(el=>({color:getComputedStyle(el).color,height:el.offsetHeight}));
+  await name.hover();
+  assert.equal(await name.evaluate(el=>getComputedStyle(el).cursor),'default');
+  await name.click();
+  assert.deepEqual(await name.evaluate(el=>({color:getComputedStyle(el).color,height:el.offsetHeight})),before);
+  assert.equal(await name.evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap');
+  assert.equal(await name.getAttribute('aria-expanded'),null);
   await page.locator('#scan-toggle').click();
   assert.equal(await page.locator('#scan-panel').isVisible(),true);
   const panel=await page.locator('#scan-panel').boundingBox(),toolbar=await page.locator('.dashboard-controls').boundingBox();
