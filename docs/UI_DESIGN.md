@@ -40,7 +40,7 @@ These colors are CSS custom properties at the top of `charcoal-dashboard.css`: `
 - **Inconsolata** (400, 700): SPATCHIN wordmark, IATA airport code, coded METAR/TAF/ATIS, numeric weather, runway rows and UTC timestamps. Local fallback stacks are defined in `--font-ui` and `--font-data`.
 - Wordmark: see `BRANDING.md` (desktop tracking `0.0325em`; compact mobile `0.0175em`). The logo is **18 px** at all widths; the desktop header targets 22 px.
 - Airport IATA: **24 px**, weight 700, tracking `-0.045em` at all widths.
-- Airport name: **12 px**, weight 500, line-height 1.15, muted, one line with ellipsis. Full name is available through the title and a keyboard/touch toggle.
+- Airport name: **12 px**, weight 500, line-height 1.15, muted, one line with ellipsis. The full name is in the text and title attribute.
 - Raw METAR: **15 px**, weight 400, line-height **1.3**, preserved whitespace. Raw TAF uses the same typography. Never reformat or decode the original report merely for style.
 - Runway data values: Inconsolata, generally **16 px** (15 px ≤760px); table column labels are small bold Overpass.
 
@@ -89,7 +89,7 @@ Flight-category text is 8 px with 1 px vertical and 2 px horizontal padding and 
 
 ## SPA-118 third UI pass
 
-The collapsed SCAN toggle, IATA input and Add button are 44 px high on one toolbar row; SCAN gets the flexible width, the input fits its placeholder and has an accessible name instead of a visible label. One parent gap matches the card grid (16 px desktop, 14 px mobile). At narrow widths show the numeric active-keyword count with the full label accessible. When expanded, the SCAN panel uses the full toolbar width; older browsers without subgrid may wrap the airport controls while SCAN is open. Airport names remain one line until deliberately expanded, and expanded state/focus survive refresh. Normal ATIS labels are LANDING and DEPARTING; all abnormal suffixes remain. No change to source content, calculations, logo, version or acquisition.
+The collapsed SCAN toggle, IATA input and Add button are 44 px high on one toolbar row; SCAN gets the flexible width, the input fits its placeholder and has an accessible name instead of a visible label. One parent gap matches the card grid (16 px desktop, 14 px mobile). At narrow widths show the numeric active-keyword count with the full label accessible. When expanded, the SCAN panel uses the full toolbar width; older browsers without subgrid may wrap the airport controls while SCAN is open. Airport names remain static, single-line text with ellipsis. Normal ATIS labels are LANDING and DEPARTING; all abnormal suffixes remain. No change to source content, calculations, logo, version or acquisition.
 
 ## SPA-124 fourth UI pass
 
@@ -126,7 +126,7 @@ SCAN label is white. Airport identifiers and whole-card disclosure arrows use th
 
 ## SPA-135 eleventh UI pass
 
-Remove the flight category badge and dedicated reorder handle. The IATA code and collapse arrow keep the observation category color (gray when unavailable). Category and stale information is available on IATA hover, keyboard focus and touch. Drag the header after 4 CSS pixels of pointer movement; collapse, source links and remove cannot initiate a drag. Ordinary clicks do not reorder. Keyboard arrows on the focusable header preserve reordering and focus. Only the header disables touch scrolling. The compact two-line header stays identical when the body is collapsed; remove uses a 1px SVG stroke with its 44px hit target retained. Existing airport order storage, cap, acquisition and version are unchanged.
+Remove the flight category badge and dedicated reorder handle. The IATA code and collapse arrow keep the observation category color (gray when unavailable). Category and stale information is available on IATA hover, keyboard focus and touch. Drag the header after 4 CSS pixels of pointer movement; collapse, source links, airport name and remove cannot initiate a drag. Ordinary clicks do not reorder. Keyboard arrows on the focusable header preserve reordering and focus. Only the header disables touch scrolling. The compact two-line header stays identical when the body is collapsed; remove uses a 1px SVG stroke with its 44px hit target retained. Existing airport order storage, cap, acquisition and version are unchanged.
 
 ## SPA-137 twelfth UI pass
 
