@@ -187,3 +187,7 @@ The airport name and diagram arrow use a start-aligned flex row with a 4px gap. 
 ## SPA-138: Independent airport columns
 
 Airport cards retain saved order in the DOM. At each existing CSS breakpoint, assign cards by their list index modulo the actual grid track count. Each column stacks independently at the configured card gap; the tallest column determines the container height. Single-column and unsupported browsers retain normal grid flow. A ResizeObserver schedules one animation-frame layout pass, ignoring container height-only changes; SCAN reveal scrolls again after placement. Mouse, touch, keyboard order, airport state and data acquisition are unchanged.
+
+## UI15 presentation amendment (2026-11-30)
+
+The [UI15 design contract](UI_DESIGN.md#ui15--sources-collapsed-cards-metar-display-owner-decision-2026-11-30) supersedes the earlier five-entry Sources list, category-colored collapsed header and unscaled METAR prefix. Source limitations remain in a separate disclosure. The collapsed summary uses accepted observed METAR data only; the expanded METAR has a 15px/12px adaptive body and separate muted remarks. Raw source objects, provider links, freshness checks, forecast models, runway data, NOTAM and SCAN behavior remain unchanged. No collector, version or publication-policy changes.

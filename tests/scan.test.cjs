@@ -99,6 +99,7 @@ test('fresh storage uses MEM only without writing preferences or changing SCAN',
 test('KMEM observation loads through refresh and renders on the MEM card',async()=>{
   const observed = Math.floor(Date.now()/1000);
   const raw = 'SPECI KMEM OFFLINE TEST OBSERVATION';
+  const displayed='METAR SPECI OFFLINE TEST OBSERVATION';
   let requests = 0, fail = false;
   // Test-only response: never written to published data or obtained from a provider.
   await page.route('**/data/metars.json?*',route=>{
@@ -121,22 +122,23 @@ test('KMEM observation loads through refresh and renders on the MEM card',async(
   assert.equal(await card.locator('.icao').textContent(),'MEM');
   assert.equal(await card.locator('.name').textContent(),'FREDERICK W SMITH INTL/MEMPHIS');
   assert.equal(await card.locator('.metar-status').count(),0);
-  assert.match(await card.locator('.metar-raw').textContent(),/KMEM OFFLINE TEST OBSERVATION/);
+  assert.match(await card.locator('.metar-raw').textContent(),/SPECI OFFLINE TEST OBSERVATION/);
   assert.equal(await card.locator('.metar-panel a.report-source').getAttribute('href'),
     'https://aviationweather.gov/data/metar/?ids=KMEM');
-  assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'SPECI KMEM');
+  assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'METAR');
   await card.locator('[data-airport-collapse]').click();
   assert.equal(await card.locator('.airport-content').isHidden(),true);
-  await search('KMEM OFFLINE TEST');
+  await search('SPECI OFFLINE TEST');
   assert.equal(await page.locator('#scan-count').textContent(),'0 / 1 matches');
   await page.locator('#scan-next').click();
-  assert.equal((await card.locator('.metar-raw mark.scan-current').allTextContents()).join(''),'KMEM OFFLINE TEST');
+  assert.equal((await card.locator('.metar-raw mark.scan-current').allTextContents()).join(''),'SPECI OFFLINE TEST');
   assert.equal(await card.locator('[data-airport-collapse]').getAttribute('aria-expanded'),'true');
   assert.equal(await card.locator('.airport-content').isVisible(),true);
-  assert.equal(await card.locator('.metar-raw').textContent(),raw);
+  assert.equal(await card.locator('.metar-raw').textContent(),displayed);
+  assert.equal(await page.evaluate(()=>metars.MEM.raw),raw,'source raw METAR is unchanged');
   await search('');
-  assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'SPECI KMEM');
-  fail=true;await page.evaluate(()=>refresh());assert.equal(await card.locator('.metar-status').count(),0);assert.equal(await card.locator('.metar-raw').textContent(),raw);assert.match(await card.locator('.metar-retained').textContent(),/refresh failed.*retained/i);
+  assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'METAR');
+  fail=true;await page.evaluate(()=>refresh());assert.equal(await card.locator('.metar-status').count(),0);assert.equal(await card.locator('.metar-raw').textContent(),displayed);assert.match(await card.locator('.metar-retained').textContent(),/refresh failed.*retained/i);
   await page.route('**/data/atis.json?*',route=>route.fulfill({json:{retrieved_utc:new Date().toISOString(),configured_airports:['KMEM'],airports:{}}}));
   await page.evaluate(()=>refreshAtis());
   assert.equal(await card.locator('.atis-provider').textContent(),'UNAVAILABLE');
