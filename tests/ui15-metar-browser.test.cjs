@@ -60,6 +60,12 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
   await page.waitForFunction(()=>typeof refresh==='function'&&metars.MEM?.raw);
   const card=page.locator('[data-airport="MEM"]'),body=card.locator('.metar-body');
   await page.evaluate(()=>{const banner=document.createElement('p');banner.textContent='SYNTHETIC UI15 TEST — NOT LIVE WEATHER';document.querySelector('header').after(banner);const cards=document.getElementById('cards');cards.style.gridTemplateColumns='minmax(0,1fr)';});
+  const railGeometry=async()=>card.evaluate(el=>{
+   const r=el.querySelector('.airport-category-rail').getBoundingClientRect(),c=el.getBoundingClientRect(),style=getComputedStyle(el),rail=getComputedStyle(el.querySelector('.airport-category-rail'));
+   return {top:r.top-c.top,bottom:c.bottom-r.bottom,left:r.left-c.left,width:r.width,height:r.height,cardHeight:c.height,border:style.borderTopWidth,fill:style.backgroundColor,color:rail.backgroundColor,align:rail.justifyContent};
+  });
+  const checkRail=async()=>{const g=await railGeometry();assert.equal(g.border,'3px');assert.equal(g.fill,'rgb(45, 49, 52)');assert.equal(g.color,'rgb(180, 227, 61)');assert.equal(g.align,'flex-start');assert.ok(Math.abs(g.top-3)<1&&Math.abs(g.bottom-3)<1&&Math.abs(g.left-3)<1&&g.width===15,JSON.stringify(g));return g.height;};
+  await checkRail();
   const results=[];
   for(index=0;index<fixtures.length;index++){
    version++;
@@ -95,7 +101,10 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
   }
   assert.ok(results.some(r=>r.size===15&&!r.wrap),'base size example');
   assert.ok(results.some(r=>r.size===12&&r.wrap),'wrapped example');
+  const expandedHeight=await checkRail();
   await card.locator('.airport-collapse').click();
+  await page.mouse.move(0,0);
+  assert.ok(await checkRail()<expandedHeight);
   assert.equal(await card.locator('.collapsed-weather-summary').isVisible(),true);
   assert.equal(await card.locator('.airport-category-rail').textContent(),'VFR');
   assert.deepEqual(await card.locator('.collapsed-weather-group').allTextContents(),['180° / 15G28KT','3SM','BKN015CB']);
@@ -106,6 +115,16 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
   await card.screenshot({path:'screenshots/ui15-collapsed-narrow.png'});
   await card.locator('.airport-collapse').click();
   await page.waitForFunction(()=>document.querySelector('.metar-body').classList.contains('metar-wrap'));
+  await checkRail();
+  await card.locator('.runway-panel > summary').click();
+  await card.locator('.rw-table').waitFor({state:'visible'});
+  await checkRail();
+  await card.locator('.runway-panel > summary').click();
+  await page.mouse.move(0,0);
+  await card.screenshot({path:'screenshots/ui16-expanded-narrow.png'});
+  await page.evaluate(()=>document.getElementById('cards').style.width='650px');
+  await checkRail();
+  await card.screenshot({path:'screenshots/ui16-expanded-wide.png'});
   assert.equal(await page.evaluate(()=>metars.MEM.raw),fixtures[2]);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  }finally{await context.close();}
