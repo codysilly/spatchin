@@ -228,17 +228,23 @@ test('unavailable and fallback TAF links use the same public AWC page', () => {
   assert.ok(fallback.includes('>TAF source</a>'));
 });
 
-test('UI16 preserves amendments, corrections, station-only reports and source data',()=>{
- for(const [raw,expected] of [
-  ['TAF AMD KMEM 301454Z 3015/0118 01006KT','TAF AMD 301454Z 3015/0118 01006KT'],
-  ['TAF COR KMEM 301454Z 3015/0118 01006KT','TAF COR 301454Z 3015/0118 01006KT'],
-  ['KMEM 301454Z 3015/0118 01006KT','TAF 301454Z 3015/0118 01006KT'],
-  ['TAF KMEM 301454Z 3015/0118 01006KT FM301800 14008KT','TAF 301454Z 3015/0118 01006KT\n  FM301800 14008KT']
- ]){
-  const record=report({rawTAF:raw});
-  const html=TafReader.render({code:'MEM',station:'KMEM',report:record,now:NOW});
-  const display=html.match(/<pre class="taf-raw" data-scan-flow>(.*?)<\/pre>/s)[1].replace(/<a[^>]*>|<\/a>/g,'');
-  assert.equal(display,expected);assert.equal(record.rawTAF,raw);
-  assert.match(html,/ids=KMEM&amp;metar=0&amp;taf=1/);
- }
+test('UI16 preserves amendments, corrections, station-only reports and source data', () => {
+  for (const [raw, expected] of [
+    ['TAF AMD KMEM 301454Z 3015/0118 01006KT', 'TAF AMD 301454Z 3015/0118 01006KT'],
+    ['TAF COR KMEM 301454Z 3015/0118 01006KT', 'TAF COR 301454Z 3015/0118 01006KT'],
+    ['KMEM 301454Z 3015/0118 01006KT', 'TAF 301454Z 3015/0118 01006KT'],
+    [
+      'TAF KMEM 301454Z 3015/0118 01006KT FM301800 14008KT',
+      'TAF 301454Z 3015/0118 01006KT\n  FM301800 14008KT',
+    ],
+  ]) {
+    const record = report({ rawTAF: raw });
+    const html = TafReader.render({ code: 'MEM', station: 'KMEM', report: record, now: NOW });
+    const display = html
+      .match(/<pre class="taf-raw" data-scan-flow>(.*?)<\/pre>/s)[1]
+      .replace(/<a[^>]*>|<\/a>/g, '');
+    assert.equal(display, expected);
+    assert.equal(record.rawTAF, raw);
+    assert.match(html, /ids=KMEM&amp;metar=0&amp;taf=1/);
+  }
 });
