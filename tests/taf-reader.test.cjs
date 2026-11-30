@@ -143,7 +143,9 @@ test('TAF change groups start on indented lines without changing any tokens', ()
   assert.ok(
     html
       .replace(/<a[^>]*>|<\/a>/g, '')
-      .includes('<pre class="taf-raw" data-scan-flow>' + formatted.replace('TAF KMEM','TAF') + '</pre>'),
+      .includes(
+        '<pre class="taf-raw" data-scan-flow>' + formatted.replace('TAF KMEM', 'TAF') + '</pre>',
+      ),
   );
   assert.ok(!html.includes('TAF KMEM 250244Z 2503/2606 02009KT P6SM BKN040 PROB30'));
 });

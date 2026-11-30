@@ -61,10 +61,27 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
   const card=page.locator('[data-airport="MEM"]'),body=card.locator('.metar-body');
   await page.evaluate(()=>{const banner=document.createElement('p');banner.textContent='SYNTHETIC UI15 TEST — NOT LIVE WEATHER';document.querySelector('header').after(banner);const cards=document.getElementById('cards');cards.style.gridTemplateColumns='minmax(0,1fr)';});
   const railGeometry=async()=>card.evaluate(el=>{
-   const r=el.querySelector('.airport-category-rail').getBoundingClientRect(),c=el.getBoundingClientRect(),style=getComputedStyle(el),rail=getComputedStyle(el.querySelector('.airport-category-rail'));
-   return {top:r.top-c.top,bottom:c.bottom-r.bottom,left:r.left-c.left,width:r.width,height:r.height,cardHeight:c.height,border:style.borderTopWidth,fill:style.backgroundColor,color:rail.backgroundColor,align:rail.justifyContent};
+   const rail=el.querySelector('.airport-category-rail');
+   const r=rail.getBoundingClientRect(),c=el.getBoundingClientRect();
+   const cardStyle=getComputedStyle(el),railStyle=getComputedStyle(rail);
+   const label=document.createRange();
+   label.selectNodeContents(rail);
+   const text=label.getBoundingClientRect();
+   return {
+    top:r.top-c.top,bottom:c.bottom-r.bottom,left:r.left-c.left,width:r.width,height:r.height,
+    border:cardStyle.borderTopWidth,fill:cardStyle.backgroundColor,color:railStyle.backgroundColor,
+    labelTop:text.top-r.top,labelHeight:text.height
+   };
   });
-  const checkRail=async()=>{const g=await railGeometry();assert.equal(g.border,'3px');assert.equal(g.fill,'rgb(45, 49, 52)');assert.equal(g.color,'rgb(180, 227, 61)');assert.equal(g.align,'flex-start');assert.ok(Math.abs(g.top-3)<1&&Math.abs(g.bottom-3)<1&&Math.abs(g.left-3)<1&&g.width===15,JSON.stringify(g));return g.height;};
+  const checkRail=async()=>{
+   const g=await railGeometry();
+   assert.equal(g.border,'3px');
+   assert.equal(g.fill,'rgb(45, 49, 52)');
+   assert.equal(g.color,'rgb(180, 227, 61)');
+   assert.ok(Math.abs(g.labelTop-8)<1&&g.labelHeight>0,'category label starts at the top of the rail: '+JSON.stringify(g));
+   assert.ok(Math.abs(g.top-3)<1&&Math.abs(g.bottom-3)<1&&Math.abs(g.left-3)<1&&g.width===15,JSON.stringify(g));
+   return g.height;
+  };
   await checkRail();
   const results=[];
   for(index=0;index<fixtures.length;index++){
