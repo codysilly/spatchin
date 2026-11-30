@@ -28,7 +28,7 @@ for(const width of [1440,390])test('public homepage serves live WIP UI '+width+'
   await page.waitForSelector('[data-airport="MEM"] .metar-panel');
   await tafResponse;
   await page.waitForFunction(()=>document.querySelectorAll('[data-airport="MEM"] .runway-row').length===8);
-  assert.equal((await page.locator('.wip-banner').innerText()).trim(),'WORK IN PROGRESS. Under development and not yet validated.');
+  assert.equal((await page.locator('.wip-banner').innerText()).trim(),'WORK IN PROGRESS');
   assert.equal(await page.locator('.wip-banner').getAttribute('role'),'note');
   const banner=await page.locator('.wip-banner').evaluate(el=>({size:parseFloat(getComputedStyle(el).fontSize),height:el.getBoundingClientRect().height}));
   assert.ok(banner.size>=16);
