@@ -433,14 +433,6 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
  grid-template-rows:23px min-content;
  padding-bottom:0;position:relative;
 }
-.airport:has(>.airport-content[hidden]) .airport-category-rail{
- display:flex;align-items:center;justify-content:center;position:absolute;
- top:-7px;bottom:-7px;left:-24px;width:15px;
- background:var(--airport-category-color,var(--muted));color:#151617;
- writing-mode:vertical-rl;text-orientation:upright;
- font:700 12px/1 var(--font-data,Consolas,monospace);letter-spacing:-.04em;
-}
-.airport:has(>.airport-content[hidden]) .category-unavailable .airport-category-rail{font-size:9px}
 .airport:has(>.airport-content[hidden]) .airport-head .icao,
 .airport:has(>.airport-content[hidden]) .airport-head .airport-collapse{color:#fff}
 .airport:has(>.airport-content[hidden]) .airport-name-row{display:none}
@@ -468,3 +460,52 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 }
 .sources{padding:12px 20px}
 .sources>p{margin:8px 0 0}
+
+/* UI16: unified header and shared card surface. */
+header.ui16-topbar{
+ display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;
+ grid-template-rows:44px auto;gap:0 12px;align-items:center;
+ padding:4px 24px;min-width:0;margin:0;
+}
+.ui16-topbar>.brand{grid-column:1;grid-row:1;min-width:0}
+.ui16-topbar>.toolbar{grid-column:2;grid-row:1;justify-self:start}
+.ui16-topbar>.header-right{grid-column:4;grid-row:1;justify-self:end}
+.ui16-topbar>.scan-toolbar{display:contents}
+.ui16-topbar #scan-toggle{grid-column:3;grid-row:1;width:100%}
+.ui16-topbar #scan-panel{grid-column:1/-1;grid-row:2;width:100%;margin-top:4px}
+.ui16-topbar #scan-panel[hidden]{display:none}
+@media(max-width:760px){
+ header.ui16-topbar{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 44px 44px auto;gap:4px 8px;padding:4px 14px}
+ .ui16-topbar>.brand{grid-column:1;grid-row:1}
+ .ui16-topbar>.header-right{grid-column:2;grid-row:1}
+ .ui16-topbar>.toolbar{grid-column:1/-1;grid-row:2;justify-self:stretch;width:100%}
+ .ui16-topbar #add-form{width:100%;min-width:0}
+ .ui16-topbar #iata{flex:1 1 auto;width:auto;min-width:0}
+ .ui16-topbar #scan-toggle{grid-column:1/-1;grid-row:3}
+ .ui16-topbar #scan-panel{grid-row:4;margin-top:0}
+}
+@media(max-width:340px){
+ header.ui16-topbar{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 44px 44px auto}
+ .ui16-topbar>.header-right{grid-column:1;grid-row:2}
+ .ui16-topbar>.toolbar{grid-row:3}
+ .ui16-topbar #scan-toggle{grid-row:4}
+ .ui16-topbar #scan-panel{grid-row:5}
+}
+.airport{
+ position:relative;background:var(--ui15-card-surface,#2d3134);
+ border:3px solid var(--ui15-card-border,#44494d);padding-left:24px;
+}
+.airport:has(>.airport-content[hidden]){border-width:3px}
+.airport>.airport-category-rail{
+ display:flex;align-items:center;justify-content:flex-start;position:absolute;
+ top:0;bottom:0;left:0;width:15px;padding-top:8px;
+ background:var(--airport-category-color,var(--muted));color:#151617;
+ writing-mode:vertical-rl;text-orientation:upright;
+ font:700 12px/1 var(--font-data,Consolas,monospace);letter-spacing:-.04em;
+}
+.airport-category-rail.rail-category-vfr{--airport-category-color:var(--flight-vfr)}
+.airport-category-rail.rail-category-mvfr{--airport-category-color:var(--flight-mvfr)}
+.airport-category-rail.rail-category-ifr{--airport-category-color:var(--flight-ifr)}
+.airport-category-rail.rail-category-lifr{--airport-category-color:var(--flight-lifr)}
+.airport-category-rail.rail-category-unavailable{--airport-category-color:var(--muted);font-size:9px}
+.airport .airport-head .icao,.airport .airport-head .airport-collapse{color:#fff}

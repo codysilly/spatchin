@@ -13,10 +13,10 @@ function report(overrides = {}) {
     ...overrides,
   };
 }
-test('valid current TAF shows unchanged raw text without duplicate times', () => {
+test('valid current TAF hides station in display without duplicate times', () => {
   const html = TafReader.render({ code: 'MEM', station: 'KMEM', report: report(), now: NOW });
   assert.doesNotMatch(html, /TAF CURRENT|<strong>TAF<\/strong>/);
-  assert.match(html, /<a class="report-source"[^>]*>TAF KMEM<\/a>/);
+  assert.match(html, /<a class="report-source"[^>]*>TAF<\/a>/);
   assert.doesNotMatch(html, /taf-meta|Issued 2026|Valid 2026/);
   assert.match(html, /2006\/2106 09005KT/);
   assert.match(html, /ids=KMEM/);
@@ -143,7 +143,9 @@ test('TAF change groups start on indented lines without changing any tokens', ()
   assert.ok(
     html
       .replace(/<a[^>]*>|<\/a>/g, '')
-      .includes('<pre class="taf-raw" data-scan-flow>' + formatted + '</pre>'),
+      .includes(
+        '<pre class="taf-raw" data-scan-flow>' + formatted.replace('TAF KMEM', 'TAF') + '</pre>',
+      ),
   );
   assert.ok(!html.includes('TAF KMEM 250244Z 2503/2606 02009KT P6SM BKN040 PROB30'));
 });
@@ -203,7 +205,7 @@ test('TAF headers use the public AWC TAF page for each ICAO station', () => {
     });
     const url = `https://aviationweather.gov/data/taf/?ids=${station}`;
     assert.ok(html.includes(`${url}&amp;metar=0&amp;taf=1`));
-    assert.ok(html.includes(`>TAF ${station}</a>`));
+    assert.ok(html.includes(`>TAF</a>`));
     assert.ok(!html.includes('/api/data/taf'));
   }
 });
@@ -226,4 +228,25 @@ test('unavailable and fallback TAF links use the same public AWC page', () => {
   });
   assert.ok(fallback.includes(url));
   assert.ok(fallback.includes('>TAF source</a>'));
+});
+
+test('UI16 preserves amendments, corrections, station-only reports and source data', () => {
+  for (const [raw, expected] of [
+    ['TAF AMD KMEM 301454Z 3015/0118 01006KT', 'TAF AMD 301454Z 3015/0118 01006KT'],
+    ['TAF COR KMEM 301454Z 3015/0118 01006KT', 'TAF COR 301454Z 3015/0118 01006KT'],
+    ['KMEM 301454Z 3015/0118 01006KT', 'TAF 301454Z 3015/0118 01006KT'],
+    [
+      'TAF KMEM 301454Z 3015/0118 01006KT FM301800 14008KT',
+      'TAF 301454Z 3015/0118 01006KT\n  FM301800 14008KT',
+    ],
+  ]) {
+    const record = report({ rawTAF: raw });
+    const html = TafReader.render({ code: 'MEM', station: 'KMEM', report: record, now: NOW });
+    const display = html
+      .match(/<pre class="taf-raw" data-scan-flow>(.*?)<\/pre>/s)[1]
+      .replace(/<a[^>]*>|<\/a>/g, '');
+    assert.equal(display, expected);
+    assert.equal(record.rawTAF, raw);
+    assert.match(html, /ids=KMEM&amp;metar=0&amp;taf=1/);
+  }
 });

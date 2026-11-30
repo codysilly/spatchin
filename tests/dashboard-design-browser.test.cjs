@@ -33,7 +33,7 @@ for(const width of [1440,390])test(`actual app synthetic visual review and brand
  try{
   await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8&&metars.MEM?.wind);
   await page.evaluate(()=>{const label=document.createElement('div');label.className='synthetic-banner';label.textContent='SYNTHETIC VISUAL TEST — NOT LIVE AVIATION DATA';document.querySelector('.wip-banner').after(label);});
-  assert.equal(await page.locator('.wip-banner').innerText(),'WORK IN PROGRESS. Under development and not yet validated.');
+  assert.equal(await page.locator('.wip-banner').innerText(),'WORK IN PROGRESS');
   assert.match(await page.title(),/v0\.9$/);assert.match(await page.locator('.version').innerText(),/v0\.9/);
   assert.equal(await page.locator('.brand-logo').evaluate(el=>el.complete&&el.naturalWidth>0&&getComputedStyle(el).objectFit==='contain'),true);
   const sizes=await page.evaluate(()=>Promise.all([...document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')].map(el=>new Promise(resolve=>{const image=new Image();image.onload=()=>resolve(image.naturalWidth>0);image.onerror=()=>resolve(false);image.src=el.href;}))));

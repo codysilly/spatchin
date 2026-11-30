@@ -147,3 +147,15 @@ Airport cards retain saved order in the DOM. At each existing CSS breakpoint, as
 - Raw METAR data is unchanged. The existing dashboard has no explicit METAR clipboard or export command; browser selection copies visible presentation. Do not add a new clipboard/export mechanism or alter the source object. No changes to data acquisition, publication boundaries, version, thresholds, catalog, NOTAM, runway coverage, forecast calculations or SCAN controls.
 
 Validation: synthetic fixture unit and browser regression coverage, source URL, widths, resize, wrapping, remarks, collapsed summary, retained source, and screenshot checks. Record actual test outcomes in the PR/Linear; native Windows rendering is NOT RUN unless tested there.
+
+## UI16 — Unified header and card refinements (owner decisions 2026-11-30)
+
+[SPA-143](https://linear.app/codesilly/issue/SPA-143/ui16-top-bar-and-card-refinements).
+
+- Desktop: one top bar in this order: logo, wordmark/version, IATA input and Add button, flexible SCAN control, UTC clock. Expanded SCAN panel spans the bar. On screens up to 760px, use separate rows for the brand/clock, airport input, and SCAN; below 341px the clock has its own row. Keep existing 44px control targets and keyboard behavior.
+- Both airport card states use a 3px square outer border (#44494d) and lighter charcoal surface (#2d3134). Inner panel styling remains unchanged.
+- The 15px category rail extends from the top to the bottom of the card inside its border, with the existing category color and vertical text at the top. It follows disclosure and runway panel height without JavaScript sizing. The IATA and disclosure arrow are white.
+- Display the TAF source link as TAF without its recognized opening station identifier. Retain AMD/COR, every subsequent group, existing change-group indentation, the existing source URL, raw data and validation. No new mismatch logic.
+- The public and local dashboard banner displays only centered WORK IN PROGRESS, without punctuation or added text. The existing banner styling and other contextual warnings remain.
+
+No changes to provider acquisition, source data, publication scope, thresholds, catalog, version or access controls. Native Windows rendering remains NOT RUN unless tested there.
