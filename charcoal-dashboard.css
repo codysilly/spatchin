@@ -7,6 +7,9 @@
   --bg:#1b1d1f;
   --panel:#1b1d1f;
   --panel2:#151617;
+  --ui15-card-surface:#2d3134;
+  --ui15-card-border:#44494d;
+  --ui15-card-hover:#34383b;
   --line:#3a3d40;
   --text:#e6e6e1;
   --muted:#a3a6a8;
@@ -416,3 +419,53 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 /* Fixed-column airport masonry; regular grid remains the fallback. */
 .cards[data-masonry]{position:relative;height:var(--masonry-height,0px)}
 .cards[data-masonry]>.airport{position:absolute;grid-column:var(--masonry-column) / span 1;inset-inline:0;top:var(--masonry-top,0px)}
+
+/* UI15: collapsed card summary and adaptive METAR presentation. */
+.airport-category-rail,.collapsed-weather-summary{display:none}
+.airport:has(>.airport-content[hidden]){
+ background:var(--ui15-card-surface,#2d3134);
+ border:2px solid var(--ui15-card-border,#44494d);
+ padding:7px 12px 7px 24px;
+}
+.airport:has(>.airport-content[hidden]):hover{background:var(--ui15-card-hover,#34383b)}
+.airport:has(>.airport-content[hidden]) .airport-head{
+ grid-template-columns:32px minmax(0,1fr) 44px;
+ grid-template-rows:23px min-content;
+ padding-bottom:0;
+}
+.airport:has(>.airport-content[hidden]) .airport-category-rail{
+ display:flex;align-items:center;justify-content:center;position:absolute;
+ inset-block:-7px;left:-24px;width:15px;
+ background:var(--airport-category-color,var(--muted));color:#151617;
+ writing-mode:vertical-rl;text-orientation:upright;
+ font:700 12px/1 var(--font-data,Consolas,monospace);letter-spacing:-.04em;
+}
+.airport:has(>.airport-content[hidden]) .category-unavailable .airport-category-rail{font-size:9px}
+.airport:has(>.airport-content[hidden]) .airport-head .icao,
+.airport:has(>.airport-content[hidden]) .airport-head .airport-collapse{color:#fff}
+.airport:has(>.airport-content[hidden]) .airport-name-row{display:none}
+.airport:has(>.airport-content[hidden]) .collapsed-weather-summary{
+ display:block;grid-column:2/-1;grid-row:2;min-width:0;
+ color:var(--muted);font:400 0.875rem/1.35 var(--font-data,Consolas,monospace);
+}
+.collapsed-weather-values{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0.65em}
+.collapsed-weather-group{display:inline-flex;align-items:center;gap:0.3em;white-space:nowrap}
+.collapsed-weather-group svg{flex:none}
+.collapsed-metar-time{margin-top:4px;font-variant-numeric:tabular-nums}
+.collapsed-metar-warning{color:var(--amber);font-size:0.75rem;overflow-wrap:anywhere}
+.metar-panel .metar-body{
+ display:block;min-width:0;max-width:100%;line-height:1.3;
+ font-family:var(--font-data,Consolas,monospace);
+ white-space:nowrap;overflow-wrap:normal;word-break:normal;word-spacing:0.05em;overflow-x:auto;
+}
+.metar-panel .metar-body.metar-wrap{white-space:normal}
+.metar-body .metar-group,.metar-body .report-source{display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.metar-panel .metar-remarks{
+ display:block;margin-top:0.35em;color:var(--muted);font-size:0.75rem;line-height:1.35;
+ white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;
+}
+.sources{padding:12px 20px}
+.sources>p{margin:8px 0 0}
+.source-limitations{border:1px solid var(--line);color:var(--muted);font-size:12px;padding:6px 20px;margin-top:6px}
+.source-limitations>summary{cursor:pointer;font-weight:700;color:var(--text)}
+.source-limitations>p{margin:6px 0;line-height:1.4}
