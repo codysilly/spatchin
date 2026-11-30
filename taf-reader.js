@@ -44,7 +44,8 @@ export const TafReader=(()=>{
       const statusClass=state==='NO LONGER VALID'?' taf-expired':'';
       const formatted=formatRaw(report.rawTAF);
       const prefix=/^[A-Z]{4}$/.test(station)?formatted.match(new RegExp('^(TAF(?:\\s+(?:AMD|COR))?\\s+'+station+'|'+station+')(?=\\s|$)')):null;
-      const raw=prefix?source(prefix[0])+esc(formatted.slice(prefix[0].length)):esc(formatted);
+      const modifier=prefix?.[0].split(/\s+/).find(token=>token==='AMD'||token==='COR');
+      const raw=prefix?source('TAF')+(modifier?' '+esc(modifier):'')+esc(formatted.slice(prefix[0].length)):esc(formatted);
       const status=state==='TAF CURRENT'?'':`<div class="taf-status${statusClass}">${state}</div>`;
       content=`${status}<pre class="taf-raw" data-scan-flow>${raw}</pre>${feedError?'<div class="taf-retained">Snapshot refresh failed; retained previous TAF.</div>':''}${prefix?'':`<div class="report-fallback">${source('TAF source')}</div>`}`;
     }
