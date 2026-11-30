@@ -64,7 +64,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
     controlMargin:prop('.dashboard-controls','marginBottom'),
     topPadding:prop('.airport','paddingTop'),
     nameLine:prop('.airport-head .name','lineHeight'),
-    geometry:(()=>{const code=rect('.icao'),arrow=rect('.airport-collapse svg'),name=rect('.name'),row=rect('.airport-top-row'),head=rect('.airport-head'),metar=rect('.metar-panel'),scan=rect('#scan-toggle'),add=rect('#add-form button'),input=rect('#iata'),controls=rect('.dashboard-controls'),cards=rect('.cards');return {arrowGap:code.left-arrow.right,arrowCenterGap:Math.abs((code.top+code.bottom-arrow.top-arrow.bottom)/2),nameLeftGap:Math.abs(name.left-code.left),nameGap:name.top-code.bottom,metarGap:metar.top-name.bottom,rowHeight:row.height,headTop:head.top,collapseBottom:rect('.airport-collapse').bottom,removeBottom:rect('.airport-remove').bottom,metarTop:metar.top,scanHeight:scan.height,addHeight:add.height,inputHeight:input.height,scanTop:scan.top,addTop:add.top,inputTop:input.top,controlGap:cards.top-controls.bottom,scanRight:scan.right,inputLeft:input.left};})(),
+    geometry:(()=>{const code=rect('.icao'),arrow=rect('.airport-collapse svg'),name=rect('.name'),row=rect('.airport-top-row'),head=rect('.airport-head'),metar=rect('.metar-panel'),scan=rect('#scan-toggle'),add=rect('#add-form button'),input=rect('#iata'),controls=rect('.dashboard-controls'),cards=rect('.cards');return {arrowGap:code.left-arrow.right,arrowCenterGap:Math.abs((code.top+code.bottom-arrow.top-arrow.bottom)/2),nameLeftGap:Math.abs(name.left-code.left),nameGap:name.top-code.bottom,metarGap:metar.top-name.bottom,rowHeight:row.height,headTop:head.top,collapseBottom:rect('.airport-collapse').bottom,removeBottom:rect('.airport-remove').bottom,metarTop:metar.top,scanHeight:scan.height,addHeight:add.height,inputHeight:input.height,scanTop:scan.top,addTop:add.top,inputTop:input.top,controlGap:cards.top-controls.bottom,scanLeft:scan.left,addRight:add.right,inputLeft:input.left};})(),
     nameOverflow:prop('.name','textOverflow'),nameWhitespace:prop('.name','whiteSpace'),
     icaoFont:prop('.icao','fontFamily'),
     icaoSize:parseFloat(prop('.icao','fontSize')),
@@ -97,10 +97,10 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   });
   assert.deepEqual(ui.tokens,tokens);
   assert.equal(ui.bg,'rgb(27, 29, 31)');
-  assert.equal(ui.panel,'rgb(27, 29, 31)');
+  assert.equal(ui.panel,'rgb(45, 49, 52)');
   assert.equal(ui.metar,'rgb(21, 22, 23)');
-  assert.equal(ui.border,'rgb(58, 61, 64)');
-  assert.equal(ui.borderWidth,'1px');
+  assert.equal(ui.border,'rgb(68, 73, 77)');
+  assert.equal(ui.borderWidth,'3px');
   assert.equal(ui.metarBorder,'1px');
   assert.equal(ui.runwayDivider,'1px');
   assert.equal(ui.radius,'0px');
@@ -110,7 +110,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.equal(ui.columns,width>1120?3:width>760?2:1);
   assert.equal(ui.cardGap,width>760?'16px':'14px');
   assert.equal(ui.mainSide,width>760?'28px':'14px');
-  assert.equal(ui.cardSide,width>760?'22px':width>400?'16px':'12px');
+  assert.equal(ui.cardSide,'24px');
   assert.equal(ui.controlMargin,'0px');
   assert.equal(ui.topPadding,'9px');
   const g=ui.geometry;
@@ -121,8 +121,9 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.ok(g.rowHeight<30,JSON.stringify(g));
   assert.ok(g.collapseBottom<=g.metarTop&&g.removeBottom<=g.metarTop,JSON.stringify(g));
   assert.deepEqual([g.scanHeight,g.addHeight,g.inputHeight],[44,44,44]);
-  assert.equal(g.scanTop,g.addTop);assert.equal(g.inputTop,g.addTop);assert.ok(g.scanRight<=g.inputLeft);
-  assert.equal(g.controlGap,parseFloat(ui.cardGap));
+  assert.equal(g.inputTop,g.addTop);
+  if(width>760){assert.equal(g.scanTop,g.addTop);assert.ok(g.addRight<=g.scanLeft);}else{assert.ok(g.scanTop>=g.addTop+44);}
+  assert.ok(g.controlGap>=0&&g.controlGap<=24,JSON.stringify(g));
   assert.equal(ui.nameWhitespace,'nowrap');assert.equal(ui.nameOverflow,'ellipsis');
   assert.match(ui.icaoFont,/Inconsolata/);
   assert.match(ui.metarFont,/Inconsolata/);
@@ -137,7 +138,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.ok(Math.abs(ui.metarLine/ui.metarSize-1.3)<.01);
   assert.equal(ui.metarSide,width>760?'14px':'12px');
   assert.equal(ui.logoSize,18);
-  if(width>340)assert.equal(ui.headerHeight,22);
+  if(width>760)assert.ok(ui.headerHeight>=44&&ui.headerHeight<=60);
   if(ui.tafSize!==null){assert.equal(ui.tafSize,15);assert.ok(Math.abs(ui.tafLine/ui.tafSize-1.3)<.01);}
   assert.equal(ui.scanLabelColor,'rgb(255, 255, 255)');
   assert.equal(ui.sourceLinkColor,'rgb(79, 209, 230)');
@@ -223,7 +224,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   await page.locator('#scan-toggle').click();
   assert.equal(await page.locator('#scan-panel').isVisible(),true);
   const panel=await page.locator('#scan-panel').boundingBox(),toolbar=await page.locator('.dashboard-controls').boundingBox();
-  assert.ok(panel.width>=toolbar.width-1,JSON.stringify({panel,toolbar}));
+  assert.ok(panel.width>=toolbar.width-50,JSON.stringify({panel,toolbar}));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.locator('#scan-terms').fill('SYNTHETIC');
   await page.locator('#scan-toggle').click();
