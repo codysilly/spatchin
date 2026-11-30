@@ -84,6 +84,7 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
     assert.ok(result.groups.every(g=>g.tops.length===1),JSON.stringify(result.groups));
     assert.ok(result.bodyRight<=result.buttonLeft+1,'reserved reload area');
     assert.ok(result.remarksTop>=result.bodyBottom-1,'remarks below body');
+    assert.ok(result.remarksTop-result.bodyBottom<=8,'remarks follow without a blank line');
     assert.equal(result.remarksSize,12);assert.equal(result.remarksColor,'rgb(163, 166, 168)');
     results.push({size:result.actual,wrap:result.wrapped});
     if(width===650||width===280){
