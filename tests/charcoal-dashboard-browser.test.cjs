@@ -176,6 +176,9 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   const sources=page.locator('details.sources');
   assert.equal(await sources.getAttribute('open'),null);
   assert.equal(await sources.locator('p').count(),4);
+  assert.equal(await page.locator('.source-limitations').count(),0);
+  assert.equal(await page.getByText('Data limitations',{exact:true}).count(),0);
+  assert.equal(await page.locator('.wip-banner').isVisible(),true);
   assert.equal(await sources.locator('p').first().isVisible(),false);
   await sources.locator('summary').click();
   assert.equal(await sources.locator('p').first().isVisible(),true);
@@ -472,7 +475,7 @@ for(const width of [1440,390])test('explicit MEM visual approach configuration r
    'COMBINED · INFO O · 0054Z',
    'SYNTHETIC ATIS. SIMUL VISUAL APCHS IN USE RY 18L, 18R. SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.'
   ]);
-  assert.match(await page.locator('.source-limitations').textContent(),/Advertised runway extraction is automated and may be incomplete/);
+  assert.equal(await page.locator('.source-limitations').count(),0);
   assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
   assert.deepEqual(errors,[]);
   mkdirSync('screenshots',{recursive:true});
