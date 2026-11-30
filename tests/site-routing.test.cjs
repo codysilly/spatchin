@@ -18,10 +18,13 @@ test('public homepage is the real v0.9 dashboard, not the former holding page',(
  assert.match(root,/<script type="module" src="app\.js" data-forecast="true">/);
  for(const path of ['airport-catalog.js','notam-reader.js','notam-snapshots.js','taf-reader.js','taf-timeline.js'])assert.ok(app.includes("import('./"+path+"')"),'missing module import '+path);
 });
-test('offline dashboard remains equivalent, including source warnings and version',()=>{
+test('offline dashboard remains equivalent, including approved Sources and version',()=>{
  assert.ok(local.includes('<base href="../">'));
  assert.equal(local.replace('<base href="../">',''),root);
- assert.ok(root.includes('do not use for real world flight planning or navigation'));
+ assert.doesNotMatch(root,/class="source-limitations"|<summary>Data limitations<\/summary>/);
+ assert.ok(root.includes('<a href="https://atis.info">atis.info</a>'));
+ assert.ok(root.includes('<div class="wip-banner" role="note">'+warning+'</div>'));
+ assert.match(readFileSync('docs/DASHBOARD.md','utf8'),/do not use it for real-world flight planning or navigation/);
  assert.match(css,/\.wip-banner\{[^}]*font:800 clamp\(16px,/);
  assert.match(css,/\.wip-banner\{[^}]*border-bottom:2px solid #ffb000/);
 });
