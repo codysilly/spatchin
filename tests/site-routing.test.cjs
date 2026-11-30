@@ -6,7 +6,7 @@ const root=readFileSync('index.html','utf8');
 const local=readFileSync('dashboard/index.html','utf8');
 const app=readFileSync('app.js','utf8');
 const css=readFileSync('charcoal-dashboard.css','utf8');
-const warning='WORK IN PROGRESS. Under development and not yet validated.';
+const warning='WORK IN PROGRESS';
 test('public homepage is the real v0.9 dashboard, not the former holding page',()=>{
  assert.match(root,/<title>Spatchin v0\.9<\/title>/);
  assert.ok(root.includes('<div class="wip-banner" role="note">'+warning+'</div>'));
