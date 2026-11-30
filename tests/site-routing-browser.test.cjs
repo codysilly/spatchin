@@ -171,7 +171,7 @@ test('dashboard starts and airport controls work while forecast module is pendin
   await page.goto(origin+'/dashboard/',{waitUntil:'domcontentloaded'});
   const grip=page.locator('[data-airport="IND"] .airport-head[data-airport-drag]');
   await grip.waitFor({state:'visible'});
-  await page.waitForFunction(()=>document.querySelector('[data-airport="IND"] .metar-raw')?.textContent.includes('KIND')||document.querySelector('[data-airport="IND"] .metar-status')?.textContent==='METAR UNAVAILABLE');
+  await page.waitForFunction(()=>document.querySelector('[data-airport="IND"] .metar-body .report-source')?.getAttribute('href')==='https://aviationweather.gov/data/metar/?ids=KIND'||document.querySelector('[data-airport="IND"] .metar-status')?.textContent==='METAR UNAVAILABLE');
   assert.ok(requests.includes('/data/metars.json'));
   assert.ok(requests.includes('/data/runways.json'));
   assert.ok(requests.includes('/taf-reader.js'));
