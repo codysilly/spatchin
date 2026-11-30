@@ -175,12 +175,13 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   assert.equal(await page.locator('.scan-title').innerText(),'SCAN');
   const sources=page.locator('details.sources');
   assert.equal(await sources.getAttribute('open'),null);
-  assert.equal(await sources.locator('p').count(),5);
+  assert.equal(await sources.locator('p').count(),4);
   assert.equal(await sources.locator('p').first().isVisible(),false);
   await sources.locator('summary').click();
   assert.equal(await sources.locator('p').first().isVisible(),true);
-  assert.deepEqual(await sources.locator('p strong').allTextContents(),['ATIS:','METAR:','TAF:','UTC forecast selector:','NOTAM reader:']);
-  assert.equal(await sources.locator('a').count(),3);
+  assert.deepEqual(await sources.locator('p strong').allTextContents(),['ATIS:','METAR:','TAF:','NOTAM:']);
+  assert.deepEqual(await sources.locator('a').allTextContents(),['atis.info','Aviation Weather Center','Aviation Weather Center','FAA NOTAM Search']);
+  assert.deepEqual(await sources.locator('a').evaluateAll(els=>els.map(a=>a.getAttribute('href'))),['https://atis.info','https://aviationweather.gov/','https://aviationweather.gov/','https://notams.aim.faa.gov/notamSearch/']);
   mkdirSync('screenshots',{recursive:true});
   await sources.screenshot({path:'screenshots/sources-expanded-'+width+'.png'});
   await sources.locator('summary').click();
@@ -423,20 +424,22 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
   await mem.locator('.metar-raw a').waitFor();await mem.locator('.taf-raw a').waitFor();
   await page.waitForFunction(()=>document.querySelector('.atis-value')?.textContent==='36C');
   assert.deepEqual(await mem.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
-  assert.equal(await mem.locator('.metar-raw').textContent(),raw);
+  assert.equal(await mem.locator('.metar-raw').textContent(),raw.replace('SPECI KMEM','METAR SPECI'));
+  assert.equal(await mem.locator('.metar-body').textContent(),'METAR SPECI 270805Z 27008KT 10SM FEW033 OVC041 04/01 A2995');
+  assert.equal(await mem.locator('.metar-remarks').textContent(),'RMK AO2 SYNTHETIC');
   assert.deepEqual((await mem.locator('.taf-raw').textContent()).split(/\s+/),taf.split(/\s+/));
-  assert.equal(await mem.locator('.metar-raw a').textContent(),'SPECI KMEM');
+  assert.equal(await mem.locator('.metar-raw a').textContent(),'METAR');
   assert.equal(await mem.locator('.taf-raw a').textContent(),'TAF KMEM');
   assert.equal(await mem.locator('.weather-source,.weather-badge,.taf>strong,.metar-status,.taf-status,.report-fallback').count(),0);
   await page.locator('#scan-toggle').click();
-  await page.locator('#scan-terms').fill('KMEM 270805Z, KMEM 270520Z');
+  await page.locator('#scan-terms').fill('SPECI 270805Z, KMEM 270520Z');
   assert.equal(await page.locator('#scan-count').textContent(),'0 / 2 matches');
   await page.locator('#scan-next').click();
-  assert.equal((await mem.locator('.metar-raw mark.scan-current').allTextContents()).join(''),'KMEM 270805Z');
+  assert.equal((await mem.locator('.metar-raw mark.scan-current').allTextContents()).join(''),'SPECI 270805Z');
   await page.locator('#scan-next').click();
   assert.equal((await mem.locator('.taf-raw mark.scan-current').allTextContents()).join(''),'KMEM 270520Z');
   await page.locator('#scan-terms').fill('');await page.locator('#scan-toggle').click();
-  assert.equal(await mem.locator('.metar-raw a').textContent(),'SPECI KMEM');
+  assert.equal(await mem.locator('.metar-raw a').textContent(),'METAR');
   assert.equal(await mem.locator('.taf-raw a').textContent(),'TAF KMEM');
   await page.evaluate(()=>{scrollTo(0,0);const banner=document.createElement('div');banner.className='synthetic-banner';banner.textContent='SYNTHETIC VISUAL TEST — NOT LIVE AVIATION DATA';document.querySelector('header').after(banner);});
   mkdirSync('screenshots',{recursive:true});
@@ -469,7 +472,7 @@ for(const width of [1440,390])test('explicit MEM visual approach configuration r
    'COMBINED · INFO O · 0054Z',
    'SYNTHETIC ATIS. SIMUL VISUAL APCHS IN USE RY 18L, 18R. SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.'
   ]);
-  assert.match(await page.locator('.sources').textContent(),/Advertised runway extraction is automated and may be incomplete/);
+  assert.match(await page.locator('.source-limitations').textContent(),/Advertised runway extraction is automated and may be incomplete/);
   assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
   assert.deepEqual(errors,[]);
   mkdirSync('screenshots',{recursive:true});
@@ -572,6 +575,11 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   assert.equal(await toggleCard.evaluate(el=>getComputedStyle(el).color),'rgb(180, 227, 61)');
   assert.equal(await toggleCard.getAttribute('aria-expanded'),'true');
   await toggleCard.press('Enter');assert.equal(await toggleCard.getAttribute('aria-expanded'),'false');assert.equal(await mem.locator('.airport-content').isHidden(),true);
+  assert.equal(await mem.locator('.airport-category-rail').isVisible(),true);
+  assert.equal(await mem.locator('.airport-category-rail').textContent(),'VFR');
+  assert.equal(await mem.locator('.icao').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+  assert.equal(await toggleCard.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+  assert.equal(await mem.locator('.collapsed-weather-summary').isVisible(),true);
   await ord.locator('[data-weather-reload="metar"]').click();
   await raw(ord,'metar').filter({hasText:'METAR-2'}).waitFor();
   assert.equal(await toggleCard.getAttribute('aria-expanded'),'false');
