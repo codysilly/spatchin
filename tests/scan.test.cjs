@@ -1,8 +1,11 @@
+const {installDashboardProbe}=require('./dashboard-module-support.cjs');
 // Run: node --test tests/scan.test.cjs (Playwright + installed Chromium required).
 const {test, before, after, beforeEach, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {mkdtempSync} = require('node:fs');
+const {pythonCommand} = require('./python-launcher.cjs');
+const {mkdtempSync,readFileSync} = require('node:fs');
+const diagramIndex=JSON.parse(readFileSync('data/airport-diagrams.json','utf8'));
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const {chromium} = require('playwright');
@@ -10,7 +13,7 @@ const screenshots = mkdtempSync(join(tmpdir(), 'spatchin-scan-'));
 let browser, server, context, page, errors, external;
 const url = 'http://127.0.0.1:8766';
 before(async () => {
-  server = spawn('python3', ['-m', 'http.server', '8766', '--bind', '127.0.0.1', '--directory', process.cwd()], {stdio:'ignore'});
+  server = spawn(pythonCommand(), ['-B', '-m', 'http.server', '8766', '--bind', '127.0.0.1', '--directory', process.cwd()], {stdio:'ignore'});
   for (let i=0;i<50;i++) {try {if ((await fetch(url)).ok) break;} catch {} await new Promise(r=>setTimeout(r,100));}
   browser = await chromium.launch({...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {}), headless:true});
 });
@@ -20,14 +23,38 @@ beforeEach(async () => {
   page = await context.newPage(); errors=[]; external=[];
   await context.route('**/*', route => {
     if (new URL(route.request().url()).origin === url) return route.continue();
+    if (route.request().url() === 'https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;700&family=Overpass:wght@400;600;700;800&display=swap') return route.fulfill({status:200,contentType:'text/css',body:''});
     external.push(route.request().url());return route.abort();
   });
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url);
+  // Stable, synthetic weather responses: do not depend on changing published observations.
+  const stamp = new Date().toISOString();
+  const stations = ['KORD','KLAX','KJFK','KMEM','KATL'];
+  await context.route('**/data/metars.json?*',route=>route.fulfill({json:{
+    updated_utc:stamp,metars:stations.map(icaoId=>({
+      icaoId,obsTime:Math.floor(Date.parse(stamp)/1000),wdir:180,wspd:12,wgst:20,fltCat:'VFR',
+      rawOb:icaoId+' SYNTHETIC SCAN TEST 18012G20KT'
+    }))
+  }}));
+  await context.route('**/data/atis.json?*',route=>route.fulfill({json:{
+    retrieved_utc:stamp,configured_airports:stations,
+    airports:{KORD:[{airport:'KORD',type:'combined',code:'A',time:'1200',updatedAt:stamp,
+      datis:'SYNTHETIC ORD ATIS. ARR EXP RWY 04L. DEPS EXP RWYS 04R.'}]}
+  }}));
+  // Forecast behavior has its own browser suite; keep this suite independent of live forecast ages.
+  await context.route('**/data/tafs.json?*',route=>route.fulfill({json:{updated_utc:stamp,tafs:[]}}));
+  await installDashboardProbe(page,url);await page.goto(url+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');
   // Exercise existing aviation fixtures as a saved selection, independent of defaults.
   await page.evaluate(()=>localStorage.setItem('spatchin-airports',JSON.stringify(['ORD','LAX','JFK'])));
-  await page.reload();
-  await page.waitForFunction(()=>document.querySelectorAll('.rw-table > tbody > tr.runway-row').length===32 && Object.values(metars).some(m=>m?.wind));
+  await page.reload();await page.waitForFunction(()=>typeof render==='function');
+  await page.waitForFunction(()=>document.querySelectorAll('.rw-table > tbody > tr.runway-row').length===32 &&
+    document.querySelectorAll('.airport .category-vfr').length===3 &&
+    [...document.querySelectorAll('.airport .metar-raw')].length===3 &&
+    [...document.querySelectorAll('.airport .metar-raw')].every(el=>el.textContent.includes('SYNTHETIC SCAN TEST')) &&
+    document.querySelectorAll('.airport .metar-status').length===0 &&
+    document.querySelector('.rw-table td[title]')?.title.startsWith('Approximate magnetic runway heading') &&
+    document.querySelector('[data-airport="ORD"] .atis-raw'));
+  await page.waitForLoadState('networkidle');
 });
 afterEach(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(external,[],'No external requests');});
 async function search(value) {
@@ -48,17 +75,22 @@ test('fresh storage uses MEM only without writing preferences or changing SCAN',
     localStorage.setItem('spatchin-scan-v1',JSON.stringify({keywords:'MEM',enabled:true,caseSensitive:false,expanded:false,colors:{MEM:'#ffd166'}}));
   });
   const scan=await page.evaluate(()=>localStorage.getItem('spatchin-scan-v1'));
-  await page.reload();
+  await page.reload();await page.waitForFunction(()=>typeof render==='function');
   await page.waitForFunction(()=>!loading && metars.MEM?.error==='No valid METAR returned');
   assert.deepEqual(await page.locator('.icao').allTextContents(),['MEM']);
-  assert.equal(await page.evaluate(()=>icao('MEM')),'KMEM');
+  assert.equal(await page.locator('[data-airport="MEM"] .metar-panel a.report-source').getAttribute('href'),'https://aviationweather.gov/data/metar/?ids=KMEM');
   assert.equal(await page.locator('.metar-status').textContent(),'METAR UNAVAILABLE');
   await page.waitForFunction(()=>document.querySelectorAll('.rw-table > tbody > tr.runway-row').length===8);
-  // Published MEM now uses NASR; SCAN must preserve its bearing/provenance labels.
-  assert.equal(await page.evaluate(()=>runwayBearingLabel('MEM')),'FAA NASR true alignment');
+  // SCAN must preserve the published magnetic runway headings and provenance.
+  await page.waitForFunction(()=>document.querySelector('[data-airport="MEM"] .rw-table td[title]')?.title.startsWith('Approximate magnetic runway heading'));
+  assert.ok((await page.locator('[data-airport="MEM"] .rw-table > tbody > tr.runway-row td:first-child').evaluateAll(cells=>cells.map(cell=>cell.title))).every(title=>title.startsWith('Approximate magnetic runway heading:')));
   assert.deepEqual(await page.locator('.rw-table > tbody > tr.runway-row td:first-child').allTextContents(),['09','18C','18L','18R','27','36C','36L','36R']);
-  assert.equal(await page.locator('.rw-table > tbody > tr.runway-row > td.unknown:not(:has(button))').count(),16);
-  assert.equal(await page.locator('[data-airport="MEM"] .airport-diagram a').getAttribute('href'),'https://aeronav.faa.gov/d-tpp/2611/00253AD.PDF');
+  assert.deepEqual(await page.locator('.rw-table > tbody > tr.runway-row > td:nth-child(2), .rw-table > tbody > tr.runway-row > td:nth-child(3)').allTextContents(),Array(16).fill('—'));
+  const chart=page.locator('[data-airport="MEM"] .airport-diagram a');
+  const start=Date.parse(diagramIndex.effective_from_utc),end=Date.parse(diagramIndex.effective_to_utc);
+  const expected=Date.now()>=start&&Date.now()<end?'https://aeronav.faa.gov/d-tpp/'+diagramIndex.cycle+'/'+diagramIndex.airports.MEM.pdf_name:'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dtpp/search/?ident=KMEM';
+  await page.waitForFunction(expected=>document.querySelector('[data-airport="MEM"] .airport-diagram a')?.href===expected,expected);
+  assert.equal(await chart.getAttribute('href'),expected);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-airports')),null);
   assert.equal(await page.evaluate(()=>localStorage.getItem('niltsi-airports')),null);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-scan-v1')),scan);
@@ -66,7 +98,8 @@ test('fresh storage uses MEM only without writing preferences or changing SCAN',
 
 test('KMEM observation loads through refresh and renders on the MEM card',async()=>{
   const observed = Math.floor(Date.now()/1000);
-  const raw = 'KMEM OFFLINE TEST OBSERVATION';
+  const raw = 'SPECI KMEM OFFLINE TEST OBSERVATION';
+  const displayed='METAR SPECI OFFLINE TEST OBSERVATION';
   let requests = 0, fail = false;
   // Test-only response: never written to published data or obtained from a provider.
   await page.route('**/data/metars.json?*',route=>{
@@ -81,21 +114,35 @@ test('KMEM observation loads through refresh and renders on the MEM card',async(
     localStorage.removeItem('spatchin-airports');
     localStorage.removeItem('niltsi-airports');
   });
-  await page.reload();
+  await page.reload();await page.waitForFunction(()=>typeof render==='function');
   const card=page.locator('.airport');
   await page.waitForFunction(()=>windLabel(metars.MEM?.wind)==='180° / 12G20KT');
   assert.ok(requests>0,'Startup refresh fetched same-origin METAR JSON');
   assert.equal(await card.count(),1);
   assert.equal(await card.locator('.icao').textContent(),'MEM');
-  assert.equal(await card.locator('.name').textContent(),'Memphis International Airport');
-  assert.equal(await card.locator('.metar-status').textContent(),'METAR CURRENT');
-  assert.match(await card.locator('.metar-raw').textContent(),/KMEM OFFLINE TEST OBSERVATION/);
-  assert.equal(await card.locator('a.weather-badge').getAttribute('href'),
+  assert.equal(await card.locator('.name').textContent(),'FREDERICK W SMITH INTL/MEMPHIS');
+  assert.equal(await card.locator('.metar-status').count(),0);
+  assert.match(await card.locator('.metar-raw').textContent(),/SPECI OFFLINE TEST OBSERVATION/);
+  assert.equal(await card.locator('.metar-panel a.report-source').getAttribute('href'),
     'https://aviationweather.gov/data/metar/?ids=KMEM');
-  fail=true;await page.evaluate(()=>refresh());assert.equal(await card.locator('.metar-status').textContent(),'METAR CURRENT');assert.equal(await card.locator('.metar-raw').textContent(),raw);assert.match(await card.locator('.metar-retained').textContent(),/refresh failed.*retained/i);
+  assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'METAR');
+  await card.locator('[data-airport-collapse]').click();
+  assert.equal(await card.locator('.airport-content').isHidden(),true);
+  await search('SPECI OFFLINE TEST');
+  assert.equal(await page.locator('#scan-count').textContent(),'0 / 1 matches');
+  await page.locator('#scan-next').click();
+  assert.equal((await card.locator('.metar-raw mark.scan-current').allTextContents()).join(''),'SPECI OFFLINE TEST');
+  assert.equal(await card.locator('[data-airport-collapse]').getAttribute('aria-expanded'),'true');
+  assert.equal(await card.locator('.airport-content').isVisible(),true);
+  assert.equal(await card.locator('.metar-raw').textContent(),displayed);
+  assert.equal(await page.evaluate(()=>metars.MEM.raw),raw,'source raw METAR is unchanged');
+  await search('');
+  assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'METAR');
+  fail=true;await page.evaluate(()=>refresh());assert.equal(await card.locator('.metar-status').count(),0);assert.equal(await card.locator('.metar-raw').textContent(),displayed);assert.match(await card.locator('.metar-retained').textContent(),/refresh failed.*retained/i);
+  await page.route('**/data/atis.json?*',route=>route.fulfill({json:{retrieved_utc:new Date().toISOString(),configured_airports:['KMEM'],airports:{}}}));
   await page.evaluate(()=>refreshAtis());
-  assert.equal(await card.locator('.atis-provider').textContent(),'atis.info · STALE / UNVERIFIED');
-  assert.match(await card.locator('.atis-full').textContent(),/ATIS not available\./);
+  assert.equal(await card.locator('.atis-provider').textContent(),'UNAVAILABLE');
+  assert.doesNotMatch(await card.locator('.atis-full').textContent(),/Configured airport; no usable ATIS report in this snapshot\./);assert.equal(await card.locator('.atis-top h3 a').textContent(),'ATIS');assert.equal(await card.locator('.atis-full a').count(),0);
   assert.equal(await card.locator('.atis-raw').count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-airports')),null);
 });
@@ -110,11 +157,11 @@ test('literal matching, case toggle, whitespace, duplicates and overlap priority
 test('distinct stable colors, saved keywords/preferences, master switch',async()=>{
   await fixture('<p>Alpha Bravo</p>');await search('Alpha, Bravo');await count(2);
   const colors=await page.locator('#fixture mark').evaluateAll(ms=>ms.map(m=>m.style.backgroundColor));assert.notEqual(colors[0],colors[1]);
-  await page.locator('#scan-case').check();await page.reload();
+  await page.locator('#scan-case').check();await page.reload();await page.waitForFunction(()=>typeof render==='function');
   assert.equal(await page.locator('#scan-terms').inputValue(),'Alpha, Bravo');assert.equal(await page.locator('#scan-case').isChecked(),true);
   assert.deepEqual(await page.locator('.scan-chip').evaluateAll(ms=>ms.map(m=>m.style.backgroundColor)),colors);
   await page.locator('#scan-enabled').uncheck();await count(0,'mark[data-scan-match]');
-  await page.reload();assert.equal(await page.locator('#scan-enabled').isChecked(),false);assert.equal(await page.locator('#scan-terms').inputValue(),'Alpha, Bravo');
+  await page.reload();await page.waitForFunction(()=>typeof render==='function');assert.equal(await page.locator('#scan-enabled').isChecked(),false);assert.equal(await page.locator('#scan-terms').inputValue(),'Alpha, Bravo');
   await page.locator('#scan-enabled').check();await fixture('<p>Alpha Bravo</p>');await count(2);
 });
 test('navigation wraps, counts, reveals native and custom disclosures, preserves keyboard focus',async()=>{
@@ -143,7 +190,7 @@ test('safe DOM highlighting preserves links, listeners, inputs and editable cont
   await search('');await count(0);assert.match(await page.locator('#fixture p').textContent(),/^<img/);
 });
 test('airport, METAR, ATIS and runway behavior survives highlights and data refresh',async()=>{
-  await page.waitForFunction(()=>document.querySelectorAll('.atis-raw').length>0 && document.querySelector('.rw-table td[title]').title.startsWith('FAA NASR true alignment'));
+  await page.waitForFunction(()=>document.querySelectorAll('.atis-raw').length>0 && document.querySelector('.rw-table td[title]').title.startsWith('Approximate magnetic runway heading'));
   const dashboard = () => page.locator('#cards').evaluate(el=>({
     text:el.textContent,
     runways:[...el.querySelectorAll('.rw-table > tbody > tr.runway-row')].map(row=>[...row.cells].map(cell=>({text:cell.textContent,title:cell.title})))
@@ -158,6 +205,7 @@ test('airport, METAR, ATIS and runway behavior survives highlights and data refr
   await page.waitForFunction(()=>document.querySelectorAll('.airport').length===3 && document.querySelectorAll('#cards mark').length>10);
   assert.equal(await page.locator('.rw-table > tbody > tr.runway-row').count(),32);assert.match(await page.evaluate(()=>windLabel(Object.values(metars).find(m=>m?.wind)?.wind)),/KT/);
   await page.locator('#scan-enabled').uncheck();assert.equal(await page.locator('#cards mark').count(),0);
+  await page.waitForLoadState('networkidle');
   assert.deepEqual(await dashboard(),baseline,'Airport changes and local refreshes preserve original aviation data');
 });
 test('removed airport details and technical metadata are absent from SCAN',async()=>{
@@ -167,9 +215,9 @@ test('removed airport details and technical metadata are absent from SCAN',async
 });
 
 test('corrupt or denied storage does not prevent operation',async()=>{
-  await page.evaluate(()=>localStorage.setItem('spatchin-scan-v1','{broken'));await page.reload();await search('METAR');assert.ok(await page.locator('mark').count()>0);
+  await page.evaluate(()=>localStorage.setItem('spatchin-scan-v1','{broken'));await page.reload();await page.waitForFunction(()=>typeof render==='function');await search('METAR');assert.ok(await page.locator('mark').count()>0);
   await page.addInitScript(()=>{Storage.prototype.getItem=()=>{throw Error('denied')};Storage.prototype.setItem=()=>{throw Error('denied')};});
-  await page.reload();await search('ATIS');assert.ok(await page.locator('mark').count()>0);
+  await page.reload();await page.waitForFunction(()=>typeof render==='function');await search('ATIS');assert.ok(await page.locator('mark').count()>0);
 });
 test('dark dashboard screenshots and narrow-screen toolbar',async()=>{
   await search('METAR, ATIS, 04L');await page.screenshot({path:join(screenshots,'scan-desktop.png'),fullPage:true});
@@ -216,7 +264,7 @@ test('collapse preserves highlights, selected match, preferences and dashboard c
   await page.locator('#scan-next').click();assert.equal(await page.locator('#scan-count').textContent(),'2 / 2 matches');
   await page.locator('#scan-case').check();assert.equal(await page.locator('#scan-keyword-count').textContent(),'2 active keywords');
   await page.locator('#scan-enabled').uncheck();assert.equal(await page.locator('#scan-keyword-count').textContent(),'0 active keywords');
-  await page.locator('#scan-toggle').click();await page.reload();
+  await page.locator('#scan-toggle').click();await page.reload();await page.waitForFunction(()=>typeof render==='function');
   assert.equal(await page.locator('#scan-panel').isHidden(),true);
   await page.locator('#scan-toggle').click();
   assert.equal(await page.locator('#scan-terms').inputValue(),'ZEBRA, zebra, ,');
@@ -226,11 +274,11 @@ test('collapse preserves highlights, selected match, preferences and dashboard c
 
 test('saved searches highlight while collapsed and older preferences migrate safely',async()=>{
   await page.evaluate(()=>localStorage.setItem('spatchin-scan-v1',JSON.stringify({keywords:'METAR, ATIS',enabled:true,caseSensitive:false,colors:{METAR:'#ffd166'}})));
-  await page.reload();
+  await page.reload();await page.waitForFunction(()=>typeof render==='function');
   assert.equal(await page.locator('#scan-panel').isHidden(),true);
   await page.waitForFunction(()=>document.querySelectorAll('#cards mark').length>3);
   assert.equal(await page.locator('#scan-keyword-count').textContent(),'2 active keywords');
-  await page.locator('#scan-toggle').click();await page.reload();
+  await page.locator('#scan-toggle').click();await page.reload();await page.waitForFunction(()=>typeof render==='function');
   assert.equal(await page.locator('#scan-panel').isVisible(),true);
   assert.equal(await page.locator('#scan-terms').inputValue(),'METAR, ATIS');
 });

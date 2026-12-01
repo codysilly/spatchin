@@ -1,10 +1,8 @@
 // Offline: execute the actual dashboard in a VM with storage/DOM stubs and no network.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
-const {join} = require('node:path');
+const {mountInVM}=require('./dashboard-module-support.cjs');
 const vm = require('node:vm');
-const source = readFileSync(join(__dirname, '../app.js'), 'utf8');
 const NEW = 'spatchin-airports', OLD = 'niltsi-airports';
 const defaults = ['MEM'];
 test('MEM is the only fallback, maps to KMEM, and does not write preferences', () => {
@@ -44,10 +42,10 @@ function load(values = {}, {readFailures = [], writeFails = false, unavailable =
       },
     };
   }});
-  vm.runInContext(source, context);
+  const {run}=mountInVM(context);
   return {stored, writes, reads,
-    airports: () => JSON.parse(vm.runInContext('JSON.stringify(airports)', context)),
-    run: code => vm.runInContext(code, context),
+    airports: () => JSON.parse(run('JSON.stringify(airports)')),
+    run,
   };
 }
 test('new preferences take precedence and do not read or overwrite legacy or SCAN', () => {
@@ -115,4 +113,36 @@ test('migration write failure keeps loaded preferences and legacy; later saves d
   assert.equal(app.stored.has(NEW), false);
   assert.doesNotThrow(() => app.run('airports.push("ATL");save();'));
   assert.deepEqual(app.airports(), ['JFK','ORD','ATL']);
+});
+
+test('reorder saves existing airport preference order without changing membership',()=>{
+ const app=load({[NEW]:'["MEM","IND","OAK"]'});
+ assert.equal(app.run('moveAirport("MEM",2)'),true);
+ assert.deepEqual(app.airports(),['IND','OAK','MEM']);
+ assert.equal(app.stored.get(NEW),'["IND","OAK","MEM"]');
+ assert.equal(app.run('moveAirport("OAK",0)'),true);
+ assert.deepEqual(app.airports(),['OAK','IND','MEM']);
+ assert.equal(app.run('moveAirport("OAK",0)'),false);
+ assert.equal(app.run('moveAirport("MEM",99)'),false);
+ assert.equal(app.run('moveAirport("FOO",0)'),false);
+ assert.deepEqual(app.airports(),['OAK','IND','MEM']);
+ assert.deepEqual(load(Object.fromEntries(app.stored)).airports(),['OAK','IND','MEM']);
+});
+
+test('airport ordering helpers normalize and move without storage or DOM side effects',()=>{
+ const app=load({[NEW]:'["MEM","IND","OAK"]'});
+ const result=JSON.parse(app.run(`JSON.stringify((()=>{
+  const input=['OAK','MEM','OAK','ind',null,'IND'];
+  const normalized=AirportOrder.normalize(input);
+  const changed=AirportOrder.move(normalized,'IND',0);
+  const rejected=[AirportOrder.move(normalized,'IND',0),AirportOrder.move(normalized,'MEM',-1),AirportOrder.move(normalized,'MEM',1.5),AirportOrder.move(normalized,'XXX',0)];
+  return {input,normalized,changed,rejected,invalid:AirportOrder.normalize({})};
+ })())`));
+ assert.deepEqual(result.input,['OAK','MEM','OAK','ind',null,'IND']);
+ assert.deepEqual(result.normalized,['IND','OAK','MEM']);
+ assert.equal(result.changed,true);
+ assert.deepEqual(result.rejected,[false,false,false,false]);
+ assert.equal(result.invalid,null);
+ assert.deepEqual(app.airports(),['MEM','IND','OAK']);
+ assert.deepEqual(app.writes,[]);
 });

@@ -1,17 +1,15 @@
 # Cloudflare ATIS scheduler
 
+The common dispatch implementation and preserved independent settings are documented in [SHARED_SCHEDULERS.md](SHARED_SCHEDULERS.md).
+
 The `spatchin-atis-scheduler` Worker is a separate timing source for the existing
-ATIS collection workflow. At minute zero of every UTC hour, Cloudflare invokes
+ATIS collection workflow. At minutes 00, 10, 20, 30, 40 and 50 of each UTC hour, Cloudflare invokes
 the Worker, which makes one authenticated `workflow_dispatch` request for
 `.github/workflows/atis-update.yml` on `main`. GitHub Actions continues to run
 `scripts/update_atis.py`, commit changed `data/atis.json`, and publish GitHub
 Pages. The Worker never contacts atis.info or processes aviation data.
 
-The existing GitHub Actions schedules intentionally remain enabled during
-preparation and initial operation. The workflow's `spatchin-atis-update`
-concurrency group prevents overlapping collectors. Remove those schedules only
-in a separate reviewed cutover after repeated end-to-end Cloudflare success;
-preserve `workflow_dispatch` so the Worker can continue dispatching the job.
+Owner authorized the ten-minute Cloudflare-only cutover on 2026-11-30. The previous hourly Worker and six GitHub schedules remain in production until the reviewed cutover is executed. Deploy the reviewed ATIS Worker configuration before merging the removal of the GitHub schedules; preserve `workflow_dispatch` and the `spatchin-atis-update` concurrency group. Verify the new trigger and successful dispatch at a non-hourly offset; avoid prolonged dual scheduling. Do not manually dispatch additional provider requests.
 
 ## Offline validation
 
@@ -49,7 +47,7 @@ npm run deploy
 
 `wrangler secret put` securely prompts for the token and may immediately deploy
 a Worker version. `npm run deploy` deploys the reviewed Worker and activates the
-`0 * * * *` UTC Cron Trigger. Confirm the deployment summary names only
+`*/10 * * * *` UTC Cron Trigger. Confirm the deployment summary names only
 `spatchin-atis-scheduler`. It needs no route, domain, storage binding, provider
 credential, or access to atis.info.
 
@@ -61,11 +59,10 @@ attempt number, outcome, HTTP status, and safe request/rate-limit metadata.
 They never include response bodies or credentials. HTTP 204 means GitHub
 accepted a dispatch; it does not prove that the workflow or collector succeeded.
 
-After deployment, retain the GitHub schedules while verifying several hourly
-cycles:
+Before removing GitHub schedules, verify the deployed ten-minute trigger and a successful non-hourly scheduled cycle. Existing hourly success is the baseline; avoid extended dual scheduling. After cutover verify several consecutive ten-minute cycles:
 
-1. Confirm Cloudflare lists `0 * * * *` in UTC for `spatchin-atis-scheduler`.
-2. At minute zero, find one Worker log with `outcome: "accepted"` and
+1. Confirm Cloudflare lists only `*/10 * * * *` in UTC for `spatchin-atis-scheduler`.
+2. At a ten-minute offset other than minute zero, find one Worker log with `outcome: "accepted"` and
    `http_status: 204`.
 3. In GitHub Actions, correlate it with one **Update ATIS Data** run whose event
    is `workflow_dispatch` and whose branch is `main`.
@@ -76,10 +73,7 @@ cycles:
 
 ## Separate cutover and rollback
 
-Only after repeated successful hourly cycles, use the prepared cutover change
-to remove the six `schedule` entries from `.github/workflows/atis-update.yml`.
-Keep `workflow_dispatch`. Review and merge that change separately so the old
-timer remains available throughout preparation and verification.
+After the reviewed Worker deployment and non-hourly success are verified, merge the reviewed cutover PR removing the six `schedule` entries from `.github/workflows/atis-update.yml`. Keep `workflow_dispatch`. Verify main, Pages publication, and subsequent ten-minute cycles. If the merge cannot proceed, restore the prior hourly Worker trigger rather than leave both ten-minute schedulers active.
 
 For rollback after cutover, first restore the six GitHub schedule entries in a
 reviewed workflow change. Once GitHub scheduling is confirmed, disable the

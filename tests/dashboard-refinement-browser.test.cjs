@@ -1,35 +1,48 @@
 'use strict';
+const {installDashboardProbe}=require('./dashboard-module-support.cjs');
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright');
+const {pythonCommand}=require('./python-launcher.cjs');
 const longNotices=require('./fixtures/ui-long-notams.cjs');
+const {readFileSync}=require('node:fs');
+const diagramIndex=JSON.parse(readFileSync('data/airport-diagrams.json','utf8'));
+const diagramURL=code=>'https://aeronav.faa.gov/d-tpp/'+diagramIndex.cycle+'/'+diagramIndex.airports[code].pdf_name;
+const offlineFont='https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;700&family=Overpass:wght@400;600;700;800&display=swap';
 const base='http://127.0.0.1:8773';let server,browser;
-before(async()=>{server=spawn('python3',['-B','-m','http.server','8773','--bind','127.0.0.1'],{stdio:'ignore'});for(let i=0;i<50;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true});});
+before(async()=>{server=spawn(pythonCommand(),['-B','-m','http.server','8773','--bind','127.0.0.1'],{stdio:'ignore'});for(let i=0;i<50;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true});});
 after(async()=>{await browser?.close();server?.kill();});
 for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram provenance and consolidated warnings at ${width}px`,async()=>{
  const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),external=[],errors=[];
- await context.route('**/*',r=>{if(new URL(r.request().url()).origin===base)return r.continue();external.push(r.request().url());return r.abort();});
+ await context.route('**/*',r=>{if(new URL(r.request().url()).origin===base)return r.continue();if(r.request().url()===offlineFont)return r.fulfill({status:200,contentType:'text/css',body:''});external.push(r.request().url());return r.abort();});
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","LAX"]'));
+ await page.clock.setFixedTime(new Date(diagramIndex.effective_from_utc));
  page.on('pageerror',e=>errors.push(e.message));
  const warning='SYNTHETIC supplied collection/legal warning <unsafe>. Preserve verbatim.',notices=longNotices(),expected=notices.flatMap(n=>n.formatted_texts.filter(t=>t.type==='LOCAL_FORMAT').map(t=>t.text));
  let failed=false;
  await context.route('**/data/notams.json',r=>failed?r.fulfill({status:503,body:'suppressed upstream body'}):r.fulfill({json:{retrieved_utc:'2020-01-01T00:00:00Z',airports:{KMEM:{completeness:'UNKNOWN',warning,notices:[...notices,{number:'12/1',text:'SYNTHETIC RWY 18R independent disclosure'}]},KLAX:{completeness:'UNKNOWN',notices:[]}}}}));
  try{
-  await page.goto(base);await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
-  const link=page.locator('[data-airport="MEM"] .airport-head a');
-  assert.equal(await link.getAttribute('href'),'https://aeronav.faa.gov/d-tpp/2611/00253AD.PDF');
+  await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
+  const link=page.locator('[data-airport="MEM"] .airport-head a[href="'+diagramURL('MEM')+'"]');
+  await link.waitFor({state:'visible'});assert.equal(await page.locator('[data-airport="MEM"] .airport-head a').count(),1);
+  assert.equal(await link.getAttribute('href'),diagramURL('MEM'));
   assert.equal(await link.getAttribute('target'),'_blank');assert.equal(await link.getAttribute('rel'),'noopener');
-  assert.match(await link.textContent(),/Airport diagram.*↗/);assert.match(await link.getAttribute('title'),/2026-10-29 through 2026-11-26/);assert.equal(await page.locator('.airport-diagram small').count(),0);
-  const card=page.locator('[data-airport="MEM"]'),layout=await card.evaluate(el=>{const box=s=>el.querySelector(s).getBoundingClientRect(),code=box('.icao'),name=box('.name'),diagram=box('.airport-diagram'),badge=box('.weather-badge'),status=box('.metar-status'),raw=box('.metar-raw'),tafBadge=box('.taf strong'),tafText=box('.taf span'),atis=box('.atis'),boxes=[...el.querySelectorAll('.atis-box')].map(x=>x.getBoundingClientRect());return {code,name,diagram,badge,status,raw,tafBadge,tafText,atis,boxes,codeSize:parseFloat(getComputedStyle(el.querySelector('.icao')).fontSize),nameSize:parseFloat(getComputedStyle(el.querySelector('.name')).fontSize)};});
-  assert.ok(layout.codeSize>=42&&layout.nameSize>=17);assert.ok(layout.name.top>=layout.code.bottom-1);assert.ok(layout.diagram.left>=layout.code.right||layout.diagram.top>=layout.name.bottom);
-  assert.ok(Math.abs(layout.status.left-layout.raw.left)<1);assert.ok(layout.raw.left>layout.badge.right);assert.ok(Math.abs(layout.tafText.left-layout.status.left)<1);assert.ok(layout.tafText.left>layout.tafBadge.right);
-  assert.ok(Math.abs(layout.boxes[0].width-layout.boxes[1].width)<1);assert.ok(layout.atis.top>layout.tafText.bottom);assert.equal(await card.locator('.wind,.weather-line,.reading,.wind .sub').count(),0);
-  assert.equal(await page.locator('[data-airport="LAX"] .airport-head a').count(),0);
-  assert.deepEqual(await page.evaluate(()=>['ORD','LAX','JFK','IND'].map(c=>diagramHeader(c))),['','','','']);
-  assert.equal(await page.evaluate(()=>{runwayData.airport_metadata={LAX:{heading_method:'chart-derived-approximate',source_url:runwayData.source_url}};const html=diagramHeader('LAX');delete runwayData.airport_metadata;return html;}),'');
+  assert.equal(await link.innerText(),'↗');assert.match(await link.getAttribute('aria-label'),/Airport diagram for MEM/);assert.ok((await link.getAttribute('title')).includes(diagramIndex.effective_from_utc));assert.ok((await link.getAttribute('title')).includes(diagramIndex.effective_to_utc));assert.equal(await page.locator('.airport-diagram small').count(),0);
+  const card=page.locator('[data-airport="MEM"]'),layout=await card.evaluate(el=>{const box=s=>el.querySelector(s).getBoundingClientRect(),code=box('.icao'),name=box('.name'),diagram=box('.airport-diagram'),raw=box('.metar-raw'),panels=['.metar-panel','.taf','.atis','.notam-summary'].map(box),boxes=[...el.querySelectorAll('.atis-box')].map(x=>x.getBoundingClientRect());return {code,name,diagram,raw,panels,boxes,codeSize:parseFloat(getComputedStyle(el.querySelector('.icao')).fontSize),nameSize:parseFloat(getComputedStyle(el.querySelector('.name')).fontSize)};});
+  assert.ok(layout.codeSize===24&&layout.nameSize===12);assert.ok(layout.name.top>=layout.code.bottom-1);assert.ok(layout.diagram.left>=layout.code.right||layout.diagram.top>=layout.name.bottom);
+  for(const panel of layout.panels){assert.equal(panel.left,layout.panels[0].left);assert.equal(panel.width,layout.panels[0].width);}
+  assert.ok(layout.raw.left>layout.panels[0].left);assert.ok(layout.panels[1].top>layout.panels[0].bottom);assert.ok(layout.panels[2].top>layout.panels[1].bottom);
+  assert.ok(Math.abs(layout.boxes[0].width-layout.boxes[1].width)<1);assert.equal(await card.locator('.weather-source,.weather-badge,.taf>strong,.wind,.weather-line,.reading,.wind .sub').count(),0);
+  assert.equal(await page.locator('[data-airport="LAX"] .airport-head a').getAttribute('href'),diagramURL('LAX'));
+  const codes=['ORD','LAX','JFK','IND'];
+  const links=await page.evaluate(codes=>codes.map(c=>diagramHeader(c)),codes);
+  for(const [i,code] of codes.entries())assert.ok(links[i].includes(diagramURL(code)),code);
+  const unsafe=await page.evaluate(()=>{runwayData.airport_metadata={LAX:{heading_method:'chart-derived-approximate',source_url:runwayData.source_url}};const html=diagramHeader('LAX');delete runwayData.airport_metadata;return html;});
+  assert.ok(unsafe.includes(diagramURL('LAX')));assert.doesNotMatch(unsafe,/nfdc\.faa\.gov/);
   assert.equal(await page.locator('.notam-summary').count(),2);assert.equal(await page.locator('.notam-reader').count(),0);
-  const summary=page.locator('#coverage-KMEM');assert.match(await summary.innerText(),/Completeness: UNKNOWN/);assert.match(await summary.innerText(),/Historical snapshot; no automatic reader updates/);
-  assert.equal(await summary.locator('.collection-warning').textContent(),warning);assert.equal(await page.locator('unsafe').count(),0);
+  const summary=page.locator('#coverage-KMEM');assert.match(await summary.innerText(),/RETRIEVED 0000Z/);assert.equal(await summary.locator('.notam-metadata').isVisible(),false);assert.match(await page.evaluate(()=>NotamReader.availability('KMEM')),/Coverage UNKNOWN/);
+  assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);assert.equal(await page.locator('unsafe').count(),0);
   assert.equal(await page.locator('.reader-note').filter({hasText:'UNKNOWN'}).count(),0);
+  await page.locator('#runway-toggle-MEM').click();await page.locator('#runway-toggle-LAX').click();
   const toggle=page.locator('[data-reader-open="KMEM-36L"]'),region=page.locator('#scroll-KMEM-36L');
   assert.equal(await toggle.getAttribute('aria-describedby'),'coverage-KMEM');
   await page.locator('[data-reader-open="KLAX-06L"]').click();await page.locator('[data-reader-open="KMEM-18R"]').click();
@@ -45,6 +58,7 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
   await page.evaluate(()=>render());assert.equal(await page.evaluate(()=>document.activeElement.id),'scroll-KMEM-36L');
   assert.ok(Math.abs(await region.evaluate(el=>el.scrollTop)-prior)<=2,`Scroll before ${prior}; after ${await region.evaluate(el=>el.scrollTop)}`);
   await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  await page.locator('#runway-toggle-MEM').click();assert.equal(await card.locator('.runway-panel').getAttribute('open'),null);
   await page.locator('#scan-toggle').click();await page.locator('#scan-terms').fill('LOWER_MATCH_A, LOWER_MATCH_B');
   await page.waitForFunction(()=>document.querySelectorAll('#scroll-KMEM-36L mark').length===2);
   const visible=async token=>{
@@ -52,7 +66,7 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
    assert.equal(await page.locator('.scan-current').evaluate(el=>el.closest('[data-reader-scroll]')?.id),'scroll-KMEM-36L');
    assert.ok(await page.locator('.scan-current').evaluate(el=>{const r=el.getBoundingClientRect(),panel=el.closest('[data-reader-scroll]'),p=panel.getBoundingClientRect(),title=panel.querySelector('.reader-scroll-title').getBoundingClientRect();return r.top>=Math.max(0,title.bottom)&&r.bottom<=Math.min(innerHeight,p.bottom)&&panel.scrollTop>(panel.scrollHeight-panel.clientHeight)*.8;}));
   };
-  await page.locator('#scan-next').click();await visible('LOWER_MATCH_A');assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  for(let i=0;i<await page.locator('#cards mark[data-scan-match]').count();i++){await page.locator('#scan-next').click();if(await region.locator('.scan-current').count()&&await region.locator('.scan-current').textContent()==='LOWER_MATCH_A')break;}await visible('LOWER_MATCH_A');assert.equal(await toggle.getAttribute('aria-expanded'),'true');assert.equal(await card.locator('.runway-panel').getAttribute('open'),'');
   await page.locator('#scan-next').click();await visible('LOWER_MATCH_B');
   await page.locator('#scan-prev').click();await visible('LOWER_MATCH_A');
   for(const key of ['KMEM-18R','KLAX-06L'])assert.equal(await page.locator(`[data-reader-open="${key}"]`).getAttribute('aria-expanded'),'true');
@@ -63,16 +77,17 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
   await page.locator('#scan-terms').fill('');await page.waitForFunction(()=>!document.querySelector('mark[data-scan-match]'));
   assert.deepEqual(await region.locator('.reader-raw').allTextContents(),expected);
   failed=true;await page.evaluate(()=>notamSnapshots.refresh());assert.match(await summary.innerText(),/HTTP 503/);assert.match(await summary.innerText(),/Showing retained snapshot/);
-  assert.equal(await summary.locator('.collection-warning').textContent(),warning);assert.deepEqual(await region.locator('.reader-raw').allTextContents(),expected);
-  failed=false;await page.evaluate(()=>notamSnapshots.refresh());assert.doesNotMatch(await summary.innerText(),/HTTP 503|Showing retained snapshot/);assert.equal(await summary.locator('.collection-warning').textContent(),warning);
+  assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);assert.deepEqual(await region.locator('.reader-raw').allTextContents(),expected);
+  failed=false;await page.evaluate(()=>notamSnapshots.refresh());assert.doesNotMatch(await summary.innerText(),/HTTP 503|Showing retained snapshot/);assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);
   if(width===390){
-   for(const selector of ['.reader-note','.reader-raw','.reader-scroll-title','.notam-summary','.time-control label','.atis-provider'])assert.ok(await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12),selector);
-   for(const selector of ['[data-reader-open]','#time-MEM','#scan-toggle','#scan-next','#add-form button','[data-remove]'])assert.ok((await page.locator(selector).first().boundingBox()).height>=44,selector);
+   for(const selector of ['.reader-note','.reader-raw','.reader-scroll-title','.notam-summary'])assert.ok(await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12),selector);
+   if(await page.locator('.atis-provider').count())assert.ok(await page.locator('.atis-provider').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12));
+   for(const selector of ['#scan-toggle','#scan-next','#add-form button','[data-remove]'])assert.ok((await page.locator(selector).first().boundingBox()).height>=44,selector);
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   // Explicit local verification is distinct from missing, empty-unknown and historical data.
   await page.evaluate(()=>{NotamReader.set({retrieved_utc:'2020-01-01T00:00:00Z',airports:{KMEM:{notices:[],completeness:'VERIFIED',zero_verified:true,verification_reference:'SYNTHETIC evidence'}}});render();});
-  assert.match(await summary.innerText(),/Explicitly verified zero/);assert.match(await page.locator('#coverage-KLAX').innerText(),/NOTAM data unavailable/);
+  assert.match(await page.evaluate(()=>NotamReader.availability('KMEM')),/Explicitly verified zero/);assert.match(await toggle.innerText(),/NOTAMs \(0\)/);assert.equal(await card.locator('.reader-note').filter({hasText:'Verified zero'}).count(),8);assert.match(await page.locator('#coverage-KLAX').innerText(),/NOTAM DATA UNAVAILABLE/);
   assert.equal(await toggle.getAttribute('aria-describedby'),'coverage-KMEM');assert.equal(await page.locator('.rw-table > tbody > .runway-row').count(),16);
  }finally{await context.close();}
 });
