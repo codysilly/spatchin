@@ -273,5 +273,8 @@ test('early routine issuance displays previous report for reference until exact 
       /PREVIOUS TAF/,
     );
   }
-  assert.doesNotMatch(render(NOW, next, { ...previousReport, validTimeTo: NOW / 1000 }), /PREVIOUS TAF/);
+  assert.doesNotMatch(
+    render(NOW, next, { ...previousReport, validTimeTo: NOW / 1000 }),
+    /PREVIOUS TAF/,
+  );
 });
