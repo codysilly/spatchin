@@ -32,7 +32,17 @@ export const TafReader=(()=>{
     const issued=time(report.issueTime),from=time(report.validTimeFrom),to=time(report.validTimeTo);
     return [issued,from,to].every(Number.isFinite)&&issued<=now+300000&&issued<=to&&to>from&&to-from<=72*HOUR;
   }
-  function render({code,station,report,feedError=false,now=Date.now(),reload=''}){
+  // A routine early issue is valid on issuance (NWSI 10-813 section 4.10).
+  // Earlier text is reference only; the encoded period controls this display.
+  function showPrevious(report,previous,station,now=Date.now()){
+    if(!valid(report,station,now)||!valid(previous,station,now)||!/^[A-Z]{4}$/.test(station))return false;
+    const routine=new RegExp('^(?:TAF\\s+)?'+station+'\\s+\\d{6}Z\\s+\\d{4}/\\d{4}(?:\\s|$)');
+    const canceled=/\b(?:CNL|NIL)\b/;
+    return routine.test(report.rawTAF.trim())&&!canceled.test(report.rawTAF)&&!canceled.test(previous.rawTAF)&&
+      time(previous.issueTime)<time(report.issueTime)&&time(report.issueTime)<=now&&now<time(report.validTimeFrom)&&
+      time(previous.validTimeFrom)<time(report.validTimeFrom)&&time(previous.validTimeFrom)<=now&&now<time(previous.validTimeTo);
+  }
+  function render({code,station,report,previousReport,feedError=false,now=Date.now(),reload=''}){
     const source=label=>station?`<a class="report-source" href="https://aviationweather.gov/data/taf/?ids=${encodeURIComponent(station)}&amp;metar=0&amp;taf=1" target="_blank" rel="noopener noreferrer" aria-label="TAF source for ${esc(code)} (${esc(station)}), opens in a new tab">${esc(label)}</a>`:esc(label);
     const usable=valid(report,station,now);
     let content;
@@ -40,16 +50,23 @@ export const TafReader=(()=>{
       content=`<div class="taf-status taf-unavailable">${source('TAF UNAVAILABLE')}</div><div>${station?'No verified published forecast.':'Station mapping not verified.'}</div>`;
     }else{
       const issued=time(report.issueTime),from=time(report.validTimeFrom),to=time(report.validTimeTo);
-      const state=now>=to?'NO LONGER VALID':now<from?'TAF NOT YET VALID':now-issued>STALE_MS||now<issued-300000?'TAF STALE':'TAF CURRENT';
+      const stale=now-issued>STALE_MS||now<issued-300000;
+      const starts=new Date(from).toISOString().slice(11,16).replace(':','')+'Z';
+      const state=now>=to?'NO LONGER VALID':now<from?'TAF PERIOD STARTS '+starts+(stale?' · TAF STALE':''):stale?'TAF STALE':'TAF CURRENT';
       const statusClass=state==='NO LONGER VALID'?' taf-expired':'';
-      const formatted=formatRaw(report.rawTAF);
-      const prefix=/^[A-Z]{4}$/.test(station)?formatted.match(new RegExp('^(TAF(?:\\s+(?:AMD|COR))?\\s+'+station+'|'+station+')(?=\\s|$)')):null;
-      const modifier=prefix?.[0].split(/\s+/).find(token=>token==='AMD'||token==='COR');
-      const raw=prefix?source('TAF')+(modifier?' '+esc(modifier):'')+esc(formatted.slice(prefix[0].length)):esc(formatted);
+      const rawMarkup=item=>{
+        const formatted=formatRaw(item.rawTAF);
+        const prefix=/^[A-Z]{4}$/.test(station)?formatted.match(new RegExp('^(TAF(?:\\s+(?:AMD|COR))?\\s+'+station+'|'+station+')(?=\\s|$)')):null;
+        const modifier=prefix?.[0].split(/\s+/).find(token=>token==='AMD'||token==='COR');
+        const raw=prefix?source('TAF')+(modifier?' '+esc(modifier):'')+esc(formatted.slice(prefix[0].length)):esc(formatted);
+        return `<pre class="taf-raw" data-scan-flow>${raw}</pre>${prefix?'':`<div class="report-fallback">${source('TAF source')}</div>`}`;
+      };
       const status=state==='TAF CURRENT'?'':`<div class="taf-status${statusClass}">${state}</div>`;
-      content=`${status}<pre class="taf-raw" data-scan-flow>${raw}</pre>${feedError?'<div class="taf-retained">Snapshot refresh failed; retained previous TAF.</div>':''}${prefix?'':`<div class="report-fallback">${source('TAF source')}</div>`}`;
+      const prior=showPrevious(report,previousReport,station,now)?
+        `<div class="taf-status">PREVIOUS TAF · REFERENCE ONLY${now-time(previousReport.issueTime)>STALE_MS?' · TAF STALE':''}</div>${rawMarkup(previousReport)}`:'';
+      content=prior+status+rawMarkup(report)+(feedError?'<div class="taf-retained">Snapshot refresh failed; retained previous TAF.</div>':'');
     }
     return `<section class="taf" aria-label="${esc(code)} TAF"><div class="taf-copy">${reload}${content}</div></section>`;
   }
-  return {valid,render,time,formatRaw,STALE_MS};
+  return {valid,render,time,formatRaw,showPrevious,STALE_MS};
 })();
