@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 import time
@@ -90,7 +91,7 @@ def compact(item):
     return selected
 
 
-def select(records):
+def select(records, *, candidates=None):
     if not isinstance(records, list):
         raise ValueError("AWC TAF response was not a JSON array")
     selected = {}
@@ -99,6 +100,8 @@ def select(records):
             continue
         code = item["icaoId"]
         candidate = compact(item)
+        if candidates is not None:
+            candidates.setdefault(code, []).append(candidate)
         earlier = selected.get(code)
         if earlier is None or epoch(candidate["issueTime"]) > epoch(earlier["issueTime"]):
             selected[code] = candidate
@@ -110,22 +113,25 @@ def select(records):
     return selected
 
 
-def fetch():
+def fetch(*, candidates=None):
     request = urllib.request.Request(URL, headers={
         "User-Agent": "SpatchinDashboard/0.9 (GitHub Actions)",
         "Accept": "application/json",
     })
     with urllib.request.urlopen(request, timeout=35) as response:
-        return select(json.load(response))
+        return select(json.load(response), candidates=candidates)
 
 
-def read_previous():
+def read_previous(history=None):
     if not DEST.exists():
         return {}
     try:
         data = json.loads(DEST.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or not isinstance(data.get("tafs"), list):
             raise ValueError("Previous snapshot has an invalid shape")
+        if history is not None and isinstance(data.get("previous_tafs"), list):
+            history.update({item["icaoId"]: compact(item) for item in data["previous_tafs"]
+                            if valid(item, enforce_freshness=False)})
         return {item["icaoId"]: compact(item) for item in data["tafs"]
                 if valid(item, enforce_freshness=False)}
     except (ValueError, TypeError, KeyError, OSError) as exc:
@@ -133,7 +139,33 @@ def read_previous():
         return {}
 
 
-def write_snapshot(items):
+def transition_history(latest, candidates, now):
+    """Keep one earlier report for reference during a routine early issuance.
+
+    NWSI 10-813 §4.10: the latest TAF is valid when issued; this history
+    does not determine operational applicability or feed forecast calculations.
+    """
+    if not (epoch(latest["issueTime"]) <= now < epoch(latest["validTimeFrom"])):
+        return None
+    station = latest["icaoId"]
+    if not re.match(r"^(?:TAF\s+)?"+re.escape(station)+r"\s+\d{6}Z\s+\d{4}/\d{4}(?:\s|$)", latest["rawTAF"].strip()):
+        return None
+    if re.search(r"\b(?:CNL|NIL)\b", latest["rawTAF"]):
+        return None
+    earlier = [item for item in candidates
+               if item["icaoId"] == station
+               and epoch(item["issueTime"]) < epoch(latest["issueTime"])
+               and epoch(item["validTimeFrom"]) < epoch(latest["validTimeFrom"])]
+    if not earlier:
+        return None
+    prior = max(earlier, key=lambda item: (epoch(item["issueTime"]), len(item.get("fcsts", []))))
+    if (epoch(prior["validTimeFrom"]) <= now < epoch(prior["validTimeTo"])
+            and not re.search(r"\b(?:CNL|NIL)\b", prior["rawTAF"])):
+        return prior
+    return None
+
+
+def write_snapshot(items, history=None):
     DEST.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=f".{DEST.name}.", dir=DEST.parent)
     try:
@@ -142,6 +174,7 @@ def write_snapshot(items):
                 "updated_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "source": URL,
                 "tafs": [items[code] for code in sorted(items)],
+                **({"previous_tafs": [history[code] for code in sorted(history)]} if history else {}),
             }, handle, indent=2, ensure_ascii=False)
             handle.write("\n")
             handle.flush()
@@ -156,9 +189,10 @@ def write_snapshot(items):
 
 
 def main():
-    previous = read_previous()
+    history, candidates = {}, {}
+    previous = read_previous(history)
     try:
-        incoming = fetch()
+        incoming = fetch(candidates=candidates)
     except (ValueError, TypeError, OSError, OverflowError) as exc:
         print(f"AWC TAF retrieval failed: {exc}; existing snapshot unchanged", file=sys.stderr)
         raise SystemExit(1)
@@ -175,10 +209,18 @@ def main():
     print(f"AWC returned {len(incoming)} valid station reports of {len(AIRPORTS)} configured")
     if missing:
         print("No usable TAF this check for: " + ", ".join(missing))
-    if merged == previous:
+    now = time.time()
+    retained = {}
+    for code, item in merged.items():
+        earlier = [record for record in (previous.get(code), history.get(code)) if record]
+        earlier.extend(candidates.get(code, []))
+        prior = transition_history(item, earlier, now)
+        if prior:
+            retained[code] = prior
+    if merged == previous and retained == history:
         print("No new TAF issue; existing snapshot unchanged")
         return
-    write_snapshot(merged)
+    write_snapshot(merged, retained)
     print(f"Published {len(merged)} TAFs; {len(incoming)} valid reports from AWC")
 
 
