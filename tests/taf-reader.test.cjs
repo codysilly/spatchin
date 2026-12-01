@@ -251,30 +251,27 @@ test('UI16 preserves amendments, corrections, station-only reports and source da
   }
 });
 
-test('early routine issuance displays previous report for reference until exact period start', () => {
-  const previousReport = report();
+test('early routine TAF shows previous text until period start', () => {
+  const old = report();
   const next = report({
     issueTime: new Date(NOW - 60000).toISOString(),
     validTimeFrom: NOW / 1000 + 3600,
     rawTAF: 'TAF KMEM 200759Z 2009/2109 19009KT P6SM SKC',
   });
-  const render = (now, latest = next, previous = previousReport) =>
-    TafReader.render({ code: 'MEM', station: 'KMEM', report: latest, previousReport: previous, now });
+  const render = (now, latest = next, prior = old) =>
+    TafReader.render({ code: 'MEM', station: 'KMEM', report: latest, previousReport: prior, now });
   const overlap = render(NOW);
   assert.match(overlap, /PREVIOUS TAF · REFERENCE ONLY/);
   assert.match(overlap, /TAF PERIOD STARTS 0900Z/);
   assert.ok(overlap.indexOf('09005KT') < overlap.indexOf('19009KT'));
   assert.equal((overlap.match(/class="taf-raw"/g) || []).length, 2);
-  assert.equal((render(NOW + 3600000).match(/class="taf-raw"/g) || []).length, 1);
-  assert.doesNotMatch(render(NOW + 3600000), /PREVIOUS TAF|PERIOD STARTS/);
+  const after = render(NOW + 3600000);
+  assert.equal((after.match(/class="taf-raw"/g) || []).length, 1);
+  assert.doesNotMatch(after, /PREVIOUS TAF|PERIOD STARTS/);
   for (const modifier of ['AMD', 'COR']) {
-    assert.doesNotMatch(
-      render(NOW, { ...next, rawTAF: next.rawTAF.replace('TAF ', 'TAF ' + modifier + ' ') }),
-      /PREVIOUS TAF/,
-    );
+    const rawTAF = next.rawTAF.replace('TAF ', 'TAF ' + modifier + ' ');
+    assert.doesNotMatch(render(NOW, { ...next, rawTAF }), /PREVIOUS TAF/);
   }
-  assert.doesNotMatch(
-    render(NOW, next, { ...previousReport, validTimeTo: NOW / 1000 }),
-    /PREVIOUS TAF/,
-  );
+  const expired = { ...old, validTimeTo: NOW / 1000 };
+  assert.doesNotMatch(render(NOW, next, expired), /PREVIOUS TAF/);
 });
