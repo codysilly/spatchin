@@ -178,3 +178,49 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   assert.ok(external.every(url=>/fonts\.(googleapis|gstatic)\.com/.test(url)),external.join(', '));
  }finally{await context.close();}
 });
+
+for(const width of [1440,390])test('TAF history survives reload and disappears at coded period start '+width+'px',async()=>{
+ const now=Date.parse('2026-12-31T23:59:00Z'),start=now+60000,HOUR=3600000;
+ const previous={icaoId:'KMEM',issueTime:new Date(now-5*HOUR).toISOString(),
+  validTimeFrom:(start-6*HOUR)/1000,validTimeTo:(start+18*HOUR)/1000,
+  rawTAF:'TAF KMEM 311859Z 3118/0118 09005KT P6SM SKC'};
+ const latest={icaoId:'KMEM',issueTime:new Date(now-30*60000).toISOString(),
+  validTimeFrom:start/1000,validTimeTo:(start+24*HOUR)/1000,
+  rawTAF:'TAF KMEM 312329Z 0100/0200 19009KT P6SM SKC',
+  fcsts:[{timeFrom:start/1000,timeTo:(start+24*HOUR)/1000,wdir:190,wspd:9}]};
+ const context=await browser.newContext({viewport:{width,height:1000}});
+ const page=await context.newPage();
+ let requests=0;
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM"]'));
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ await context.route('**/data/tafs.json?*',route=>{
+  requests++;
+  return route.fulfill({json:{updated_utc:new Date(now).toISOString(),tafs:[latest],previous_tafs:[previous]}});
+ });
+ try{
+  await page.clock.install({time:new Date(now)});
+  await page.goto(base+'/');
+  const mem=page.locator('[data-airport="MEM"]');
+  await mem.locator('.taf-raw').nth(1).waitFor();
+  assert.equal(await mem.locator('.taf-raw').count(),2);
+  assert.match(await mem.locator('.taf-raw').first().innerText(),/09005KT/);
+  assert.match(await mem.locator('.taf-raw').last().innerText(),/19009KT/);
+  await page.reload();
+  await mem.locator('.taf-raw').nth(1).waitFor();
+  assert.match(await mem.locator('.taf').innerText(),/PREVIOUS TAF · REFERENCE ONLY/);
+  assert.match(await mem.locator('.taf').innerText(),/TAF PERIOD STARTS 0000Z/);
+  mkdirSync('screenshots',{recursive:true});
+  await mem.locator('.taf').screenshot({path:'screenshots/taf-overlap-'+width+'.png'});
+  const before=requests;
+  await page.clock.fastForward(60000);
+  await mem.locator('.taf-raw').nth(1).waitFor({state:'detached'});
+  assert.equal(requests,before);
+  assert.match(await mem.locator('.taf-raw').innerText(),/19009KT/);
+  assert.doesNotMatch(await mem.locator('.taf').innerText(),/PREVIOUS TAF|PERIOD STARTS/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1);
+  assert.deepEqual(errors,[]);
+  await mem.locator('.taf').screenshot({path:'screenshots/taf-transition-'+width+'.png'});
+ }finally{await context.close();}
+});
