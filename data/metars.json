@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-01T04:10:38.529943Z",
+  "updated_utc": "2026-12-01T04:20:43.524673Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -3002,31 +3002,35 @@
     },
     {
       "icaoId": "KRSW",
-      "receiptTime": "2026-12-01T03:57:38.427Z",
-      "obsTime": 1796097180,
-      "reportTime": "2026-12-01T04:00:00.000Z",
+      "receiptTime": "2026-12-01T04:12:05.526Z",
+      "obsTime": 1796098140,
+      "reportTime": "2026-12-01T04:09:00.000Z",
       "temp": 23.9,
       "dewp": 23.9,
-      "wdir": 350,
-      "wspd": 4,
-      "visib": 8,
+      "wdir": 360,
+      "wspd": 3,
+      "visib": 6,
       "altim": 1018,
-      "slp": 1017.8,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KRSW 010353Z 35004KT 8SM OVC010 24/24 A3006 RMK AO2 CIG 006V014 SLP178 T02390239",
+      "wxString": "BR",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KRSW 010409Z 36003KT 6SM BR FEW004 BKN007 24/24 A3006 RMK AO2 T02390239",
       "lat": 26.538,
       "lon": -81.7567,
       "elev": 8,
       "name": "Ft Myers/SW Florida Intl, FL, US",
-      "cover": "OVC",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "OVC",
-          "base": 1000
+          "cover": "FEW",
+          "base": 400
+        },
+        {
+          "cover": "BKN",
+          "base": 700
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KSAN",
@@ -3596,20 +3600,19 @@
     },
     {
       "icaoId": "KTPA",
-      "receiptTime": "2026-12-01T03:57:38.614Z",
-      "obsTime": 1796097180,
-      "reportTime": "2026-12-01T04:00:00.000Z",
+      "receiptTime": "2026-12-01T04:12:05.542Z",
+      "obsTime": 1796098140,
+      "reportTime": "2026-12-01T04:09:00.000Z",
       "temp": 21.1,
       "dewp": 20,
       "wdir": 360,
-      "wspd": 8,
-      "visib": 6,
-      "altim": 1018.7,
-      "slp": 1018.6,
+      "wspd": 6,
+      "visib": 5,
+      "altim": 1019,
       "qcField": 4,
       "wxString": "BR",
-      "metarType": "METAR",
-      "rawOb": "METAR KTPA 010353Z 36008KT 6SM BR BKN005 OVC065 21/20 A3008 RMK AO2 SLP186 T02110200",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KTPA 010409Z 36006KT 5SM BR OVC004 21/20 A3009 RMK AO2 T02110200",
       "lat": 27.9633,
       "lon": -82.54,
       "elev": 2,
@@ -3617,15 +3620,11 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 500
-        },
-        {
           "cover": "OVC",
-          "base": 6500
+          "base": 400
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "LIFR"
     },
     {
       "icaoId": "KTUL",
@@ -3680,25 +3679,29 @@
     },
     {
       "icaoId": "KTYS",
-      "receiptTime": "2026-12-01T03:57:44.759Z",
-      "obsTime": 1796097180,
-      "reportTime": "2026-12-01T04:00:00.000Z",
+      "receiptTime": "2026-12-01T04:12:04.259Z",
+      "obsTime": 1796098080,
+      "reportTime": "2026-12-01T04:08:00.000Z",
       "temp": 4.4,
-      "dewp": 1.7,
-      "wdir": 350,
-      "wspd": 6,
+      "dewp": 2.2,
+      "wdir": 360,
+      "wspd": 8,
       "visib": "10+",
-      "altim": 1022.4,
-      "slp": 1022.4,
+      "altim": 1022.1,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KTYS 010353Z 35006KT 10SM CLR 04/02 A3019 RMK AO2 SLP224 T00440017",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KTYS 010408Z 36008KT 10SM FEW002 04/02 A3018 RMK AO2 T00440022",
       "lat": 35.818,
       "lon": -83.9857,
       "elev": 300,
       "name": "Knoxville/Tyson Arpt, TN, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "FEW",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 200
+        }
+      ],
       "fltCat": "VFR"
     }
   ]
