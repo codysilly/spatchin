@@ -41,7 +41,7 @@ function notamTransportBlock(code){
 }
 if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'){runwayData=SPATCHIN_SYNTHETIC_PREVIEW.runways;if(!syntheticNotamTransport)reader?.set(SPATCHIN_SYNTHETIC_PREVIEW.notams);}
 let atisData=null; let atisRetrieved=null,atisLoading=false,atisFeedError=false;
-let tafData=null,tafFeedError=false,tafLoading=false;
+let tafData=null,tafFeedError=false,tafLoading=false,nextTafTransition=Infinity;
 // Native module dependencies are absent in the synthetic previews.
 let forecastReader,forecastTimeline;
 const initial=['MEM'];let airports=initial.slice();const metars={};let lastFetch=null,loading=false,metarFeedError=false;
@@ -361,7 +361,17 @@ function atisBlock(code,reload='',feedError=false){
 function tafBlock(code,reload=''){
  const station=airportInfo[code]?.icao;
  if(typeof forecastReader==='undefined')return '<section class="taf" aria-label="TAF"><div class="taf-copy">'+reload+'<div class="taf-status taf-unavailable">TAF UNAVAILABLE</div><div>Forecast reader unavailable.</div></div></section>';
- return forecastReader.render({code,station,report:tafData?.tafs?.find(item=>item.icaoId===station),feedError:tafFeedError,reload});
+ const report=tafData?.tafs?.find(item=>item.icaoId===station);
+ const previousReport=tafData?.previous_tafs?.find(item=>item.icaoId===station);
+ const now=Date.now();
+ if(forecastReader.valid(report,station,now)){
+  const start=forecastReader.time(report.validTimeFrom);
+  if(start>now)nextTafTransition=Math.min(nextTafTransition,start);
+  if(forecastReader.showPrevious(report,previousReport,station,now)){
+   nextTafTransition=Math.min(nextTafTransition,forecastReader.time(previousReport.validTimeTo));
+  }
+ }
+ return forecastReader.render({code,station,report,previousReport,feedError:tafFeedError,reload,now});
 }
 function windLabel(w){if(!w)return '—';const dir=Number.isFinite(w.direction)?String(w.direction).padStart(3,'0')+'°':'VRB';return `${dir} / ${w.speed}${Number.isFinite(w.gust)&&w.gust>0?'G'+w.gust:''}KT`;}
 function utc(t){if(!t)return '—';const d=new Date(t);return Number.isNaN(d.getTime())?'—':d.toISOString().slice(0,16).replace('T',' ')+'Z';}
@@ -821,7 +831,20 @@ const PublishedSnapshots=(()=>{
      (item.fcsts?.length||0)>=(earlier.fcsts?.length||0)))available.set(item.icaoId,item);
   }
   if(!accepted)throw new Error('No valid TAFs in published snapshot');
-  return {tafs:[...available.values()],updated_utc:data.updated_utc};
+  // Keep the previous report attached to its exact latest report; never use
+  // it as the latest forecast or as an input to the runway wind model.
+  const same=(a,b)=>a&&b&&reader.time(a.issueTime)===reader.time(b.issueTime)&&
+   a.rawTAF===b.rawTAF&&reader.time(a.validTimeFrom)===reader.time(b.validTimeFrom)&&
+   reader.time(a.validTimeTo)===reader.time(b.validTimeTo);
+  const history=[];
+  for(const [station,latest] of available){
+   const supplied=data.tafs.find(item=>item?.icaoId===station&&same(item,latest));
+   const source=supplied?data:previous?.tafs?.some(item=>item.icaoId===station&&same(item,latest))?previous:null;
+   const candidates=Array.isArray(source?.previous_tafs)?source.previous_tafs:[];
+   const prior=candidates.find(item=>item?.icaoId===station&&reader.showPrevious(latest,item,station,clock()));
+   if(prior)history.push(prior);
+  }
+  return {tafs:[...available.values()],previous_tafs:history,updated_utc:data.updated_utc};
  }
  return {metars,atis,runways,tafs};
 })();
@@ -866,7 +889,7 @@ async function refreshTafs(){
  }catch(e){tafFeedError=true;console.info('TAF snapshot unavailable; retaining previous reports:',e.message);}
  finally{tafLoading=false;render();}
 }
-function clock(){document.getElementById('clock').textContent=new Date().toISOString().replace('T',' ').slice(0,19)+'Z';}
+function clock(){document.getElementById('clock').textContent=new Date().toISOString().replace('T',' ').slice(0,19)+'Z';if(Date.now()>=nextTafTransition){nextTafTransition=Infinity;render();}}
 function startDashboard(){
  clock();setInterval(clock,1000);render();refresh();refreshRunways();refreshDiagrams();refreshAtis();refreshTafs();notamSnapshots?.refresh();notamSnapshots?.start();
  setInterval(refresh,120000);setInterval(render,30000);setInterval(refreshRunways,3600000);setInterval(refreshDiagrams,3600000);setInterval(refreshAtis,120000);setInterval(refreshTafs,120000);
