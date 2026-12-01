@@ -131,8 +131,14 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.equal(ui.icaoSize,24);
   assert.equal(ui.nameSize,12);assert.ok(Math.abs(parseFloat(ui.nameLine)/12-1.15)<.01);
   assert.equal(ui.categoryBadgeCount,0);
-  assert.deepEqual(ui.panelStyles[1],ui.panelStyles[0]);assert.deepEqual(ui.panelStyles[2],ui.panelStyles[0]);assert.deepEqual(ui.panelStyles[3],ui.panelStyles[0]);
-  for(const [i,style] of ui.atisStyles.entries()){assert.equal(style.size,'15px');assert.equal(style.line,'19.5px');assert.equal(style.weight,i===3?'700':'400');assert.match(style.font,/Inconsolata/);}
+  assert.deepEqual(ui.panelStyles[1],ui.panelStyles[0]);assert.deepEqual(ui.panelStyles[3],ui.panelStyles[0]);
+  // SPA-153 deliberately reduces only ATIS padding and runway-label size.
+  assert.deepEqual(ui.panelStyles[2],{...ui.panelStyles[0],padding:width>760?'9px 12px':'8px 10px'});
+  for(const [i,style] of ui.atisStyles.entries()){
+   const size=i===2?13:15;
+   assert.equal(style.size,size+'px');assert.ok(Math.abs(parseFloat(style.line)-size*1.3)<.02);
+   assert.equal(style.weight,i===3?'700':'400');assert.match(style.font,/Inconsolata/);
+  }
   assert.equal(ui.nameColor,'rgb(163, 166, 168)');
   assert.equal(ui.metarSize,15);
   assert.ok(Math.abs(ui.metarLine/ui.metarSize-1.3)<.01);
