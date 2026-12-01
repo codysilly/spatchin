@@ -1,4 +1,3 @@
-// Inactive Cloudflare METAR collector candidate. No work occurs on module import.
 export const SLOT_MS = 120_000;
 export const LEASE_MS = 90_000;
 export const FETCH_MS = 35_000;
@@ -81,7 +80,7 @@ export function mergeObservations(previous, payload, stations, now, source) {
       upstream_obs: incoming ? new Date(observationTime(incoming)).toISOString() : null, ...d });
   }
   const metars = [...merged.keys()].sort().map(k => merged.get(k));
-  const unchanged = metars.length === saved.size && metars.every(m => saved.has(m.icaoId) && sameRecord(m, saved.get(m.icaoId)));
+  const unchanged = metars.length === saved.size && [...merged].every(([code, record]) => record === saved.get(code));
   return { snapshot: unchanged ? previous : { updated_utc: new Date(now).toISOString(), source, metars }, diagnostics, unchanged };
 }
 
@@ -137,10 +136,12 @@ export async function collectSlot({ scheduledTime, stations, store, fetcher, clo
     const result = mergeObservations(previous, JSON.parse(body), stations, acceptedAt, source);
     const serialized = JSON.stringify(result.snapshot);
     if (new TextEncoder().encode(serialized).byteLength > MAX_BODY_BYTES) throw new Error('Snapshot too large');
-    const published = await store.publish(scheduledTime, acceptedAt, serialized);
+    const stale = result.snapshot.metars.filter(m => acceptedAt - observationTime(m) > 90 * 60_000).length;
+    const widespread = stale >= 2 && 2 * stale >= result.snapshot.metars.length;
+    const published = await store.publish(scheduledTime, clock(), serialized, widespread);
     if (!published) return { status: 'superseded' };
     for (const row of result.diagnostics) log(row);
-    return { status: 'success', unchanged: result.unchanged };
+    return { status: 'success', unchanged: result.unchanged, stale, stations: result.snapshot.metars.length };
   } catch {
     // No additional provider request; keep the previous snapshot.
     return { status: 'failed' };

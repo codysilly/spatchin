@@ -68,13 +68,32 @@ test('Worker default disabled and enabled synthetic cycle reads saved data, neve
     await worker.scheduled({ scheduledTime: time }, { DB: db });
     assert.equal((await worker.fetch(request, { DB: db })).status, 503);
     assert.equal(calls, 0);
+    await worker.scheduled({ scheduledTime: time }, { DB: db, METAR_VALIDATE_ENABLED: 'true' });
+    assert.equal(sqlite.prepare('SELECT last_success FROM metar_state').get().last_success, null);
+    assert.equal(calls, 0);
     const env = { DB: db, METAR_COLLECT_ENABLED: 'true', METAR_READ_ENABLED: 'true' };
     await worker.scheduled({ scheduledTime: time }, env);
     await worker.scheduled({ scheduledTime: time }, env);
     assert.equal(calls, 1);
     const response = await worker.fetch(request, env);
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get('X-Spatchin-Metar-Last-Success'), new Date(time).toISOString());
+    assert.equal(response.headers.get('X-Spatchin-Metar-Stale-Streak'), '0');
     assert.equal((await response.json()).metars[0].obsTime, time / 1000);
     assert.equal(calls, 1);
+  } finally { sqlite.close(); }
+});
+
+test('widespread stale streak advances with completed cycles and resets on recovery', async () => {
+  const { sqlite, db } = fixture();
+  try {
+    sqlite.exec(seedSql(snapshot, time));
+    const store = d1Store(db);
+    for (const [i, stale, expected] of [[0, true, 1], [1, true, 2], [2, true, 2], [3, false, 0]]) {
+      const slot = time + i * 120000;
+      assert.ok(await store.claim(slot, slot, 90000));
+      assert.equal(await store.publish(slot, slot + 20, JSON.stringify(snapshot), stale), true);
+      assert.equal((await store.read()).widespread_streak, expected);
+    }
   } finally { sqlite.close(); }
 });

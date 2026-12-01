@@ -1,0 +1,24 @@
+name: Monitor Cloudflare METAR
+on:
+  schedule:
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: spatchin-metar-cloudflare-watchdog
+  cancel-in-progress: false
+jobs:
+  check:
+    if: vars.SPATCHIN_CLOUDFLARE_METAR_MONITOR == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check public feed and report collection heartbeat
+        env:
+          SPATCHIN_METAR_HEARTBEAT_URL: ${{ secrets.SPATCHIN_METAR_HEARTBEAT_URL }}
+        run: python scripts/metar_watchdog.py cloudflare-notify

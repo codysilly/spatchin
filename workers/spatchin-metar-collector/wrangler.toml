@@ -1,0 +1,24 @@
+name = "spatchin-metar-collector"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+routes = [{ pattern = "metar.spatchin.com", custom_domain = true }]
+
+[triggers]
+crons = []
+
+[vars]
+METAR_READ_ENABLED = "true"
+METAR_COLLECT_ENABLED = "false"
+METAR_VALIDATE_ENABLED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spatchin-metar"
+database_id = "564071b4-3a40-494a-b8c9-1d78939c3e50"
+
+[observability.logs]
+enabled = true
+invocation_logs = true

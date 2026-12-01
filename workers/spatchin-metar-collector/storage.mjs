@@ -1,12 +1,11 @@
-// Candidate D1 adapter. An administrator must explicitly create/seed the
-// database before use. No migration, route or cron is configured here.
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS metar_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   slot INTEGER NOT NULL,
   lease_until INTEGER NOT NULL,
   last_success INTEGER,
   body TEXT NOT NULL,
-  previous_body TEXT
+  previous_body TEXT,
+  widespread_streak INTEGER NOT NULL DEFAULT 0 CHECK (widespread_streak BETWEEN 0 AND 2)
 )`;
 const MAX_STORED_BYTES = 750_000;
 
@@ -18,15 +17,18 @@ export function d1Store(db) {
       ).bind(slot, now + lease, slot, now).first();
       return row ? JSON.parse(row.body) : null;
     },
-    async publish(slot, now, body) {
+    async publish(slot, now, body, widespread = false) {
       if (new TextEncoder().encode(body).byteLength > MAX_STORED_BYTES) throw new Error('D1 snapshot size limit');
       const row = await db.prepare(
-        'UPDATE metar_state SET previous_body = CASE WHEN body <> ? THEN body ELSE previous_body END, body = ?, last_success = ?, lease_until = 0 WHERE id = 1 AND slot = ? AND lease_until > ? RETURNING id'
-      ).bind(body, body, now, slot, now).first();
+        `UPDATE metar_state SET previous_body = CASE WHEN body <> ? THEN body ELSE previous_body END,
+         body = ?, last_success = ?, lease_until = 0,
+         widespread_streak = CASE WHEN ? THEN min(2, widespread_streak + 1) ELSE 0 END
+         WHERE id = 1 AND slot = ? AND lease_until > ? RETURNING id`
+      ).bind(body, body, now, Number(widespread), slot, now).first();
       return row?.id === 1;
     },
     async read() {
-      return db.prepare('SELECT body, last_success FROM metar_state WHERE id = 1').first();
+      return db.prepare('SELECT body, last_success, widespread_streak FROM metar_state WHERE id = 1').first();
     },
   };
 }
@@ -42,7 +44,10 @@ export async function readSnapshot(request, store, allowedOrigins) {
   try {
     const row = await store.read();
     if (!row || typeof row.body !== 'string') return new Response(null, { status: 503, headers });
-    return new Response(row.body, { headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
+    headers['Content-Type'] = 'application/json; charset=utf-8';
+    if (row.last_success != null) headers['X-Spatchin-Metar-Last-Success'] = new Date(row.last_success).toISOString();
+    if (row.widespread_streak != null) headers['X-Spatchin-Metar-Stale-Streak'] = String(row.widespread_streak);
+    return new Response(row.body, { headers });
   } catch {
     return new Response(null, { status: 503, headers });
   }
