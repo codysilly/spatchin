@@ -346,6 +346,5 @@ class TafCollectorTests(unittest.TestCase):
             self.assertNotIn("previous_tafs", self.snapshot())
 
 
-
 if __name__ == "__main__":
     unittest.main()
