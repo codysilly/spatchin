@@ -286,6 +286,66 @@ class TafCollectorTests(unittest.TestCase):
         self.assertEqual(len(self.snapshot()["tafs"][0]["fcsts"]), 1)
         self.assertEqual(self.snapshot()["tafs"][0]["fcsts"][0]["wdir"], 210)
 
+    def test_early_routine_issuance_preserves_previous_across_runs(self):
+        self.now = datetime(2026, 12, 1, 17, 56, tzinfo=timezone.utc).timestamp()
+        start = int(self.now + 240)
+        old = dict(
+            self.report("KMEM", issue_hours=5),
+            rawTAF="TAF KMEM 011256Z 0112/0212 09005KT P6SM SKC",
+            validTimeFrom=start - 6 * 3600,
+            validTimeTo=start + 18 * 3600,
+        )
+        latest = dict(
+            self.report("KMEM", issue_hours=0.5),
+            rawTAF="TAF KMEM 011726Z 0118/0224 19009KT P6SM SKC",
+            validTimeFrom=start,
+            validTimeTo=start + 30 * 3600,
+        )
+        self.previous([old])
+        with mock.patch.object(self.module.time, "time", return_value=self.now):
+            self.collect([latest])
+            snapshot = self.snapshot()
+            self.assertEqual(snapshot["tafs"], [latest])
+            self.assertEqual(snapshot["previous_tafs"], [old])
+            before = self.module.DEST.read_bytes()
+            self.collect([latest])
+            self.assertEqual(self.module.DEST.read_bytes(), before)
+            with self.assertRaises(SystemExit):
+                self.collect(URLError("synthetic outage"))
+            self.assertEqual(self.module.DEST.read_bytes(), before)
+        with mock.patch.object(self.module.time, "time", return_value=start):
+            self.collect([latest])
+        self.assertEqual(self.snapshot()["tafs"], [latest])
+        self.assertNotIn("previous_tafs", self.snapshot())
+
+    def test_same_response_history_and_nonroutine_exclusion(self):
+        self.now = datetime(2026, 12, 31, 23, 56, tzinfo=timezone.utc).timestamp()
+        start = int(self.now + 240)
+        old = dict(
+            self.report("KMEM", issue_hours=3),
+            rawTAF="TAF AMD KMEM 312056Z 3121/0124 09005KT P6SM SKC",
+            validTimeFrom=start - 3 * 3600,
+            validTimeTo=start + 24 * 3600,
+        )
+        latest = dict(
+            self.report("KMEM", issue_hours=0.5),
+            rawTAF="TAF KMEM 312326Z 0100/0200 19009KT P6SM SKC",
+            validTimeFrom=start,
+            validTimeTo=start + 24 * 3600,
+        )
+        with mock.patch.object(self.module.time, "time", return_value=self.now):
+            self.collect([latest, old])
+            self.assertEqual(self.snapshot()["previous_tafs"], [old])
+            amendment = dict(
+                latest,
+                issueTime=datetime.fromtimestamp(self.now, timezone.utc).isoformat(),
+                rawTAF=latest["rawTAF"].replace("TAF ", "TAF AMD "),
+            )
+            self.collect([amendment])
+            self.assertEqual(self.snapshot()["tafs"], [amendment])
+            self.assertNotIn("previous_tafs", self.snapshot())
+
+
 
 if __name__ == "__main__":
     unittest.main()
