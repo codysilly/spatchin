@@ -509,3 +509,26 @@ header.ui16-topbar{
 .airport-category-rail.rail-category-lifr{--airport-category-color:var(--flight-lifr)}
 .airport-category-rail.rail-category-unavailable{--airport-category-color:var(--muted);font-size:9px}
 .airport .airport-head .icao,.airport .airport-head .airport-collapse{color:#fff}
+
+/* SPA-153 — compact ATIS hierarchy and card-width responsive runway pairing. */
+.atis{padding:9px 12px}
+.atis:has(>.weather-reload) .atis-top{padding-right:44px;min-height:30px}
+.atis-top{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin:0 0 6px}
+.atis-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;min-height:30px;padding-top:4px;min-width:0}
+.atis-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;color:var(--muted);text-align:left;font-variant-numeric:tabular-nums;min-width:0}
+.atis-issue{color:var(--muted)}
+.atis-issue strong{color:var(--text);font-weight:700}
+.atis-info,.atis-sep{color:var(--muted);font-size:13px}
+.atis-provider{margin:0;font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.atis-runways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px}
+.atis-box{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;padding:5px 8px;border:1px solid var(--line);background:transparent;min-width:0}
+.atis-label{color:var(--muted);font-size:13px;letter-spacing:.02em;flex:0 1 auto;min-width:0;max-width:100%}
+.atis-state{color:var(--amber)}
+.atis-value{color:var(--text);font-weight:700;margin-top:0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.atis-full{margin:6px 0 0}
+.atis-full summary{display:list-item;min-height:28px;align-content:center}
+.atis-full p{margin:6px 0 0}
+@media(max-width:760px){
+ .atis{padding:8px 10px}
+ .atis-full summary{min-height:44px}
+}

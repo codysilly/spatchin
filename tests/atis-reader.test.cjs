@@ -28,30 +28,30 @@ function render(reports,retrieved=stamp(1),configured=['KMEM']){
 
 test('fresh arrival cannot conceal stale departure and the inverse is independent',()=>{
  let html=render([arrival(5),departure(60)]);
- assert.match(html,/LANDING<\/div>/);assert.match(html,/DEPARTING · STALE/);
+ assert.match(html,/LANDING<\/div>/);assert.match(html,/DEPARTING<span class="atis-state"> · STALE/);
  html=render([arrival(60),departure(5)]);
- assert.match(html,/LANDING · STALE/);assert.match(html,/DEPARTING<\/div>/);
+ assert.match(html,/LANDING<span class="atis-state"> · STALE/);assert.match(html,/DEPARTING<\/div>/);
 });
 
 test('both stale, missing sides, and stale retrieval are distinguished',()=>{
  let html=render([arrival(60),departure(70)]);
- assert.match(html,/LANDING · STALE/);assert.match(html,/DEPARTING · STALE/);
- html=render([arrival(5)]);assert.match(html,/DEPARTING · UNAVAILABLE/);
+ assert.match(html,/LANDING<span class="atis-state"> · STALE/);assert.match(html,/DEPARTING<span class="atis-state"> · STALE/);
+ html=render([arrival(5)]);assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
  html=render([arrival(5),departure(6)],stamp(60));
- assert.match(html,/LANDING · STALE/);assert.match(html,/DEPARTING · STALE/);
+ assert.match(html,/LANDING<span class="atis-state"> · STALE/);assert.match(html,/DEPARTING<span class="atis-state"> · STALE/);
 });
 
 test('newer combined and newer split reports win by source timestamp',()=>{
  let html=render([combined(5,'N','1300'),arrival(20),departure(15)]);
- assert.match(html,/INFO N · ISSUED <strong>1300Z/);assert.match(html,/>18R</);assert.match(html,/>36L</);
+ assert.match(html,/class="atis-issue">ISSUED <strong>1300Z<\/strong><\/span><span class="atis-sep" aria-hidden="true">·<\/span><span class="atis-info">INFO N<\/span>/);assert.match(html,/>18R</);assert.match(html,/>36L</);
  html=render([combined(30,'O','1100'),arrival(5,'A','1301'),departure(4,'D','1302')]);
- assert.match(html,/INFO D · ISSUED <strong>1302Z/);assert.match(html,/>09</);assert.match(html,/>27</);
+ assert.match(html,/class="atis-issue">ISSUED <strong>1302Z<\/strong><\/span><span class="atis-sep" aria-hidden="true">·<\/span><span class="atis-info">INFO D<\/span>/);assert.match(html,/>09</);assert.match(html,/>27</);
 });
 
 test('invalid source timestamps are unavailable and never replaced by retrieval time',()=>{
  const invalid=arrival(5);delete invalid.updatedAt;
  const html=render([invalid]);
- assert.match(html,/LANDING · UNAVAILABLE/);assert.match(html,/INFO — · ISSUED <strong>—/);
+ assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/);assert.match(html,/class="atis-issue">ISSUED <strong>—<\/strong><\/span><span class="atis-sep" aria-hidden="true">·<\/span><span class="atis-info">INFO —<\/span>/);
  assert.doesNotMatch(html,/Landing source update:/);
  assert.match(html,/RAW ARRIVAL/);
 });
@@ -59,7 +59,7 @@ test('invalid source timestamps are unavailable and never replaced by retrieval 
 test('original issue times, raw text and renamed source link remain; redundant metadata is not rendered',()=>{
  const arr=arrival(5,'Q','2359');
  const html=render([arr]);
- assert.match(html,/INFO Q · ISSUED <strong>2359Z/);
+ assert.match(html,/class="atis-issue">ISSUED <strong>2359Z<\/strong><\/span><span class="atis-sep" aria-hidden="true">·<\/span><span class="atis-info">INFO Q<\/span>/);
  assert.match(html,/2359Z<\/strong><\/p><p class="atis-raw">ARR EXP RWY 09\. RAW ARRIVAL/);
  assert.doesNotMatch(html,/Landing source update:|Departure source update:|Snapshot retrieved:|Configured airport|Do not use for real world flight planning|Advertised runway extraction/);
  assert.ok(!html.includes(arr.updatedAt));
@@ -71,7 +71,7 @@ test('original issue times, raw text and renamed source link remain; redundant m
 test('unsupported report content is preserved but does not infer runway use',()=>{
  const vague=report('arr',2,'V','1210','RWY 18R MENTIONED WITHOUT AN ARRIVAL CLAUSE');
  const html=render([vague]);
- assert.match(html,/LANDING · UNAVAILABLE/);assert.match(html,/RWY 18R MENTIONED/);
+ assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/);assert.match(html,/RWY 18R MENTIONED/);
  assert.doesNotMatch(html,/class="atis-value">18R/);
 });
 
@@ -79,25 +79,25 @@ test('newer report without a runway clause supersedes older runway text',()=>{
  const vagueArr=report('arr',2,'V','1210','NO EXPLICIT RUNWAY CONFIGURATION');
  const vagueDep=report('dep',2,'V','1210','NO EXPLICIT RUNWAY CONFIGURATION');
  let html=render([combined(10),vagueArr]);
- assert.match(html,/LANDING · UNAVAILABLE/);
+ assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/);
  assert.doesNotMatch(html,/class="atis-value">18R/);
  assert.match(html,/DEPARTING<\/div>/);assert.match(html,/>36L</);
  assert.match(html,/RAW COMBINED/);
  html=render([combined(10),vagueDep]);
- assert.match(html,/DEPARTING · UNAVAILABLE/);
+ assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
  assert.doesNotMatch(html,/class="atis-value">36L/);
  assert.match(html,/LANDING<\/div>/);
  const vagueCombined=report('combined',1,'N','1211','NO EXPLICIT RUNWAY CONFIGURATION');
  html=render([arrival(5),departure(5),vagueCombined]);
- assert.match(html,/LANDING · UNAVAILABLE/);assert.match(html,/DEPARTING · UNAVAILABLE/);
+ assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/);assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
  assert.doesNotMatch(html,/class="atis-value">(?:09|27)/);
 });
 
 test('source times require explicit timezone and valid calendar values',()=>{
  for(const updatedAt of [stamp(5).slice(0,-1),'2026-02-30T12:00:00Z','2026-11-24T24:00:00Z',stamp(-10)]){
   const html=render([{...arrival(5),updatedAt}]);
-  assert.match(html,/LANDING · UNAVAILABLE/);
-  assert.match(html,/INFO — · ISSUED <strong>—/);
+  assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/);
+  assert.match(html,/class="atis-issue">ISSUED <strong>—<\/strong><\/span><span class="atis-sep" aria-hidden="true">·<\/span><span class="atis-info">INFO —<\/span>/);
  }
  const offset=stamp(5).replace(/Z$/,'+00:00');
  const html=render([{...arrival(5),updatedAt:offset}]);
@@ -107,7 +107,7 @@ test('source times require explicit timezone and valid calendar values',()=>{
 
 test('timezone-less snapshot retrieval cannot mark report current',()=>{
  const html=render([arrival(5)],stamp(1).slice(0,-1));
- assert.match(html,/LANDING · STALE/);
+ assert.match(html,/LANDING<span class="atis-state"> · STALE/);
  assert.doesNotMatch(html,/Snapshot retrieved:/);
  assert.match(html,/STALE \/ UNVERIFIED/);
 });
@@ -115,7 +115,7 @@ test('timezone-less snapshot retrieval cannot mark report current',()=>{
 test('configured missing MEM differs from explicitly excluded MEM',()=>{
  let html=render(null,stamp(1),['KMEM','KORD']);
  assert.match(html,/atis-provider">UNAVAILABLE/);
- assert.match(html,/LANDING · UNAVAILABLE/);
+ assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/);
  assert.doesNotMatch(html,/Configured airport; no usable ATIS report/);
  assert.doesNotMatch(html,/NO ATIS AVAILABLE/);
  html=render(null,stamp(1),['KORD']);
@@ -172,8 +172,8 @@ test('MEM explicit in-use approach and simultaneous departure clauses are extrac
  assert.match(html,/DEPARTING<\/div><div class="atis-value">36L · 36C · 36R<\/div>/);
  assert.match(html,/RWY 27 CONDITION CODES 5 5 5/);
  const stale=render([report('combined',60,'S','1954',text)]);
- assert.match(stale,/LANDING · STALE<\/div><div class="atis-value">36L · 36R/);
- assert.match(stale,/DEPARTING · STALE/);
+ assert.match(stale,/LANDING<span class="atis-state"> · STALE<\/span><\/div><div class="atis-value">36L · 36R/);
+ assert.match(stale,/DEPARTING<span class="atis-state"> · STALE/);
 });
 
 test('in-use extraction accepts explicit runway-list variants and rejects unrelated or ambiguous clauses',()=>{
@@ -185,8 +185,8 @@ test('in-use extraction accepts explicit runway-list variants and rejects unrela
   'ILS APCH IN USE RY 37. SIMUL DEPS IN USE RY 00.',
   'RWY 36L CONDITION CODES 5 5 5. RWY 36R ALS OTS. RWY 27 CLOSED.']){
   const html=render([report('combined',5,'T','2000',text)]);
-  assert.match(html,/LANDING · UNAVAILABLE/);
-  assert.match(html,/DEPARTING · UNAVAILABLE/);
+  assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/);
+  assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
  }
 });
 
@@ -202,7 +202,7 @@ test('explicit approach-in-use grammar covers observed visual and instrument wor
 test('approach-in-use grammar rejects negated, ambiguous and nonconfiguration text',()=>{
  for(const clause of ["NO SIMUL VISUAL APCHS IN USE RY 18L, 18R.","SIMUL VISUAL APCHS IN USE RY 18L, 18R CLOSED.","VISUAL APCH RWY 1L NOT AVAILABLE.","SIMUL APPROACHES IN USE.","SIMUL APCHS TO PARL RWYS IN USE.","ILS APCH IN USE RY 37.","ILS APCH IN USE RY 18.5.","RWY 18R ALIGNMENT INDICATOR LIGHTS OTS.","IF VISUAL APCH IN USE RY 18L.","SIMUL VISUAL APCHS IN USE RY 18L FREQ 118.5."]){
   const html=render([report('combined',5,'O','0054','SYNTHETIC ATIS. '+clause+' SIMUL DEPS IN USE RY 18R 18C 18L.')]);
-  assert.match(html,/LANDING · UNAVAILABLE/,clause);
+  assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/,clause);
   assert.match(html,/DEPARTING<\/div><div class="atis-value">18R · 18C · 18L<\/div>/);
  }
 });
@@ -213,10 +213,10 @@ test('ATL split reports show independently advertised runways, not NOTAM or RNAV
  const html=render([arr,dep]);
  assert.match(html,/LANDING<\/div><div class="atis-value">26R · 27L · 28<\/div>/);
  assert.match(html,/DEPARTING<\/div><div class="atis-value">26L · 27R<\/div>/);
- assert.match(html,/INFO P · ISSUED <strong>0152Z/);
- assert.match(render([arr]),/DEPARTING · UNAVAILABLE/);
- assert.match(render([dep]),/LANDING · UNAVAILABLE/);
- assert.match(render([{...arr,updatedAt:stamp(60)},dep]),/LANDING · STALE<\/div><div class="atis-value">26R · 27L · 28/);
+ assert.match(html,/class="atis-issue">ISSUED <strong>0152Z<\/strong><\/span><span class="atis-sep" aria-hidden="true">·<\/span><span class="atis-info">INFO P<\/span>/);
+ assert.match(render([arr]),/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
+ assert.match(render([dep]),/LANDING<span class="atis-state"> · UNAVAILABLE/);
+ assert.match(render([{...arr,updatedAt:stamp(60)},dep]),/LANDING<span class="atis-state"> · STALE<\/span><\/div><div class="atis-value">26R · 27L · 28/);
 });
 
 test('explicit typed approach and departing-runway lists accept observed variants',()=>{
@@ -230,7 +230,7 @@ test('explicit typed approach and departing-runway lists accept observed variant
 test('new list grammar rejects negated, invalid, and unrelated runway mentions',()=>{
  for(const [kind,text] of [["arr","NO SIMULTANEOUS APCHS IN USE VIS 26R, VIS 27L."],["arr","SIMULTANEOUS APCHS IN USE VIS 26R, VIS 27L CLOSED."],["arr","SIMUL APCHS IN USE."],["arr","APCHS IN USE VIS 26R, VIS 37."],["arr","APCHS IN USE VIS 26R FREQ 118.5."],["dep","NO SIMUL DEPS, DEPG RWYS, 26L, 27R."],["dep","DEPG RWYS 26L, 27R NOT AUTHORIZED."],["dep","XPECT RNAV OFF THE GROUND DEPTG RWY 26L."],["dep","RWY 27R DEPS TWY W OPERATIONS IN EFFECT."],["dep","DEPG RWYS 26L, 00."],["dep","DEPG RWYS 26L 9750 FT AVL."],["dep","RWY 26L CONDITION CODES 5 5 5."]]){
   const html=render([report(kind,5,'T','0152',text)]);
-  assert.ok(html.includes((kind==='arr'?'LANDING':'DEPARTING')+' · UNAVAILABLE'),text);
+  assert.ok(html.includes((kind==='arr'?'LANDING':'DEPARTING')+'<span class="atis-state"> · UNAVAILABLE</span>'),text);
  }
 });
 
@@ -250,7 +250,7 @@ test('shared ATIS rules produce the reviewed lists regardless of station identit
    const html=vm.runInContext('atisBlock('+JSON.stringify(station)+')',context);
    for(const [direction,label,expected] of [['arr','LANDING',arr],['dep','DEPARTING',dep]]){
     const values=type==='combined'||type===direction?expectedRunways(expected):[];
-    const wanted=values.length?label+'</div><div class="atis-value">'+values.join(' · ')+'</div>':label+' · UNAVAILABLE</div><div class="atis-value">—</div>';
+    const wanted=values.length?label+'</div><div class="atis-value">'+values.join(' · ')+'</div>':label+'<span class="atis-state"> · UNAVAILABLE</span></div><div class="atis-value">—</div>';
     assert.ok(html.includes(wanted),origin+' '+type+' as '+station+' '+label+' '+text);
    }
   }
@@ -259,8 +259,8 @@ test('shared ATIS rules produce the reviewed lists regardless of station identit
 test('shared exclusion corpus never promotes notices, restrictions, or unrelated numbers into runway values',()=>{
  for(const text of corpus.excluded){
   const html=render([report('combined',5,'T','1200','SYNTHETIC ATIS. '+text)]);
-  assert.match(html,/LANDING · UNAVAILABLE/,text);
-  assert.match(html,/DEPARTING · UNAVAILABLE/,text);
+  assert.match(html,/LANDING<span class="atis-state"> · UNAVAILABLE/,text);
+  assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/,text);
  }
 });
 test('an expected runway list before a notice stays visible without importing notice numbers',()=>{
