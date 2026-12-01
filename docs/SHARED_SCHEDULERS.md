@@ -4,11 +4,11 @@ SPA-104 consolidates the ATIS, METAR, and TAF Cloudflare scheduler implementatio
 
 `workers/shared/github-workflow-scheduler.js` owns the common GitHub workflow-dispatch request, timeout, error classification, safe logging, credential redaction, and scheduled-event handler. Each Worker retains a small `src/index.js` that supplies only its fixed workflow filename and User-Agent. `workers/shared/scheduler-contract.js` applies the same offline behavioral contract to every Worker.
 
-The following remain independent and unchanged:
+The following remain independent. The ATIS interval reflects the owner-authorized November 30 cutover; verify live deployment separately.
 
 | Worker | Cron (UTC) | GitHub workflow | User-Agent |
 | --- | --- | --- | --- |
-| `spatchin-atis-scheduler` | `0 * * * *` | `atis-update.yml` | `spatchin-atis-scheduler` |
+| `spatchin-atis-scheduler` | `*/10 * * * *` | `atis-update.yml` | `spatchin-atis-scheduler` |
 | `spatchin-metar-scheduler` | `*/10 * * * *` | `metar-update.yml` | `spatchin-metar-scheduler` |
 | `spatchin-taf-scheduler` | `8-58/10 * * * *` | `taf-update.yml` | `spatchin-taf-scheduler` |
 
