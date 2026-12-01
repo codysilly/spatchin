@@ -17,7 +17,8 @@ assert.ok(from >= 0 && to > from && metarStart > 0 && metarEnd > metarStart);
 // Load the real threshold, rather than injecting the expected value into the test.
 const threshold = app.match(/^const METAR_STALE_(?:MINUTES|MS)=[^;]+;/gm);
 assert.equal(threshold?.length, 2, 'METAR staleness threshold declarations');
-const code = threshold.join('\n') + '\n' + app.slice(from, to) + '\n' + app.slice(metarStart, metarEnd);
+const code =
+  threshold.join('\n') + '\n' + app.slice(from, to) + '\n' + app.slice(metarStart, metarEnd);
 const context = vm.createContext({ Date, Number });
 new vm.Script(code, { filename: 'dashboard-flight-categories.js' }).runInContext(context);
 const record = (category, minutesAgo = 0) =>
