@@ -11,7 +11,7 @@ test("Wrangler configuration names the isolated Worker without public Worker URL
   assert.match(config, /^workers_dev = false$/m);
   assert.match(config, /^preview_urls = false$/m);
   assert.match(config, /^\[triggers\]$/m);
-  assert.match(config, /^crons = \["\*/10 \* \* \* \*"\]$/m);
+  assert.match(config, /^crons = \["\*\/10 \* \* \* \*"\]$/m);
   assert.doesNotMatch(config, /route|custom_domain|kv_namespaces|d1_databases/i);
   assert.doesNotMatch(config, /GITHUB_TOKEN|token\s*=/i);
 });
