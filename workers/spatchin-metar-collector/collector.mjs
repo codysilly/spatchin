@@ -88,8 +88,11 @@ function mergeSaved(previous, saved, payload, stations, now, source) {
     else if (old && incomingTime < oldTime) reason = 'older_upstream';
     else if (old && sameRecord(old, incoming)) reason = 'unchanged_upstream';
     else unchanged = false;
-    if (reason) diagnostics.push({ code, reason, saved_obs: old ? new Date(oldTime).toISOString() : null,
-      upstream_obs: incoming ? new Date(incomingTime).toISOString() : null, ...d });
+    if (reason) {
+      const savedTime = old ? new Date(oldTime).toISOString() : null;
+      diagnostics.push({ code, reason, saved_obs: savedTime,
+        upstream_obs: incomingTime === oldTime ? savedTime : incoming ? new Date(incomingTime).toISOString() : null, ...d });
+    }
     const chosen = reason ? old : incoming;
     if (chosen) {
       metars.push(chosen);
@@ -102,8 +105,12 @@ function mergeSaved(previous, saved, payload, stations, now, source) {
 function sameRecord(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
-  const ak = Object.keys(a), bk = Object.keys(b);
-  return ak.length === bk.length && ak.every(k => Object.hasOwn(b, k) && sameRecord(a[k], b[k]));
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(b, key) || !sameRecord(a[key], b[key])) return false;
+  }
+  return true;
 }
 
 export function awcUrl(stations) {

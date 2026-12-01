@@ -20,11 +20,12 @@ export function d1Store(db) {
     async publish(slot, now, body, widespread = false) {
       if (body !== null && new TextEncoder().encode(body).byteLength > MAX_STORED_BYTES) throw new Error('D1 snapshot size limit');
       const row = await db.prepare(
-        `UPDATE metar_state SET previous_body = CASE WHEN body <> ? THEN body ELSE previous_body END,
-         body = coalesce(?, body), last_success = ?, lease_until = 0,
+        `UPDATE metar_state SET previous_body = CASE WHEN body <> new_body THEN body ELSE previous_body END,
+         body = coalesce(new_body, body), last_success = ?, lease_until = 0,
          widespread_streak = CASE WHEN ? THEN min(2, widespread_streak + 1) ELSE 0 END
+         FROM (SELECT ? AS new_body)
          WHERE id = 1 AND slot = ? AND lease_until > ? RETURNING id`
-      ).bind(body, body, now, Number(widespread), slot, now).first();
+      ).bind(now, Number(widespread), body, slot, now).first();
       return row?.id === 1;
     },
     async read() {
