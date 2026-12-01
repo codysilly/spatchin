@@ -93,7 +93,7 @@ test('future issue rejected and future valid window marked clearly', () => {
       report: report({ validTimeFrom: NOW / 1000 + 3600 }),
       now: NOW,
     }),
-    /TAF NOT YET VALID/,
+    /TAF PERIOD STARTS 0900Z/,
   );
 });
 test('retained forecast has a refresh failure notice', () => {
@@ -249,4 +249,29 @@ test('UI16 preserves amendments, corrections, station-only reports and source da
     assert.equal(record.rawTAF, raw);
     assert.match(html, /ids=KMEM&amp;metar=0&amp;taf=1/);
   }
+});
+
+test('early routine issuance displays previous report for reference until exact period start', () => {
+  const previousReport = report();
+  const next = report({
+    issueTime: new Date(NOW - 60000).toISOString(),
+    validTimeFrom: NOW / 1000 + 3600,
+    rawTAF: 'TAF KMEM 200759Z 2009/2109 19009KT P6SM SKC',
+  });
+  const render = (now, latest = next, previous = previousReport) =>
+    TafReader.render({ code: 'MEM', station: 'KMEM', report: latest, previousReport: previous, now });
+  const overlap = render(NOW);
+  assert.match(overlap, /PREVIOUS TAF · REFERENCE ONLY/);
+  assert.match(overlap, /TAF PERIOD STARTS 0900Z/);
+  assert.ok(overlap.indexOf('09005KT') < overlap.indexOf('19009KT'));
+  assert.equal((overlap.match(/class="taf-raw"/g) || []).length, 2);
+  assert.equal((render(NOW + 3600000).match(/class="taf-raw"/g) || []).length, 1);
+  assert.doesNotMatch(render(NOW + 3600000), /PREVIOUS TAF|PERIOD STARTS/);
+  for (const modifier of ['AMD', 'COR']) {
+    assert.doesNotMatch(
+      render(NOW, { ...next, rawTAF: next.rawTAF.replace('TAF ', 'TAF ' + modifier + ' ') }),
+      /PREVIOUS TAF/,
+    );
+  }
+  assert.doesNotMatch(render(NOW, next, { ...previousReport, validTimeTo: NOW / 1000 }), /PREVIOUS TAF/);
 });
