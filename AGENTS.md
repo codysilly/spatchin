@@ -41,6 +41,13 @@ Prefer squash for focused changes; pin expected head when supported. Never bypas
 - Attach claims to exact commit, environment, commands and scope; separate direct inspection from owner/agent reports. Mark unavailable execution NOT RUN with cause; disclose failures/skips/untested paths. Never infer quota, credentials, deployment, coverage or test success from absent logs or a clean tree. Correct errors and consequences.
 - Handoffs state goal, repo/worktree, commit, authorized actions, validation and expected result; no sensitive captures/secrets. Prefer one copyable handoff over repeated relay.
 
+## Bounded execution (owner-approved 2026-12-01; SPA-145)
+
+- Establish feasibility before substantial implementation: verify required access, target runtime, service limits, cost and a representative workload. Use a small offline or synthetic probe first where practical. Do not build an entire integration around an unverified hard constraint.
+- For each material blocker, allow one initial implementation/validation attempt and one evidence-based corrective cycle. A cycle includes the focused changes and tests needed to evaluate the same blocker. Changing tactics, tools or agents does not reset the count. Do not repeat an unchanged failed test or pursue speculative optimizations.
+- After two unsuccessful cycles on the same blocker, stop that line of work. Restore the last verified safe production state if affected; verify rollback. Preserve useful work in the branch/PR, record both attempts, evidence, remaining blocker and revisit condition in Linear, and switch to eligible unblocked work or return a concise handoff. A new attempt requires material new resolution evidence or explicit owner direction.
+- Time-box investigation to the smallest useful task. Prefer completing a focused change over expanding the scope. Mandatory safety, rollback, accounting, and validation work is not optional and may continue as necessary to restore a safe state; do not use the limit to bypass merge, deployment, provider, security, cost or acceptance gates. Existing two-cycle external-blocker failover remains in force.
+
 ## Aviation and security safeguards
 
 - Keep tests offline by default. Do not make live FAA, AWC, ATIS or other provider requests without specific authorization. Retain existing acquisition budget, reservations, request accounting, approved polling and freshness thresholds, and failure handling. Do not enable paused collection or automatic FAA retries.
