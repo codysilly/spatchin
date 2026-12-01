@@ -49,15 +49,25 @@ export function rejectionReason(item, stations, now, enforceFreshness = true) {
   return null;
 }
 
-// Match the existing collector: latest valid candidate per station, retain a
-// saved report if the batch is missing, rejected or older; accept corrections.
-export function mergeObservations(previous, payload, stations, now, source) {
-  if (!Array.isArray(previous?.metars) || !Array.isArray(payload)) throw new Error('Invalid snapshot or response');
-  const saved = new Map(), latest = new Map(), details = new Map();
+function indexSaved(previous, stations, now) {
+  if (!Array.isArray(previous?.metars)) throw new Error('Invalid saved snapshot');
+  const saved = new Map();
   for (const m of previous.metars) {
     if (rejectionReason(m, stations, now, false) || saved.has(m.icaoId)) throw new Error('Invalid saved snapshot');
     saved.set(m.icaoId, m);
   }
+  return saved;
+}
+
+// Match the existing collector: latest valid candidate per station, retain a
+// saved report if the batch is missing, rejected or older; accept corrections.
+export function mergeObservations(previous, payload, stations, now, source) {
+  return mergeSaved(previous, indexSaved(previous, stations, now), payload, stations, now, source);
+}
+
+function mergeSaved(previous, saved, payload, stations, now, source) {
+  if (!Array.isArray(payload)) throw new Error('Invalid response');
+  const latest = new Map(), details = new Map();
   for (const m of payload) {
     if (!m || !stations.has(m.icaoId)) continue;
     const d = details.get(m.icaoId) ?? { candidates: 0, rejected: {} };
@@ -68,20 +78,25 @@ export function mergeObservations(previous, payload, stations, now, source) {
     details.set(m.icaoId, d);
   }
   if (!latest.size) throw new Error('No valid requested METARs');
-  const diagnostics = [], merged = new Map(saved);
+  const diagnostics = [], metars = [];
+  let unchanged = true, stale = 0;
   for (const code of [...stations].sort()) {
     const old = saved.get(code), incoming = latest.get(code), d = details.get(code) ?? { candidates: 0, rejected: {} };
+    const oldTime = old && observationTime(old), incomingTime = incoming && observationTime(incoming);
     let reason;
     if (!incoming) reason = d.candidates ? 'rejected_upstream' : 'missing_upstream';
-    else if (old && observationTime(incoming) < observationTime(old)) reason = 'older_upstream';
+    else if (old && incomingTime < oldTime) reason = 'older_upstream';
     else if (old && sameRecord(old, incoming)) reason = 'unchanged_upstream';
-    else merged.set(code, incoming);
-    if (reason) diagnostics.push({ code, reason, saved_obs: old ? new Date(observationTime(old)).toISOString() : null,
-      upstream_obs: incoming ? new Date(observationTime(incoming)).toISOString() : null, ...d });
+    else unchanged = false;
+    if (reason) diagnostics.push({ code, reason, saved_obs: old ? new Date(oldTime).toISOString() : null,
+      upstream_obs: incoming ? new Date(incomingTime).toISOString() : null, ...d });
+    const chosen = reason ? old : incoming;
+    if (chosen) {
+      metars.push(chosen);
+      if (now - (reason ? oldTime : incomingTime) > 90 * 60_000) stale++;
+    }
   }
-  const metars = [...merged.keys()].sort().map(k => merged.get(k));
-  const unchanged = metars.length === saved.size && [...merged].every(([code, record]) => record === saved.get(code));
-  return { snapshot: unchanged ? previous : { updated_utc: new Date(now).toISOString(), source, metars }, diagnostics, unchanged };
+  return { snapshot: unchanged ? previous : { updated_utc: new Date(now).toISOString(), source, metars }, diagnostics, unchanged, stale };
 }
 
 function sameRecord(a, b) {
@@ -108,9 +123,8 @@ export async function collectSlot({ scheduledTime, stations, store, fetcher, clo
   const source = awcUrl(stations);
   try {
     // Validate the saved snapshot before contacting AWC.
-    if (!Array.isArray(previous.metars) || !previous.metars.length ||
-        previous.metars.some(m => rejectionReason(m, stations, clock(), false)) ||
-        new Set(previous.metars.map(m => m.icaoId)).size !== previous.metars.length) throw new Error('Invalid saved snapshot');
+    const saved = indexSaved(previous, stations, clock());
+    if (!saved.size) throw new Error('Empty saved snapshot');
     const response = await fetcher(source, {
       headers: { Accept: 'application/json', 'User-Agent': 'SpatchinDashboard/0.9 (Cloudflare)' },
       signal: AbortSignal.timeout(FETCH_MS), redirect: 'error',
@@ -135,15 +149,14 @@ export async function collectSlot({ scheduledTime, stations, store, fetcher, clo
     } finally { reader.releaseLock(); }
     const acceptedAt = clock();
     if (acceptedAt >= now + LEASE_MS) throw new Error('Collection lease expired');
-    const result = mergeObservations(previous, JSON.parse(body), stations, acceptedAt, source);
-    const serialized = JSON.stringify(result.snapshot);
-    if (new TextEncoder().encode(serialized).byteLength > MAX_BODY_BYTES) throw new Error('Snapshot too large');
-    const stale = result.snapshot.metars.filter(m => acceptedAt - observationTime(m) > 90 * 60_000).length;
-    const widespread = stale >= 2 && 2 * stale >= result.snapshot.metars.length;
+    const result = mergeSaved(previous, saved, JSON.parse(body), stations, acceptedAt, source);
+    const { stale, unchanged, snapshot } = result;
+    const serialized = unchanged ? null : JSON.stringify(snapshot);
+    const widespread = stale >= 2 && 2 * stale >= snapshot.metars.length;
     const published = await store.publish(slot, clock(), serialized, widespread);
     if (!published) return { status: 'superseded' };
     for (const row of result.diagnostics) log(row);
-    return { status: 'success', unchanged: result.unchanged, stale, stations: result.snapshot.metars.length };
+    return { status: 'success', unchanged, stale, stations: snapshot.metars.length };
   } catch {
     // No additional provider request; keep the previous snapshot.
     return { status: 'failed' };

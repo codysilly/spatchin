@@ -54,6 +54,12 @@ test('actual SQLite claim/publish statements prevent duplicate and late writes a
     assert.deepEqual(JSON.parse(row.body), changed);
     assert.deepEqual(JSON.parse(row.previous_body), snapshot);
     assert.equal(row.last_success, next + 1000);
+    const unchangedSlot = next + 120000;
+    assert.deepEqual(await store.claim(unchangedSlot, unchangedSlot, 90000), changed);
+    assert.equal(await store.publish(unchangedSlot, unchangedSlot + 10, null), true);
+    const unchanged = sqlite.prepare('SELECT body, previous_body FROM metar_state').get();
+    assert.equal(unchanged.body, row.body);
+    assert.equal(unchanged.previous_body, row.previous_body);
   } finally { sqlite.close(); }
 });
 
@@ -92,8 +98,11 @@ test('widespread stale streak advances with completed cycles and resets on recov
     for (const [i, stale, expected] of [[0, true, 1], [1, true, 2], [2, true, 2], [3, false, 0]]) {
       const slot = time + i * 120000;
       assert.ok(await store.claim(slot, slot, 90000));
-      assert.equal(await store.publish(slot, slot + 20, JSON.stringify(snapshot), stale), true);
-      assert.equal((await store.read()).widespread_streak, expected);
+      assert.equal(await store.publish(slot, slot + 20, null, stale), true);
+      const row = await store.read();
+      assert.equal(row.widespread_streak, expected);
+      assert.equal(row.last_success, slot + 20);
+      assert.deepEqual(JSON.parse(row.body), snapshot);
     }
   } finally { sqlite.close(); }
 });

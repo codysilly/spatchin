@@ -9,7 +9,11 @@ async function validateRuntime(scheduledTime, db, clock) {
   const row = await d1Store(db).read();
   if (!row?.body) throw new Error('METAR seed required');
   const saved = JSON.parse(row.body);
-  const sample = saved.metars.map(m => ({ ...m, obsTime: scheduledTime / 1000, rawOb: m.icaoId + ' SYNTHETIC' }));
+  const sample = saved.metars.slice();
+  for (let i = 0; i < sample.length; i += 10) {
+    const report = sample[i];
+    sample[i] = { ...report, obsTime: scheduledTime / 1000, rawOb: report.icaoId + ' SYNTHETIC' };
+  }
   const store = { claim: async () => saved, publish: async () => true };
   const result = await collectSlot({
     scheduledTime, stations, store, clock, fetcher: async () => Response.json(sample),

@@ -49,7 +49,7 @@ test('correction at same observation time accepted, unchanged batch retains orig
 function memoryStore() {
   let last = 0, snapshot = previous, published = 0;
   return { async claim(slot) { if (slot <= last) return null; last = slot; return snapshot; },
-    async publish(slot, time, body) { if (slot !== last) return false; snapshot = JSON.parse(body); published++; return true; },
+    async publish(slot, time, body) { if (slot !== last) return false; if (body !== null) snapshot = JSON.parse(body); published++; return true; },
     async read() { return { body: JSON.stringify(snapshot) }; }, get count() { return published; } };
 }
 
