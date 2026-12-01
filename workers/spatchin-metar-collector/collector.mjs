@@ -99,9 +99,11 @@ export function awcUrl(stations) {
 // A reservation is never refunded, including failed/uncertain attempts.
 export async function collectSlot({ scheduledTime, stations, store, fetcher, clock = Date.now, log = () => {} }) {
   const now = clock();
-  if (!Number.isSafeInteger(scheduledTime) || scheduledTime % SLOT_MS !== 0 ||
+  if (!Number.isSafeInteger(scheduledTime) || scheduledTime <= 0 ||
       now < scheduledTime || now - scheduledTime > 30_000) return { status: 'outside_slot' };
-  const previous = await store.claim(scheduledTime, now, LEASE_MS);
+  // Cloudflare may schedule execution partway through a UTC cron slot.
+  const slot = scheduledTime - scheduledTime % SLOT_MS;
+  const previous = await store.claim(slot, now, LEASE_MS);
   if (!previous) return { status: 'not_claimed' };
   const source = awcUrl(stations);
   try {
@@ -138,7 +140,7 @@ export async function collectSlot({ scheduledTime, stations, store, fetcher, clo
     if (new TextEncoder().encode(serialized).byteLength > MAX_BODY_BYTES) throw new Error('Snapshot too large');
     const stale = result.snapshot.metars.filter(m => acceptedAt - observationTime(m) > 90 * 60_000).length;
     const widespread = stale >= 2 && 2 * stale >= result.snapshot.metars.length;
-    const published = await store.publish(scheduledTime, clock(), serialized, widespread);
+    const published = await store.publish(slot, clock(), serialized, widespread);
     if (!published) return { status: 'superseded' };
     for (const row of result.diagnostics) log(row);
     return { status: 'success', unchanged: result.unchanged, stale, stations: result.snapshot.metars.length };

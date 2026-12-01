@@ -75,6 +75,16 @@ test('valid batch publishes only after claim and expired slot does not fetch', a
   assert.equal(store.count, 1);
 });
 
+test('Cloudflare timestamps within one UTC cron slot share one reservation', async () => {
+  const store = memoryStore();
+  let calls = 0;
+  const args = { clock: () => now + 55_000, stations, store,
+    fetcher: async () => { calls++; return Response.json([report('KLCK', 15)]); } };
+  assert.equal((await collectSlot({ ...args, scheduledTime: now + 50_000 })).status, 'success');
+  assert.equal((await collectSlot({ ...args, scheduledTime: now + 54_000 })).status, 'not_claimed');
+  assert.equal(calls, 1);
+});
+
 test('failed reservation prevents network, expired collection cannot publish', async () => {
   let calls = 0;
   const args = { scheduledTime: now, clock: () => now, stations, store: { claim: async () => null },

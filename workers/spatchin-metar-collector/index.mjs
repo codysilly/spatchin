@@ -14,7 +14,9 @@ async function validateRuntime(scheduledTime, db, clock) {
   const result = await collectSlot({
     scheduledTime, stations, store, clock, fetcher: async () => Response.json(sample),
   });
-  if (result.status !== 'success' || result.stations !== stations.size) throw new Error('METAR runtime validation failed');
+  if (result.status !== 'success' || result.stations !== stations.size) {
+    throw new Error('METAR runtime validation failed (' + result.status + ')');
+  }
   return result;
 }
 
