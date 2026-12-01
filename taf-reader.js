@@ -30,7 +30,7 @@ export const TafReader=(()=>{
   function valid(report,station,now=Date.now()){
     if(!station||!report||report.icaoId!==station||typeof report.rawTAF!=='string'||!report.rawTAF.trim())return false;
     const issued=time(report.issueTime),from=time(report.validTimeFrom),to=time(report.validTimeTo);
-    return [issued,from,to].every(Number.isFinite)&&issued<=now+300000&&issued<=to&&to>from&&to-from<=72*HOUR;
+    return [issued,from,to].every(value=>Number.isFinite(new Date(value).getTime()))&&issued<=now+300000&&issued<=to&&to>from&&to-from<=72*HOUR;
   }
   // A routine early issue is valid on issuance (NWSI 10-813 section 4.10).
   // Earlier text is reference only; the encoded period controls this display.
