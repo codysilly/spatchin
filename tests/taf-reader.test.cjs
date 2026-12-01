@@ -84,16 +84,21 @@ test('missing station and malformed reports are unavailable, not current', () =>
     /Station mapping not verified/,
   );
 });
-test('future issue rejected and future valid window marked clearly', () => {
+test('future issue rejected but an early issued TAF displays without a validity warning', () => {
   assert.equal(TafReader.valid(report({ issueTime: '2026-11-20T10:00:00Z' }), 'KMEM', NOW), false);
+  const early = report({
+    issueTime: '2026-11-20T07:50:00Z',
+    validTimeFrom: NOW / 1000 + 3600,
+    rawTAF: 'TAF KMEM 200750Z 2009/2109 09005KT P6SM SKC',
+  });
+  const html = TafReader.render({ code: 'MEM', station: 'KMEM', report: early, now: NOW });
+  assert.doesNotMatch(html, /taf-status|NOT YET VALID/);
+  assert.match(html, /200750Z 2009\/2109 09005KT/);
+  assert.equal((html.match(/class="taf-raw"/g) || []).length, 1);
+  const stale = { ...early, issueTime: '2026-11-20T01:00:00Z' };
   assert.match(
-    TafReader.render({
-      code: 'MEM',
-      station: 'KMEM',
-      report: report({ validTimeFrom: NOW / 1000 + 3600 }),
-      now: NOW,
-    }),
-    /TAF NOT YET VALID/,
+    TafReader.render({ code: 'MEM', station: 'KMEM', report: stale, now: NOW }),
+    /TAF STALE/,
   );
 });
 test('retained forecast has a refresh failure notice', () => {

@@ -163,6 +163,23 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   });
   assert.equal(await mem.locator('.taf-status').count(),0);
   assert.equal(await mem.locator('[data-forecast-controls]').count(),1);
+  // Early issuance displays only the latest TAF without a validity warning.
+  await page.evaluate(()=>{
+   const report=tafData.tafs.find(item=>item.icaoId==='KMEM');
+   report.issueTime=new Date(Date.now()-10*60000).toISOString();
+   report.validTimeFrom=Math.floor((Date.now()+30*60000)/1000);
+   render();
+  });
+  assert.equal(await mem.locator('.taf-status').count(),0);
+  assert.equal(await mem.locator('.taf-raw').count(),1);
+  assert.match(await mem.locator('.taf-raw').innerText(),/SYNTHETIC 27012KT/);
+  assert.equal(await page.evaluate(()=>{
+   const report=tafData.tafs.find(item=>item.icaoId==='KMEM');
+   return forecastTimeline.select(report,Date.now()).status;
+  }),'outside');
+  await page.evaluate(start=>{
+   tafData.tafs.find(item=>item.icaoId==='KMEM').validTimeFrom=start;
+  },epoch(from));
   // Expired validity is not a stale issue: keep raw text, show red and disable projections.
   await page.evaluate(()=>{
    const report=tafData.tafs.find(item=>item.icaoId==='KMEM');

@@ -39,8 +39,10 @@ export const TafReader=(()=>{
     if(!usable){
       content=`<div class="taf-status taf-unavailable">${source('TAF UNAVAILABLE')}</div><div>${station?'No verified published forecast.':'Station mapping not verified.'}</div>`;
     }else{
-      const issued=time(report.issueTime),from=time(report.validTimeFrom),to=time(report.validTimeTo);
-      const state=now>=to?'NO LONGER VALID':now<from?'TAF NOT YET VALID':now-issued>STALE_MS||now<issued-300000?'TAF STALE':'TAF CURRENT';
+      const issued=time(report.issueTime),to=time(report.validTimeTo);
+      // NWSI 10-813 section 4.10: a TAF is valid on issuance.
+      // The coded period start still bounds forecast wind calculations.
+      const state=now>=to?'NO LONGER VALID':now-issued>STALE_MS||now<issued-300000?'TAF STALE':'TAF CURRENT';
       const statusClass=state==='NO LONGER VALID'?' taf-expired':'';
       const formatted=formatRaw(report.rawTAF);
       const prefix=/^[A-Z]{4}$/.test(station)?formatted.match(new RegExp('^(TAF(?:\\s+(?:AMD|COR))?\\s+'+station+'|'+station+')(?=\\s|$)')):null;
