@@ -250,7 +250,7 @@ test('shared ATIS rules produce the reviewed lists regardless of station identit
    const html=vm.runInContext('atisBlock('+JSON.stringify(station)+')',context);
    for(const [direction,label,expected] of [['arr','LANDING',arr],['dep','DEPARTING',dep]]){
     const values=type==='combined'||type===direction?expectedRunways(expected):[];
-    const wanted=values.length?label+'</div><div class="atis-value">'+values.join(' · ')+'</div>':label+' · UNAVAILABLE</div><div class="atis-value">—</div>';
+    const wanted=values.length?label+'</div><div class="atis-value">'+values.join(' · ')+'</div>':label+'<span class="atis-state"> · UNAVAILABLE</span></div><div class="atis-value">—</div>';
     assert.ok(html.includes(wanted),origin+' '+type+' as '+station+' '+label+' '+text);
    }
   }
