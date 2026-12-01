@@ -127,7 +127,9 @@ export async function collectSlot({ scheduledTime, stations, store, fetcher, clo
     if (!saved.size) throw new Error('Empty saved snapshot');
     const response = await fetcher(source, {
       headers: { Accept: 'application/json', 'User-Agent': 'SpatchinDashboard/0.9 (Cloudflare)' },
-      signal: AbortSignal.timeout(FETCH_MS), redirect: 'error',
+      // Workers does not support redirect: 'error' at the current compatibility date.
+      // Manual mode leaves redirects as non-success responses without following them.
+      signal: AbortSignal.timeout(FETCH_MS), redirect: 'manual',
     });
     if (!response.ok) throw new Error('AWC HTTP failure');
     const reader = response.body?.getReader();

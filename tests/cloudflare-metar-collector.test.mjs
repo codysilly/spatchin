@@ -64,6 +64,21 @@ test('duplicate slot makes one request and no retry; failed response keeps data'
   assert.deepEqual(JSON.parse((await store.read()).body), previous);
 });
 
+test('a manual redirect fails closed without calling another provider URL', async () => {
+  const store = memoryStore();
+  let calls = 0;
+  const result = await collectSlot({ scheduledTime: now, clock: () => now, stations, store,
+    fetcher: async (source, options) => {
+      calls++;
+      assert.equal(source, url);
+      assert.equal(options.redirect, 'manual');
+      return Response.redirect('https://example.invalid/', 307);
+    } });
+  assert.equal(result.status, 'failed');
+  assert.equal(calls, 1);
+  assert.equal(store.count, 0);
+});
+
 test('valid batch publishes only after claim and expired slot does not fetch', async () => {
   const store = memoryStore();
   let calls = 0;
