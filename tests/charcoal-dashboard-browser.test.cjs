@@ -502,6 +502,32 @@ for(const width of [1440,390])test('ATL split ATIS runway lists render on the pr
   await page.waitForFunction(()=>document.querySelector('[data-airport="ATL"] .atis-value')?.textContent==='26R · 27L · 28');
   assert.deepEqual(await panel.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
   assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26R · 27L · 28','26L · 27R']);
+  const geometry=await panel.evaluate(el=>{
+   const issue=el.querySelector('.atis-issue strong'),info=el.querySelector('.atis-info'),value=el.querySelector('.atis-value');
+   const reload=el.querySelector('.weather-reload').getBoundingClientRect(),grid=el.querySelector('.atis-runways').getBoundingClientRect();
+   const summary=el.querySelector('.atis-full summary');
+   return {issueFirst:Boolean(issue.compareDocumentPosition(info)&Node.DOCUMENT_POSITION_FOLLOWING),
+    issueColor:getComputedStyle(issue).color,valueColor:getComputedStyle(value).color,infoColor:getComputedStyle(info).color,
+    issueSize:parseFloat(getComputedStyle(issue).fontSize),infoSize:parseFloat(getComputedStyle(info).fontSize),
+    weight:getComputedStyle(value).fontWeight,marker:getComputedStyle(summary).display,
+    reloadSize:[reload.width,reload.height],reloadClear:reload.bottom<=grid.top+1};
+  });
+  assert.equal(geometry.issueFirst,true);
+  assert.equal(geometry.issueColor,geometry.valueColor);
+  assert.notEqual(geometry.infoColor,geometry.valueColor);
+  assert.ok(geometry.infoSize<geometry.issueSize);
+  assert.equal(geometry.weight,'700');
+  assert.equal(geometry.marker,'list-item');
+  assert.ok(geometry.reloadSize.every(n=>n>=44)&&geometry.reloadClear);
+  // A wide viewport can still contain narrow airport panels. Exercise card width directly.
+  const narrow=await panel.evaluate(el=>{
+   const old=el.style.width;el.style.width='240px';
+   const boxes=[...el.querySelectorAll('.atis-box')];
+   const result={stacked:boxes[1].getBoundingClientRect().top>=boxes[0].getBoundingClientRect().bottom,
+    overflow:Math.max(el.scrollWidth-el.clientWidth,...boxes.map(b=>b.scrollWidth-b.clientWidth))};
+   el.style.width=old;return result;
+  });
+  assert.equal(narrow.stacked,true);assert.ok(narrow.overflow<=1);
   await panel.locator('summary').click();
   assert.equal(await panel.locator('.atis-raw').count(),2);
   assert.equal(await panel.getByRole('link',{name:'ATIS',exact:true}).getAttribute('href'),'https://atis.info/KATL');
