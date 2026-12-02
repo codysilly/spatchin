@@ -127,6 +127,7 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
   const collapsed=card.locator('.collapsed-metar-body');
   assert.equal(await collapsed.textContent(),fixtures[2].split(' RMK')[0].replace('METAR KMEM','METAR'));
   assert.equal(await collapsed.locator('a').getAttribute('href'),'https://aviationweather.gov/data/metar/?ids=KMEM');
+  assert.equal(await collapsed.evaluate(el=>getComputedStyle(el).whiteSpace),'normal');
   assert.equal(await card.locator('.metar-remarks').isVisible(),false);
   assert.match(await card.locator('.collapsed-weather-summary').getAttribute('title'),/^METAR \d\d:\d\dZ \(\d+m\)$/);
   await page.evaluate(()=>document.getElementById('cards').style.width='650px');

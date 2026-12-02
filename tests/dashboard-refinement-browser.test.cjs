@@ -80,13 +80,15 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
   assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);assert.deepEqual(await region.locator('.reader-raw').allTextContents(),expected);
   failed=false;await page.evaluate(()=>notamSnapshots.refresh());assert.doesNotMatch(await summary.innerText(),/HTTP 503|Showing retained snapshot/);assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KMEM.warning),warning);
   if(width===390){
-   for(const selector of ['.reader-note','.reader-raw','.reader-scroll-title','.notam-summary'])assert.ok(await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12),selector);
+   assert.equal(await page.locator('.reader-note').filter({hasText:'No literal matches'}).count(),0);
+   for(const selector of ['.reader-raw','.reader-scroll-title','.notam-summary'])assert.ok(await page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12),selector);
    if(await page.locator('.atis-provider').count())assert.ok(await page.locator('.atis-provider').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12));
    for(const selector of ['#scan-toggle','#scan-next','#add-form button','[data-remove]'])assert.ok((await page.locator(selector).first().boundingBox()).height>=44,selector);
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   // Explicit local verification is distinct from missing, empty-unknown and historical data.
   await page.evaluate(()=>{NotamReader.set({retrieved_utc:'2020-01-01T00:00:00Z',airports:{KMEM:{notices:[],completeness:'VERIFIED',zero_verified:true,verification_reference:'SYNTHETIC evidence'}}});render();});
+  if(width===390)assert.ok(await card.locator('.reader-note').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12));
   assert.match(await page.evaluate(()=>NotamReader.availability('KMEM')),/Explicitly verified zero/);assert.match(await toggle.innerText(),/NOTAMs \(0\)/);assert.equal(await card.locator('.reader-note').filter({hasText:'Verified zero'}).count(),8);assert.match(await page.locator('#coverage-KLAX').innerText(),/NOTAM DATA UNAVAILABLE/);
   assert.equal(await toggle.getAttribute('aria-describedby'),'coverage-KMEM');assert.equal(await page.locator('.rw-table > tbody > .runway-row').count(),16);
  }finally{await context.close();}

@@ -42,7 +42,11 @@ function startScan() {
   }
   const excluded = 'script, style, noscript, input, textarea, select, option, [contenteditable]:not([contenteditable="false"]), [data-scan-ignore], #clock';
   function persist() {
-    try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* SCAN still works without storage. */ }
+    try {
+      const {paletteColors, ...saved} = settings;
+      if (Object.keys(paletteColors).length) saved.paletteColors = paletteColors;
+      localStorage.setItem(KEY, JSON.stringify(saved));
+    } catch { /* SCAN still works without storage. */ }
   }
   function disclosure() {
     ui.toggle.setAttribute('aria-expanded', String(settings.expanded));

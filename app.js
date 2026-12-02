@@ -122,7 +122,7 @@ function measureMetarBody(body){
 }
 function observeMetarBodies(){
  metarFitObserver?.disconnect();
- const bodies=[...document.querySelectorAll('#cards .metar-body, #cards .collapsed-metar-body')];
+ const bodies=[...document.querySelectorAll('#cards .metar-body')];
  if(!bodies.length||typeof document.createRange!=='function')return;
  // Synchronous layout measurement follows DOM insertion, before the next paint.
  const refit=()=>bodies.filter(body=>body.isConnected).forEach(measureMetarBody);
@@ -376,7 +376,7 @@ function forecastModel(code,m){
  const choices=available?forecastTimeline.groups(report):[];
  const chosen=choices.find(group=>group.key===observedSelection.get(code));
  if(!chosen)observedSelection.delete(code);
- return {report,available:Boolean(available&&choices.length),forecast:Boolean(chosen),state:chosen?.state||null,choices,chosen};
+ return {report,observed:m?.observed||'unavailable',available:Boolean(available&&choices.length),forecast:Boolean(chosen),state:chosen?.state||null,choices,chosen};
 }
 // Compact UTC display; decoded north is normalized to zero internally.
 function forecastWindCode(w){
