@@ -124,8 +124,11 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
   assert.ok(await checkRail()<expandedHeight);
   assert.equal(await card.locator('.collapsed-weather-summary').isVisible(),true);
   assert.equal(await card.locator('.airport-category-rail').textContent(),'VFR');
-  assert.deepEqual(await card.locator('.collapsed-weather-group').allTextContents(),['180° / 15G28KT','3SM','BKN015CB']);
-  assert.match(await card.locator('.collapsed-metar-time').textContent(),/^METAR \d\d:\d\dZ \(\d+m\)$/);
+  const collapsed=card.locator('.collapsed-metar-body');
+  assert.equal(await collapsed.textContent(),fixtures[2].split(' RMK')[0].replace('METAR KMEM','METAR'));
+  assert.equal(await collapsed.locator('a').getAttribute('href'),'https://aviationweather.gov/data/metar/?ids=KMEM');
+  assert.equal(await card.locator('.metar-remarks').isVisible(),false);
+  assert.match(await card.locator('.collapsed-weather-summary').getAttribute('title'),/^METAR \d\d:\d\dZ \(\d+m\)$/);
   await page.evaluate(()=>document.getElementById('cards').style.width='650px');
   await card.screenshot({path:'screenshots/ui15-collapsed-wide.png'});
   await page.evaluate(()=>document.getElementById('cards').style.width='280px');

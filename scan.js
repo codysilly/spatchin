@@ -97,7 +97,7 @@ function startScan() {
         row.className = 'scan-color-row';
         row.dataset.colorSlot = slot;
         const preview = document.createElement('span');
-        preview.className = 'scan-chip';
+        preview.className = 'scan-color-preview';
         row.append(preview);
         for (const field of ['text', 'background']) {
           const label = document.createElement('label');
@@ -118,7 +118,7 @@ function startScan() {
     }
     [...colorList.children].forEach((row, index) => {
       const slot = row.dataset.colorSlot, pair = pairFor(slot);
-      const preview = row.querySelector('.scan-chip');
+      const preview = row.querySelector('.scan-color-preview');
       const term = keywords.find(keyword => keyword.color.toLowerCase() === slot)?.term;
       preview.textContent = term || 'Mark ' + (index + 1);
       paint(preview, slot);

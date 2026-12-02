@@ -301,24 +301,13 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
 }
 
 
-/* SPA-13 — selected forecast is visibly different from the METAR observation. */
-.forecast-controls{margin:0 0 10px;padding:12px;border:1px solid var(--line);background:var(--panel2);
- display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
-.forecast-controls label{font:600 12px/1.3 var(--font-ui,"Overpass",sans-serif);color:var(--muted)}
-.forecast-controls :is([data-forecast-current], [data-ghost-forecast-current]){justify-self:start;font:600 12px/1.3 var(--font-ui,"Overpass",sans-serif);padding:3px 6px;min-height:24px;border:1px solid var(--line);background:transparent;color:var(--muted)}
-.forecast-controls :is([data-forecast-current], [data-ghost-forecast-current])[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
-.forecast-controls input[type=range]{grid-column:1/-1;width:100%;max-width:none;min-height:25px;
- padding:0;accent-color:var(--blue);border:0;background:transparent;cursor:pointer}
-.forecast-controls output{font:600 13px/1.3 var(--font-data,"Inconsolata",monospace);color:var(--text);text-align:left}
+/* SPA-148: select the actual forecast group, or current METAR. */
+.forecast-controls{margin:0 0 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.forecast-controls select{width:100%;min-width:0;padding:5px 6px;font:400 13px/1.3 var(--font-data,"Inconsolata",monospace);background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.forecast-controls select.forecast-selection{color:var(--blue)}
 .forecast-range{grid-column:1/-1;font:400 11px/1.35 var(--font-data,"Inconsolata",monospace);color:var(--muted)}
-.time-control.forecast-active select{border-color:var(--blue);color:var(--blue)}
-.forecast-controls output.forecast-selection{color:var(--blue);font-weight:400;overflow-wrap:anywhere}
 .forecast-controls .forecast-warning{font:400 12px/1.3 var(--font-data,"Inconsolata",monospace);color:var(--amber);overflow-wrap:anywhere}
-@media(max-width:760px){
- .forecast-controls{grid-template-columns:minmax(0,1fr);padding:10px}
- .forecast-controls output{text-align:left}
- .forecast-range{font-size:12px}
-}
+@media(max-width:760px){.forecast-range{font-size:12px}}
 
 /* SPA-124: shared weather panel and compact NOTAM disclosure. */
 .notam-summary{position:relative;font:400 15px/1.3 var(--font-data,"Inconsolata",monospace);color:var(--muted);overflow-wrap:anywhere}
@@ -440,20 +429,16 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
  display:block;grid-column:2/3;grid-row:2;min-width:0;
  color:var(--muted);font:400 0.875rem/1.35 var(--font-data,Consolas,monospace);
 }
-.collapsed-weather-values{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0.65em}
-.collapsed-weather-group{display:inline-flex;align-items:center;gap:0.3em;white-space:nowrap}
-.collapsed-weather-group svg{flex:none}
-.collapsed-metar-time{margin-top:4px;font-variant-numeric:tabular-nums}
 .collapsed-metar-warning{color:var(--amber);font-size:0.75rem;overflow-wrap:anywhere}
 /* The separator stays in the SCAN text stream without creating a visual line. */
 .metar-panel .metar-raw:has(.metar-body){white-space:normal}
-.metar-panel .metar-body{
+.metar-panel .metar-body,.collapsed-metar-body{
  display:block;min-width:0;max-width:100%;line-height:1.3;
  font-family:var(--font-data,Consolas,monospace);
  white-space:nowrap;overflow-wrap:normal;word-break:normal;word-spacing:0.05em;overflow-x:auto;
 }
-.metar-panel .metar-body.metar-wrap{white-space:normal}
-.metar-body .metar-group,.metar-body .report-source{display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.metar-panel .metar-body.metar-wrap,.collapsed-metar-body.metar-wrap{white-space:normal}
+:is(.metar-body,.collapsed-metar-body) :is(.metar-group,.report-source){display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .metar-panel .metar-remarks{
  display:block;margin-top:0.35em;color:var(--muted);font-size:0.75rem;line-height:1.35;
  white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;
@@ -540,6 +525,8 @@ header.ui16-topbar{
 .scan-colors{flex-basis:100%;min-width:0}
 .scan-colors summary{cursor:pointer;color:var(--blue)}
 .scan-color-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;margin:4px 0}
-.scan-color-row .scan-chip{justify-self:start;overflow-wrap:anywhere}
+.scan-color-preview{justify-self:start;overflow-wrap:anywhere;padding:2px 6px;font-weight:600;border-radius:2px}
 .scan-color-row label{display:flex;align-items:center;gap:4px}
 .scan-color-row input[type=color]{width:36px;height:28px;padding:2px;min-width:0}
+
+.collapsed-metar-body{color:var(--text)}

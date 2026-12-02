@@ -35,13 +35,14 @@ export const TafTimeline=(()=>{
     return report.fcsts.slice(0,64).map((value,index)=>{
       if(!value||typeof value!=='object'||Array.isArray(value))return null;
       const start=time(value.timeFrom),end=time(value.timeTo);
-      if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||start>validity.end||end<validity.start)return null;
+      if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||start>=validity.end||end<=validity.start)return null;
       const raw=typeof value.fcstChange==='string'?value.fcstChange.trim().toUpperCase():'';
-      const kind=raw===''?'BASE':raw==='FM'?'FM':raw==='TEMPO'?'TEMPO':raw==='BECMG'?'BECMG':raw.startsWith('PROB')?'PROB':'OTHER';
+      const probability=Number(value.probability);
+      const kind=raw===''?'BASE':raw==='FM'?'FM':raw.startsWith('PROB')||raw==='TEMPO'&&probability>0?'PROB':raw==='TEMPO'?'TEMPO':raw==='BECMG'||raw==='BCMG'?'BECMG':'OTHER';
       const bec=time(value.timeBec);
       const transitionEnd=kind==='BECMG'&&Number.isFinite(bec)&&bec>start&&bec<=end?bec:end;
       return {kind,index,start:Math.max(start,validity.start),end:Math.min(end,validity.end),
-        transitionEnd,wind:windOf(value),probability:value.probability,raw};
+        transitionEnd:Math.min(transitionEnd,validity.end),wind:windOf(value),windSpecified:[value.wdir,value.wspd,value.wgst].some(v=>v!==null&&v!==undefined&&v!==''),probability:value.probability,raw};
     }).filter(Boolean);
   }
   function label(period){
@@ -119,6 +120,9 @@ export const TafTimeline=(()=>{
   function selectRange(report,range,now=Date.now()){
     if(!ranges(report).some(r=>r.start===range.start&&r.end===range.end))
       return {status:'outside',wind:null,alternatives:[],notes:['Time outside TAF validity']};
+    return evaluateRange(report,range,now);
+  }
+  function evaluateRange(report,range,now){
     const state=select(report,range.start,now);
     if(['outside','expired','stale'].includes(state.status))return state;
     const points=new Set([range.start]);
@@ -140,6 +144,47 @@ export const TafTimeline=(()=>{
     return {...state,status:uniform?state.status:samples.some(s=>s.status==='transition')?'transition':'missing',
       wind:uniform?state.wind:null,alternatives:[...alternatives.values()],notes:[...notes]};
   }
+  function groupDesignator(period){
+    if(period.kind==='PROB'){
+      const name=label(period),percent=name.match(/PROB (\d+)%/);
+      const prefix=percent?'PROB'+percent[1]:'PROB';
+      return prefix+(period.raw.includes('TEMPO')?' TEMPO':'');
+    }
+    return period.raw==='BCMG'?'BCMG':period.kind;
+  }
+  function groups(report,now=Date.now()){
+    const validity=bounds(report);
+    if(!validity||['outside','expired','stale'].includes(select(report,validity.start,now).status))return [];
+    const list=periods(report),options=[];
+    function add(range,prefix,state,period,displayWind=state.wind){
+      const key=JSON.stringify([report.issueTime,range.start,range.end,prefix,period?.index??null,displayWind,state.status]);
+      options.push({...range,key,prefix,state,displayWind,kind:period?.kind||'prevailing',index:period?.index??-1});
+    }
+    for(const range of ranges(report)){
+      const state=selectRange(report,range,now);
+      // BECMG transitions have their own explicit group choice.
+      if(state.status==='transition')continue;
+      add(range,state.source==='FM'?'FM':'',state,null);
+    }
+    for(const p of list){
+      if(!['TEMPO','PROB','BECMG'].includes(p.kind))continue;
+      const range={start:p.start,end:p.kind==='BECMG'?p.transitionEnd:p.end};
+      if(range.end<=range.start)continue;
+      const prefix=groupDesignator(p),prevailing=evaluateRange(report,range,now);
+      let state={...prevailing,notes:[...prevailing.notes]};
+      if(p.kind==='BECMG'&&p.windSpecified){
+        state={...state,status:p.wind?'transition':'missing',wind:null,notes:[...state.notes,prefix+(p.wind?' wind transition: change time unknown':' wind unavailable')]};
+      }else if(p.wind){
+        state={...state,status:'conditional',wind:p.wind,notes:[...state.notes,prefix+' conditional wind — not prevailing']};
+      }else if(p.windSpecified){
+        state={...state,status:'missing',wind:null,notes:[...state.notes,prefix+' wind unavailable']};
+      }else{
+        state.notes.push(prefix+' has no alternate wind specified'+(state.wind?'; using prevailing wind':''));
+      }
+      add(range,prefix,state,p,p.kind==='BECMG'&&p.wind?p.wind:state.wind);
+    }
+    return options.sort((a,b)=>a.start-b.start||a.index-b.index||a.end-b.end);
+  }
   function steps(report){
     const range=bounds(report);
     return range?Math.max(0,Math.floor((range.end-range.start-1)/STEP)):0;
@@ -158,5 +203,5 @@ export const TafTimeline=(()=>{
     if(!range)return NaN;
     return now>=range.start&&now<range.end?stepTime(report,stepIndex(report,now)):range.start;
   }
-  return {time,bounds,stamp,localInput,windOf,periods,select,ranges,rangeLabel,selectRange,steps,stepTime,stepIndex,initialTime,STEP,STALE_MS};
+  return {time,bounds,stamp,localInput,windOf,periods,select,ranges,rangeLabel,selectRange,groups,steps,stepTime,stepIndex,initialTime,STEP,STALE_MS};
 })();

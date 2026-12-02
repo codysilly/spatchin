@@ -242,20 +242,16 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
  display:block;grid-column:2/3;grid-row:2;min-width:0;
  color:var(--muted);font:400 0.875rem/1.35 var(--font-data,Consolas,monospace);
 }
-.collapsed-weather-values{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0.65em}
-.collapsed-weather-group{display:inline-flex;align-items:center;gap:0.3em;white-space:nowrap}
-.collapsed-weather-group svg{flex:none}
-.collapsed-metar-time{margin-top:4px;font-variant-numeric:tabular-nums}
 .collapsed-metar-warning{color:var(--amber);font-size:0.75rem;overflow-wrap:anywhere}
 /* The separator stays in the SCAN text stream without creating a visual line. */
 .metar-panel .metar-raw:has(.metar-body){white-space:normal}
-.metar-panel .metar-body{
+.metar-panel .metar-body,.collapsed-metar-body{
  display:block;min-width:0;max-width:100%;line-height:1.3;
  font-family:var(--font-data,Consolas,monospace);
  white-space:nowrap;overflow-wrap:normal;word-break:normal;word-spacing:0.05em;overflow-x:auto;
 }
-.metar-panel .metar-body.metar-wrap{white-space:normal}
-.metar-body .metar-group,.metar-body .report-source{display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.metar-panel .metar-body.metar-wrap,.collapsed-metar-body.metar-wrap{white-space:normal}
+:is(.metar-body,.collapsed-metar-body) :is(.metar-group,.report-source){display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .metar-panel .metar-remarks{
  display:block;margin-top:0.35em;color:var(--muted);font-size:0.75rem;line-height:1.35;
  white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;
