@@ -282,3 +282,31 @@ test('saved searches highlight while collapsed and older preferences migrate saf
   assert.equal(await page.locator('#scan-panel').isVisible(),true);
   assert.equal(await page.locator('#scan-terms').inputValue(),'METAR, ATIS');
 });
+
+test('custom highlight foreground and background persist, apply to matches and reset',async()=>{
+  await fixture('<p>ZXQCOLOR</p>');await search('ZXQCOLOR');await count(1);
+  const chip=page.locator('#scan-legend .scan-chip').first();
+  const original=await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]);
+  await page.locator('#scan-colors summary').click();
+  const row=page.locator('.scan-color-row').filter({hasText:'ZXQCOLOR'});
+  await row.locator('[data-color-field="text"]').fill('#123456');
+  await row.locator('[data-color-field="background"]').fill('#abcdef');
+  const expected=['rgb(18, 52, 86)','rgb(171, 205, 239)'];
+  assert.deepEqual(await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
+  assert.deepEqual(await page.locator('#fixture mark').evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
+  await page.reload();await page.waitForFunction(()=>typeof render==='function');
+  assert.deepEqual(await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
+  await fixture('<p>ZXQCOLOR</p>');await count(1);
+  assert.deepEqual(await page.locator('#fixture mark').evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
+  await page.locator('#scan-colors summary').click();
+  await page.locator('#scan-color-reset').click();
+  assert.deepEqual(await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]),original);
+  assert.equal(await page.locator('#scan-terms').inputValue(),'ZXQCOLOR');
+});
+test('brand reloads current page and preserves airport preferences',async()=>{
+  const before=page.url();
+  await Promise.all([page.waitForEvent('load'),page.locator('.brand-reload').press('Enter')]);
+  assert.equal(page.url(),before);
+  await page.waitForFunction(()=>typeof render==='function');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('spatchin-airports'))),['ORD','LAX','JFK']);
+});
