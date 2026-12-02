@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {TafTimeline:T}=require('../taf-timeline.js');
+const H=3600000,start=Date.parse('2026-11-30T18:00:00Z'),end=start+24*H,now=start+H;
+const p=(fcstChange,from,to,wind={},extra={})=>({fcstChange,timeFrom:(start+from*H)/1000,timeTo:(start+to*H)/1000,...wind,...extra});
+const report=fcsts=>({issueTime:new Date(start).toISOString(),validTimeFrom:start/1000,validTimeTo:end/1000,fcsts});
+const base=p(null,0,24,{wdir:270,wspd:12}),fm=p('FM',6,24,{wdir:90,wspd:10});
+test('group choices preserve exact ranges, overlap, combined probability and current prevailing winds',()=>{
+ const r=report([base,fm,p('TEMPO',7,11,{wdir:200,wspd:20,wgst:30}),p('PROB30 TEMPO',8,12,{wdir:160,wspd:16}),p('PROB',12,14,{}, {probability:40})]);
+ const options=T.groups(r,now);
+ assert.deepEqual(options.map(x=>x.prefix),['','FM','TEMPO','PROB30 TEMPO','PROB40']);
+ assert.equal(T.rangeLabel(options[0]),'30/1800–01/0000Z');
+ assert.equal(options[0].state.wind.direction,270);
+ assert.equal(options[1].state.wind.direction,90);
+ assert.equal(options[2].state.wind.direction,200);
+ assert.equal(options[2].state.wind.gust,30);
+ assert.equal(options[3].state.wind.direction,160);
+ assert.match(options[3].state.notes.join(' '),/conditional wind — not prevailing/);
+ assert.equal(options[4].state.wind.direction,90);
+ assert.match(options[4].state.notes.join(' '),/using prevailing wind/);
+ assert.equal(T.select(r,start+9*H,now).wind.direction,90);
+ assert.equal(new Set(options.map(x=>x.key)).size,options.length);
+ assert.notEqual(T.groups({...r,issueTime:new Date(start+60000).toISOString()},now)[0].key,options[0].key);
+ assert.deepEqual(T.groups(r,end),[]);
+ assert.deepEqual(T.groups(r,start+7*H),[]);
+});
+test('BECMG transition, post-transition wind and malformed alternate remain distinct',()=>{
+ const r=report([base,p('BCMG',2,24,{wdir:180,wspd:12},{timeBec:(start+4*H)/1000}),fm,p('TEMPO',7,9,{wspd:20})]);
+ const groups=T.groups(r,now),transition=groups.find(x=>x.prefix==='BCMG');
+ assert.equal(transition.state.wind,null);
+ assert.equal(transition.state.status,'transition');
+ assert.equal(transition.displayWind.direction,180);
+ assert.equal(transition.end,start+4*H);
+ assert.equal(groups.find(x=>x.start===start+4*H).state.wind.direction,180);
+ assert.equal(groups.find(x=>x.prefix==='TEMPO').state.wind,null);
+ assert.equal(groups.find(x=>x.prefix==='TEMPO').state.status,'missing');
+});
+test('weather-only conditional period spanning changing prevailing wind stays unavailable',()=>{
+ const groups=T.groups(report([base,fm,p('TEMPO',5,7)]),now);
+ assert.equal(groups.find(x=>x.prefix==='TEMPO').state.wind,null);
+});

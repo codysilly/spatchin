@@ -172,7 +172,7 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass5-runway-expanded-'+width+'.png'});
   await rw27.click();
   assert.equal(await rw27.getAttribute('aria-expanded'),'false');
-  assert.equal(await page.locator('.scan-title').innerText(),'SCAN');
+  assert.equal(await page.locator('.scan-title').innerText(),'NOTAM SCAN');
   const sources=page.locator('details.sources');
   assert.equal(await sources.getAttribute('open'),null);
   assert.equal(await sources.locator('p').count(),4);

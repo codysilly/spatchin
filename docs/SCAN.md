@@ -10,7 +10,7 @@ containing disclosures while keeping keyboard focus on the search controls.
 The counter shows the selected match and total, including collapsed content.
 
 The toolbar starts collapsed for first-time users. Its compact bar shows a
-search icon, SCAN label, active keyword count, and expansion arrow. Click the
+search icon, NOTAM SCAN label, active keyword count, and expansion arrow. Click the
 bar or focus it with Tab and press Enter or Space to expand/collapse. Hidden
 search controls are removed from keyboard navigation. The active keyword count
 ignores empty/duplicate terms using the current case preference, and is zero
@@ -23,7 +23,7 @@ survives toggling within the page; it resets on page refresh.
 Preferences and assigned colors use the localStorage key `spatchin-scan-v1`,
 independently of airport preferences under `spatchin-airports`. If storage is
 unavailable or corrupt, SCAN continues with session defaults. No external requests
-or services are involved.
+or services are involved. Expand Colors to change text and background colors independently for each palette slot. Changes apply to matches and keyword chips immediately and are saved locally. Reset colors restores the original palette without clearing search terms.
 
 ## Airport preference migration
 
