@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-02T21:30:48.048671Z",
+  "updated_utc": "2026-12-02T21:40:55.426097Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1387,32 +1387,34 @@
     },
     {
       "icaoId": "KGEG",
-      "receiptTime": "2026-12-02T20:56:35.362Z",
-      "obsTime": 1796244780,
-      "reportTime": "2026-12-02T21:00:00.000Z",
-      "temp": 4.4,
+      "receiptTime": "2026-12-02T21:34:05.706Z",
+      "obsTime": 1796247060,
+      "reportTime": "2026-12-02T21:31:00.000Z",
+      "temp": 5,
       "dewp": -0.6,
-      "wdir": 180,
-      "wspd": 3,
+      "wdir": "VRB",
+      "wspd": 5,
       "visib": "10+",
-      "altim": 1014,
-      "slp": 1015,
+      "altim": 1013.3,
       "qcField": 12,
-      "presTend": -0.9,
-      "metarType": "METAR",
-      "rawOb": "METAR KGEG 022053Z 18003KT 10SM BKN022 04/M01 A2994 RMK AO2 SLP150 T00441006 56009 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGEG 022131Z VRB05KT 10SM SCT023 SCT250 05/M01 A2992 RMK AO2 T00501006 $",
       "lat": 47.6217,
       "lon": -117.528,
       "elev": 718,
       "name": "Spokane Intl, WA, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 2200
+          "cover": "SCT",
+          "base": 2300
+        },
+        {
+          "cover": "SCT",
+          "base": 25000
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KGFK",
@@ -3836,36 +3838,36 @@
     },
     {
       "icaoId": "KTUS",
-      "receiptTime": "2026-12-02T20:56:18.780Z",
-      "obsTime": 1796244780,
-      "reportTime": "2026-12-02T21:00:00.000Z",
-      "temp": 18.9,
-      "dewp": 7.2,
-      "wdir": 220,
+      "receiptTime": "2026-12-02T21:32:09.703Z",
+      "obsTime": 1796246940,
+      "reportTime": "2026-12-02T21:29:00.000Z",
+      "temp": 17.8,
+      "dewp": 5.6,
+      "wdir": 230,
       "wspd": 16,
-      "wgst": 22,
+      "wgst": 30,
       "visib": "10+",
       "altim": 1008.5,
-      "slp": 1005.9,
       "qcField": 4,
-      "presTend": -1.1,
-      "precip": 0.005,
-      "pcp3hr": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KTUS 022053Z 22016G22KT 10SM FEW050 FEW110 19/07 A2978 RMK AO2 RAB1954E05 SLP059 P0000 60000 T01890072 58011",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KTUS 022129Z 23016G30KT 10SM FEW060 BKN090 OVC120 18/06 A2978 RMK AO2 PK WND 22030/2126 T01780056",
       "lat": 32.1315,
       "lon": -110.9564,
       "elev": 776,
       "name": "Tucson Intl Arpt, AZ, US",
-      "cover": "FEW",
+      "cover": "OVC",
       "clouds": [
         {
           "cover": "FEW",
-          "base": 5000
+          "base": 6000
         },
         {
-          "cover": "FEW",
-          "base": 11000
+          "cover": "BKN",
+          "base": 9000
+        },
+        {
+          "cover": "OVC",
+          "base": 12000
         }
       ],
       "fltCat": "VFR"
