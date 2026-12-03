@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-03T02:10:56.635825Z",
+  "updated_utc": "2026-12-03T02:30:49.130211Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2920,26 +2920,30 @@
     },
     {
       "icaoId": "KRSW",
-      "receiptTime": "2026-12-03T01:56:29.713Z",
-      "obsTime": 1796262780,
-      "reportTime": "2026-12-03T02:00:00.000Z",
-      "temp": 23.3,
+      "receiptTime": "2026-12-03T02:22:03.970Z",
+      "obsTime": 1796264280,
+      "reportTime": "2026-12-03T02:18:00.000Z",
+      "temp": 23.9,
       "dewp": 22.2,
       "wdir": 60,
       "wspd": 7,
       "visib": "10+",
       "altim": 1020.7,
-      "slp": 1020.2,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KRSW 030153Z 06007KT 10SM CLR 23/22 A3014 RMK AO2 SLP202 T02330222",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KRSW 030218Z 06007KT 10SM BKN029 24/22 A3014 RMK AO2 T02390222",
       "lat": 26.538,
       "lon": -81.7567,
       "elev": 8,
       "name": "Ft Myers/SW Florida Intl, FL, US",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "VFR"
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "BKN",
+          "base": 2900
+        }
+      ],
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KSAN",
@@ -3355,25 +3359,34 @@
     },
     {
       "icaoId": "KSTL",
-      "receiptTime": "2026-12-03T01:54:08.165Z",
+      "receiptTime": "2026-12-03T02:28:13.219Z",
       "obsTime": 1796262660,
       "reportTime": "2026-12-03T02:00:00.000Z",
-      "temp": 12.8,
-      "dewp": 8.3,
+      "temp": 13.3,
+      "dewp": 7.8,
       "wdir": 150,
       "wspd": 9,
       "visib": "10+",
       "altim": 1016,
-      "slp": 1016.1,
-      "qcField": 14,
+      "slp": 1016.2,
+      "qcField": 13,
       "metarType": "METAR",
-      "rawOb": "METAR KSTL 030151Z AUTO 15009KT 10SM CLR 13/08 A3000 RMK AO2 SLP161 T01280083 $",
+      "rawOb": "METAR KSTL 030151Z COR 15009KT 10SM BKN200 OVC250 13/08 A3000 RMK AO2 SLP162 T01330078 $",
       "lat": 38.7525,
       "lon": -90.3734,
       "elev": 163,
       "name": "St Louis/Lambert Intl, MO, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "OVC",
+      "clouds": [
+        {
+          "cover": "BKN",
+          "base": 20000
+        },
+        {
+          "cover": "OVC",
+          "base": 25000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -3428,19 +3441,18 @@
     },
     {
       "icaoId": "KTLH",
-      "receiptTime": "2026-12-03T01:56:33.171Z",
-      "obsTime": 1796262780,
-      "reportTime": "2026-12-03T02:00:00.000Z",
-      "temp": 16.7,
+      "receiptTime": "2026-12-03T02:29:07.227Z",
+      "obsTime": 1796264760,
+      "reportTime": "2026-12-03T02:26:00.000Z",
+      "temp": 17.2,
       "dewp": 15,
-      "wdir": 100,
-      "wspd": 6,
+      "wdir": 90,
+      "wspd": 5,
       "visib": "10+",
       "altim": 1023.1,
-      "slp": 1023,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KTLH 030153Z 10006KT 10SM OVC009 17/15 A3021 RMK AO2 CIG 009V014 SLP230 T01670150",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KTLH 030226Z 09005KT 10SM OVC011 17/15 A3021 RMK AO2 T01720150",
       "lat": 30.3935,
       "lon": -84.3513,
       "elev": 17,
@@ -3449,10 +3461,10 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 900
+          "base": 1100
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KTPA",
