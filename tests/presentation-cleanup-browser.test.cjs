@@ -13,7 +13,10 @@ for(const width of [1440,390])test(`verified muted AWC source links, footer remo
  try{
   await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport&&!notamTransport.refreshing);
   await page.evaluate(()=>{airports=['MEM','ORD','LAX','JFK','IND'];save();render();});
-  while(await page.locator('.airport-collapse[aria-expanded="false"]').count())await page.locator('.airport-collapse[aria-expanded="false"]').first().click();
+  for(const code of ['MEM','ORD','LAX','JFK','IND']){
+   const toggle=page.locator('[data-airport-collapse="'+code+'"]');
+   if(await toggle.getAttribute('aria-expanded')==='false')await toggle.press('Enter');
+  }
   for(const [code,station] of [['MEM','KMEM'],['ORD','KORD'],['LAX','KLAX'],['JFK','KJFK'],['IND','KIND']]){
    const card=page.locator(`[data-airport="${code}"]`),badge=card.locator('.metar-panel a.report-source');
    assert.equal(await badge.getAttribute('href'),`https://aviationweather.gov/data/metar/?ids=${station}`);assert.equal(await badge.getAttribute('target'),'_blank');assert.equal(await badge.getAttribute('rel'),'noopener noreferrer');assert.match(await badge.getAttribute('aria-label'),new RegExp(`${station}.*new tab`));
