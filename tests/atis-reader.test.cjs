@@ -269,3 +269,19 @@ test('an expected runway list before a notice stays visible without importing no
  assert.match(html,/DEPARTING<\/div><div class="atis-value">22L · 28R<\/div>/);
  assert.match(html,/NOTAMS/);
 });
+
+ test('APR and ampersand arrival lists and explicitly qualified jet departures',()=>{
+ const text='ILS AND VIS APR IN USE, RY26L & RY26R. JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT. NOTAMS... DEPG RWY 27.';
+ for(const station of ['KONT','KMEM','KATL']){
+ const q={...report('combined',5,'X','0553',text),airport:station};
+ context.atisData={airports:{[station]:[q]},configured_airports:[station]};context.atisRetrieved=stamp(1);
+ const html=vm.runInContext('atisBlock('+JSON.stringify(station)+')',context);
+ assert.match(html,/class="atis-value">26L · 26R<\/div>/);
+ assert.match(html,/class="atis-value"><span class="atis-state">JETS ONLY: <\/span>08L · 08R<\/div>/);
+ assert.equal(vm.runInContext('advertised('+JSON.stringify(text)+',"dep").length',context),0);
+ }
+ const stale=render([report('combined',60,'X','0553',text)]);assert.match(stale,/DEPARTING<span class="atis-state"> · STALE/);assert.match(stale,/JETS ONLY/);
+ for(const bad of ['NO JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT.','JETS DEPART RUNWAYS 8L AND 37 FOR NOISE ABATEMENT.','IF JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT.','NOTAMS... JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT.','JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT ONLY.']){
+ const html=render([report('combined',5,'X','0553',bad)]);assert.doesNotMatch(html,/JETS ONLY:/);assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
+ }
+ });

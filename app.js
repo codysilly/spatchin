@@ -187,14 +187,14 @@ function runwayRow(code,id,wind){
  return `<tr class="runway-row"><td title="${runwayBearingLabel(code)}: ${Number.isFinite(displayedBearing)?displayedBearing+"°":"unavailable"}">${esc(id)}</td><td>${primary[0]}</td><td>${primary[1]}</td>${readerStatus}</tr>`;
 }
 // Conservative extraction: only explicit approach/departure clauses, never generic runway mentions.
-function advertised(text,kind){
+function advertised(text,kind,qualified=false){
  const id=String.raw`(?:3[0-6]|[12][0-9]|0?[1-9])[LRC]?(?![A-Z0-9])`;
  const marker=String.raw`(?:RWYS?|R\s?YS?|RUNWAYS?)\s*,?\s*`;
- const apch=String.raw`(?:APCHS?|APPCHS?|APPROACH(?:ES)?)`;
+ const apch=String.raw`(?:APCHS?|APPCHS?|APRS?|APPROACH(?:ES)?)`;
  const type=String.raw`(?:ILS(?:\s+PRM)?(?:\s+[YZ])?|VISUAL|VIS|VISA|VA|LOC(?:ALIZER)?|VOR|RNAV(?:\s+[YZ])?(?:\s+(?:GPS|VISUAL|RNP))?|GPS|RNP|CHARTED\s+VISUAL|FAIRGROUNDS\s+VISUAL|QUIET\s+BRIDGE\s+VISUAL)`;
  const types=String.raw`${type}(?:(?:\s+(?:OR|AND)\s+|\s*/\s*|\s*,\s*(?:AND\s+)?)${type})*`;
  const qualifier=String.raw`(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?`;
- const sep=String.raw`(?:\s*,\s*(?:(?:AND|OR)\s+)?|\s+(?:AND|OR)\s+|\s+)`;
+ const sep=String.raw`(?:\s*,\s*(?:(?:AND|OR)\s+)?|\s+(?:AND|OR)\s+|\s*&\s*|\s+)`;
  const arrivalWord=String.raw`(?:LANDING|LNDG|LDG|ARVNG|ARRIVING)`;
  const departureWord=String.raw`(?:DEPG|DEPTG|DEPARTING|DEP)`;
  const expect=String.raw`(?:EXP|EXPECT|XPECT|EXPC)`;
@@ -224,6 +224,7 @@ function advertised(text,kind){
  add('dep',String.raw`(?:SIMUL(?:TANEOUS)?\s+(?:DEPS?\s*,\s*|PARL(?:ALLEL)?\s+TRAFFIC\s+))?${departureWord}\s+(${dList})(?:\s*,\s*TWR\s+FREQ\s+\d{3}\.\d{1,3})?`,dItem);
  add('dep',String.raw`SIMUL(?:TANEOUS)?\s+(?:DEPS?|DEPARTURES?)\s+IN\s+USE(?:\s*,\s*${expect})?\s+(${dList})`,dItem);
  add('arr',String.raw`${qualifier}${types}\s+(${plainList})\s+USE\s+[YZ]\s+LOC\s+FREQ\s+\d{3}\.\d{1,3}\s+${apch}\s+IN\s+USE`,plainItem);
+ const jetRule=new RegExp('^JETS\\s+DEPART\\s+('+marker+id+'(?:'+sep+plainItem.replace(/\((?!\?)/g,'(?:')+')*)\\s+FOR\\s+NOISE\\s+ABATEMENT$');
  const joint=new RegExp(String.raw`^SIMUL(?:TANEOUS)?\s+ARRIVALS?\s+TO\s+(${plainNoCapture})\s+AND\s+DEPARTURES?\s+TO\s+(${plainNoCapture})\s+ARE\s+IN\s+USE$`);
  const preambleRule=new RegExp(String.raw`^(?:(?:SIMUL(?:TANEOUS)?\s+)?${apch}(?:\s+TO\s+(?:INT|PARL)\s+RWYS)?(?:\s+IN\s+USE)?|${qualifier}${types}\s+${apch}\s+IN\s+USE|${marker}${plainNoCapture}\s+IN\s+USE)\s*,\s*(.+)$`);
  // Consume complete lists; intersection/distance/frequency values are not runway IDs.
@@ -237,6 +238,7 @@ function advertised(text,kind){
  let attempts=0;
  function parse(clause,depth=0){
   if(++attempts>128||/\b(?:NO|NOT|UNAVAILABLE|UNUSABLE|CLOSED|CLSD|OTS|U\/S|IF|UNLESS|EXCEPT|ONLY|CAUTION|RESTRICTED|MAY)\b/.test(clause))return null;
+  if(qualified){const match=jetRule.exec(clause);return match?{arr:[],dep:values(match[1],new RegExp(plainItem,'g'))}:null;}
   const direct=single(clause);
   if(direct)return direct;
   if(depth>=4)return null;
@@ -325,16 +327,17 @@ function atisBlock(code,reload='',feedError=false){
  const arr=atisApplicable(active,'arr'),dep=atisApplicable(active,'dep');
  const report=active.filter(x=>atisSourceTime(x)!==null).sort((a,b)=>atisSourceTime(b)-atisSourceTime(a))[0]||null;
  const landing=arr?advertised(arr.datis,'arr'):[], departing=dep?advertised(dep.datis,'dep'):[];
- const arrState=landing.length?atisState(arr):missingState,depState=departing.length?atisState(dep):missingState;
+ const jets=dep?advertised(dep.datis,'dep',true):[];
+ const arrState=landing.length?atisState(arr):missingState,depState=departing.length||jets.length?atisState(dep):missingState;
  const providerState=arrState==='stale'||depState==='stale'?'STALE / UNVERIFIED':
-  !landing.length&&!departing.length?missingState.toUpperCase():coverage==='unknown'?'COVERAGE UNKNOWN':'UNOFFICIAL';
+  !landing.length&&!departing.length&&!jets.length?missingState.toUpperCase():coverage==='unknown'?'COVERAGE UNKNOWN':'UNOFFICIAL';
  const label=values=>values.length?values.join(' · '):'—';
  const info=report?.code?esc(report.code):'—';
  const issue=report?.time&&/^\d{4}$/.test(String(report.time))?esc(report.time)+'Z':'—';
  const full=list.map(r=>`<p><strong>${coverage==='not configured'?'HISTORICAL · ':''}${esc(r.type.toUpperCase())} · INFO ${esc(r.code||'—')} · ${esc(r.time||'—')}Z</strong></p><p class="atis-raw">${esc(r.datis)}</p>`).join('');
  const arrWarn=arrState==='current'?'':`<span class="atis-state"> · ${esc(arrState.toUpperCase())}</span>`;
  const depWarn=depState==='current'?'':`<span class="atis-state"> · ${esc(depState.toUpperCase())}</span>`;
- return `<section class="atis">${reload}<div class="atis-top"><div class="atis-heading"><h3><a class="report-source" href="https://atis.info/${encodeURIComponent(station)}" target="_blank" rel="noopener">ATIS</a></h3><div class="atis-meta"><span class="atis-issue">ISSUED <strong>${issue}</strong></span><span class="atis-sep" aria-hidden="true">·</span><span class="atis-info">INFO ${info}</span></div></div>${providerState==='UNOFFICIAL'?'':`<div class="atis-provider">${providerState}</div>`}</div><div class="atis-runways"><div class="atis-box"><div class="atis-label">LANDING${arrWarn}</div><div class="atis-value">${esc(label(landing))}</div></div><div class="atis-box"><div class="atis-label">DEPARTING${depWarn}</div><div class="atis-value">${esc(label(departing))}</div></div></div>${failure}<details class="atis-full"><summary>Full ATIS information</summary>${full}</details></section>`;
+ return `<section class="atis">${reload}<div class="atis-top"><div class="atis-heading"><h3><a class="report-source" href="https://atis.info/${encodeURIComponent(station)}" target="_blank" rel="noopener">ATIS</a></h3><div class="atis-meta"><span class="atis-issue">ISSUED <strong>${issue}</strong></span><span class="atis-sep" aria-hidden="true">·</span><span class="atis-info">INFO ${info}</span></div></div>${providerState==='UNOFFICIAL'?'':`<div class="atis-provider">${providerState}</div>`}</div><div class="atis-runways"><div class="atis-box"><div class="atis-label">LANDING${arrWarn}</div><div class="atis-value">${esc(label(landing))}</div></div><div class="atis-box"><div class="atis-label">DEPARTING${depWarn}</div><div class="atis-value">${departing.length||!jets.length?esc(label(departing)):""}${jets.length?`${departing.length?'<br>':''}<span class="atis-state">JETS ONLY: </span>${esc(label(jets))}`:""}</div></div></div>${failure}<details class="atis-full"><summary>Full ATIS information</summary>${full}</details></section>`;
 }
 function tafBlock(code,reload=''){
  const station=airportInfo[code]?.icao;
