@@ -5,6 +5,7 @@ const {spawn}=require('node:child_process');
 const {pythonCommand}=require('./python-launcher.cjs');
 const {chromium}=require('playwright');
 const {mkdirSync}=require('node:fs');
+const {PNG}=require('pngjs');
 
 const origin='http://127.0.0.1:8787';
 let server,browser;
@@ -47,7 +48,14 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
    return {
     tokens:Object.fromEntries(['--bg','--panel2','--line','--text','--muted','--blue','--amber','--green','--red','--flight-vfr','--flight-mvfr','--flight-ifr','--flight-lifr'].map(k=>[k,root.getPropertyValue(k).trim()])),
     bg:prop('body','backgroundColor'),
-    bgAttachment:prop('body','backgroundAttachment'),
+    aura:(()=>{
+     const container=document.querySelector('.aura-bg'),content=document.querySelector('.dashboard-content');
+     const box=container.getBoundingClientRect();
+     return {container:{background:prop('.aura-bg','backgroundColor'),image:prop('.aura-bg','backgroundImage'),blend:prop('.aura-bg','mixBlendMode'),position:prop('.aura-bg','position'),overflow:prop('.aura-bg','overflow'),pointer:prop('.aura-bg','pointerEvents'),hidden:container.getAttribute('aria-hidden'),scanIgnored:container.hasAttribute('data-scan-ignore'),size:[box.width,box.height],top:box.top,left:box.left},
+      layers:[...container.children].map(el=>{const x=getComputedStyle(el);return {image:x.backgroundImage,blend:x.mixBlendMode,blur:x.filter,position:x.position,pointer:x.pointerEvents,hidden:el.getAttribute('aria-hidden'),transform:x.transform};}),
+      content:{position:prop('.dashboard-content','position'),zIndex:prop('.dashboard-content','zIndex'),minHeight:parseFloat(prop('.dashboard-content','minHeight')),containsControls:content.contains(document.querySelector('#scan-toggle'))&&content.contains(document.querySelector('#cards'))&&content.contains(document.querySelector('footer'))},
+      viewport:[innerWidth,innerHeight]};
+    })(),
     panel:prop('[data-airport="MEM"]','backgroundColor'),
     metar:prop('[data-airport="MEM"] .metar-panel','backgroundColor'),
     border:prop('[data-airport="MEM"]','borderTopColor'),
@@ -97,7 +105,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
    };
   });
   assert.deepEqual(ui.tokens,tokens);
-  assert.equal(ui.bg,'rgb(0, 0, 0)');
+  assert.equal(ui.bg,'rgb(16, 14, 11)');
   assert.equal(ui.panel,'rgba(45, 49, 52, 0.94)');
   assert.equal(ui.metar,'rgb(21, 22, 23)');
   assert.equal(ui.border,'rgb(68, 73, 77)');
@@ -106,13 +114,38 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.equal(ui.runwayDivider,'1px');
   assert.equal(ui.radius,'0px');
   assert.equal(ui.metarRadius,'0px');
-  assert.equal((ui.backgroundImages[0].match(/radial-gradient\(/g)||[]).length,4);
-  for(const [color,position] of [['255, 20, 147, 0.15','70% 20%'],['0, 255, 255, 0.12','30% 10%'],['138, 43, 226, 0.18','50% 0%'],['255, 215, 0, 0.08','80% 30%']]){
-   assert.ok(ui.backgroundImages[0].includes(color),color);
-   assert.ok(ui.backgroundImages[0].includes(position),position);
+  assert.ok(ui.backgroundImages.every(v=>v==='none'),ui.backgroundImages.join(','));
+  assert.deepEqual(ui.aura.container,{background:'rgba(0, 0, 0, 0)',image:'none',blend:'screen',position:'fixed',overflow:'hidden',pointer:'none',hidden:'true',scanIgnored:true,size:ui.aura.viewport,top:0,left:0});
+  assert.deepEqual(ui.aura.content,{position:'relative',zIndex:'1',minHeight:ui.aura.viewport[1],containsControls:true});
+  const expected=[
+   {geometry:'55% 42% at 30% 52%',stops:['203, 213, 225, 0.62','100, 116, 139, 0.28','42%','70%'],blur:width>760?137:95},
+   {geometry:'42% 58% at 68% 38%',stops:['148, 163, 184, 0.58','71, 85, 105, 0.22','45%','72%'],blur:width>760?166:115},
+   {geometry:'30% 28% at 52% 70%',stops:['241, 245, 249, 0.3','65%'],blur:width>760?108:75}
+  ];
+  assert.equal(ui.aura.layers.length,3);
+  for(const [i,layer] of ui.aura.layers.entries()){
+   assert.match(layer.image,/^radial-gradient\(/);
+   assert.ok(layer.image.includes(expected[i].geometry),layer.image);
+   for(const stop of expected[i].stops)assert.ok(layer.image.includes(stop),layer.image);
+   assert.equal(layer.blend,'screen');
+   assert.equal(layer.blur,'blur('+expected[i].blur+'px)');
+   assert.equal(layer.position,'absolute');
+   assert.equal(layer.pointer,'none');
+   assert.equal(layer.hidden,'true');
+   assert.notEqual(layer.transform,'none');
   }
-  assert.ok(ui.bgAttachment.split(',').every(v=>v.trim()==='fixed'));
-  assert.ok(ui.backgroundImages.slice(1).every(v=>v==='none'),ui.backgroundImages.join(','));
+  // Exercise actual browser compositing, not only the CSS declarations.
+  if(width===1440||width===390){
+   const backdrop=PNG.sync.read(await page.screenshot({style:'.dashboard-content{visibility:hidden!important}'}));
+   const base=PNG.sync.read(await page.screenshot({style:'.dashboard-content,.aura-bg{visibility:hidden!important}'}));
+   const pixel=(png,x,y)=>Array.from(png.data.subarray((Math.floor(y*png.height)*png.width+Math.floor(x*png.width))*4,(Math.floor(y*png.height)*png.width+Math.floor(x*png.width))*4+3));
+   const centers=[[.30,.52],[.68,.38],[.52,.70]];
+   for(const [x,y] of centers){
+    assert.deepEqual(pixel(base,x,y),[16,14,11],'body base color');
+    const rendered=pixel(backdrop,x,y);
+    assert.ok(rendered[2]>11+8&&rendered[0]>16+4,'screen gradient must visibly brighten the base: '+rendered.join(','));
+   }
+  }
   assert.equal(ui.cardShadow,'none');
   assert.equal(ui.columns,width>1120?3:width>760?2:1);
   assert.equal(ui.cardGap,width>760?'16px':'14px');
