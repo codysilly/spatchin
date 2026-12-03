@@ -6,7 +6,7 @@ The owner directed the working v0.9 dashboard back to the public homepage on Nov
 
 The dashboard is an unvalidated supplemental information aid, **not for real-world flight planning, navigation, runway status decisions, or flight operations**. Source, staleness, missing-data, forecast uncertainty, and NOTAM-coverage warnings remain in their original UI context.
 
-GitHub Pages publishes `index.html`, the existing root JavaScript/CSS/branding, and the existing `data/*.json` snapshots. No direct FAA, AWC, or atis.info request is made by the browser; collectors, budgets and schedules are unchanged. The `dashboard/` duplicate remains available for local compatibility but is excluded from public Jekyll publishing with `preview/` and `staging/`. Keep the version at v0.9 until the owner authorizes a version change.
+GitHub Pages publishes `index.html`, the existing root JavaScript/CSS/branding, and the existing `data/*.json` snapshots. The public dashboard reads METARs from Cloudflare and retains its Pages snapshot as a fallback. The browser makes no direct FAA, AWC, or atis.info requests. The `dashboard/` duplicate remains available for local compatibility but is excluded from public Jekyll publishing with `preview/` and `staging/`. Keep the version at v0.9 until the owner authorizes a version change.
 
 **Private staging retirement:** The old Cloudflare Access and Worker configuration for `dev.spatchin.com` is no longer required. Its removal must be completed in the owner's Cloudflare account; a GitHub PR does **not** delete Workers, Access applications, domains, or billing resources. Do not remove Access protection from an active Worker merely to make the old route public. See Linear for retirement tracking. Previously saved secrets must not be printed or committed.
 
@@ -36,7 +36,7 @@ The approved C070 selection catalog contains **130 IATA codes**. A dashboard may
 
 | Data | Current repository behavior | Important limitation |
 | --- | --- | --- |
-| METAR | Published `data/metars.json` observations, refreshed by an external automation/workflow path | An updated commit does not prove every C070 station has a fresh observation |
+| METAR | [Cloudflare collector and publication](docs/CLOUDFLARE_METAR_COLLECTOR.md), with the Pages snapshot as fallback | A successful collection does not establish fresh observations at all 130 stations |
 | ATIS | Published `data/atis.json` snapshot; [ATIS update workflow](.github/workflows/atis-update.yml) currently retains six fallback schedules and manual dispatch | Provider reports may be partial; independent arrival/departure preservation is tracked in [SPA-70](https://linear.app/codesilly/issue/SPA-70) |
 | TAF | Saved decoded forecast periods and a UTC runway-wind timeline where coverage exists | Forecast-derived values have uncertainty and do not establish all-airport coverage |
 | Runways | Published runway inventory; MEM's eight ends use **approximate chart-derived bearings** pending authoritative NASR verification | Never represent approximate bearings as surveyed or verified |

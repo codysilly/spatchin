@@ -135,6 +135,34 @@ class WatchdogTests(unittest.TestCase):
         self.assertFalse(success)
         self.assertNotIn("synthetic-test-token", err.getvalue())
 
+    def test_cloudflare_heartbeat_tracks_collection_and_feed(self):
+        payload = {"metars": [{"icaoId": f"K{i:03}", "obsTime": NOW.timestamp()} for i in range(130)]}
+        sent = []
+
+        def check(minutes, streak, cors=True):
+            def fetcher(req, timeout):
+                self.assertEqual(req.full_url, watchdog.CLOUDFLARE_URL)
+                response = FakeResponse(payload)
+                response.headers = {
+                    "Access-Control-Allow-Origin": req.get_header("Origin") if cors else "",
+                    "X-Spatchin-Metar-Last-Success": (NOW - timedelta(minutes=minutes)).isoformat(),
+                    "X-Spatchin-Metar-Stale-Streak": str(streak),
+                }
+                return response
+
+            def sender(req, timeout):
+                sent.append(req.full_url)
+                return FakeResponse({})
+
+            with patch.dict(os.environ, {watchdog.HEARTBEAT_ENV: SECRET}):
+                return watchdog.cloudflare_notify(now=NOW, fetcher=fetcher, sender=sender)
+
+        self.assertTrue(check(12, 1))
+        self.assertTrue(check(13, 0))
+        self.assertTrue(check(1, 2))
+        self.assertFalse(check(1, 0, cors=False))
+        self.assertEqual(sent, [SECRET, SECRET + "/fail", SECRET + "/fail"])
+
 
 if __name__ == "__main__":
     unittest.main()
