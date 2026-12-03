@@ -71,7 +71,7 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
     codeDiagramOverlap:code.left<diagram.right&&diagram.left<code.right&&code.top<diagram.bottom&&diagram.top<code.bottom,
     boxes:boxes.map(b=>({width:b.width,left:b.left,right:b.right}))};
   });
-  assert.equal(dom.background,'rgb(27, 29, 31)');
+  assert.equal(dom.background,'rgb(0, 0, 0)');
   assert.equal(dom.borderRadius,'0px');
   assert.equal(dom.grid,width===1440?3:1);
   assert.equal(dom.codeSize,24,'compact monospace code');

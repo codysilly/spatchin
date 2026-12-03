@@ -76,7 +76,7 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
   const checkRail=async()=>{
    const g=await railGeometry();
    assert.equal(g.border,'3px');
-   assert.equal(g.fill,'rgb(45, 49, 52)');
+   assert.equal(g.fill,'rgba(45, 49, 52, 0.94)');
    assert.equal(g.color,'rgb(180, 227, 61)');
    assert.ok(Math.abs(g.labelTop-8)<1&&g.labelHeight>0,'category label starts at the top of the rail: '+JSON.stringify(g));
    assert.ok(Math.abs(g.top-3)<1&&Math.abs(g.bottom-3)<1&&Math.abs(g.left-3)<1&&g.width===15,JSON.stringify(g));

@@ -18,7 +18,9 @@ SPA-68 consolidated the original `styles.css` and `dashboard.css` into one struc
 
 | Purpose | Effective value | Use |
 | --- | --- | --- |
-| Main background / card background | `#1b1d1f` | Page, airport cards and header |
+| Page background | Black with four fixed radial gradients | Page only (SPA-161) |
+| Header / charcoal base | `#1b1d1f` | Header and component base |
+| Airport card / hover | `rgba(45,49,52,.94)` / `rgba(52,56,59,.94)` | Slightly translucent charcoal surfaces |
 | Inset surface | `#151617` | METAR, NOTAM and selected controls |
 | Border / divider | `#3a3d40` | Thin panel outlines, table hairlines, separators |
 | Primary text | `#e6e6e1` | Headings and primary data |
@@ -32,7 +34,7 @@ SPA-68 consolidated the original `styles.css` and `dashboard.css` into one struc
 
 These colors are CSS custom properties at the top of `charcoal-dashboard.css`: `--bg`, `--panel`, `--panel2`, `--line`, `--text`, `--muted`, `--blue`, `--amber`, `--green`, `--red` and `--flight-*`.
 
-**Limited exceptions:** the development warning banner uses a brown/gold warning treatment, link hover is lighter cyan (`#8deaff`), interactive selection backgrounds use charcoal shades (`#243034`, `#292c2e`), and SCAN highlight colors can vary by keyword. The approved *airplane logo itself* uses a cyan-to-magenta gradient; the restriction on decorative gradients applies to **dashboard surfaces**, not that mark.
+**Limited exceptions:** the development warning banner uses a brown/gold warning treatment, link hover is lighter cyan (`#8deaff`), interactive selection backgrounds use charcoal shades (`#243034`, `#292c2e`), and SCAN highlight colors can vary by keyword. The approved *airplane logo itself* uses a cyan-to-magenta gradient; the restriction on decorative gradients applies to **component surfaces**, not that mark or the owner-approved page background (SPA-161).
 
 ## Typography
 
@@ -46,7 +48,7 @@ These colors are CSS custom properties at the top of `charcoal-dashboard.css`: `
 
 ## Geometry, lines and spacing
 
-- **Sharp corners:** 0 px radius on cards, ATIS, reader, controls and inputs; no shadows or decorative background gradients. The current SCAN keyword chip may use a small 2 px radius and the focus ring may use an outline.
+- **Sharp corners:** 0 px radius on cards, ATIS, reader, controls and inputs; no shadows or decorative gradients on component surfaces. The current SCAN keyword chip may use a small 2 px radius and the focus ring may use an outline.
 - **Outlines:** generally **1 px solid `--line`**. Runway row dividers use the same 1 px line; links and actions are cyan; visible keyboard focus uses a 2 px cyan outline (some legacy, reader-specific selectors have stronger focus styles).
 - Card grid: **3 equal columns**, **16 px gap** by default; **2 columns at ≤1120px**; **1 column at ≤760px**, **14 px gap** on mobile.
 - Header: keep the full UTC clock readable at normal sizes; at **≤340px** the clock moves to a second, right-aligned header row rather than overflowing or shrinking the approved logo.
@@ -159,3 +161,7 @@ Validation: synthetic fixture unit and browser regression coverage, source URL, 
 - The public and local dashboard banner displays only centered WORK IN PROGRESS, without punctuation or added text. The existing banner styling and other contextual warnings remain.
 
 No changes to provider acquisition, source data, publication scope, thresholds, catalog, version or access controls. Native Windows rendering remains NOT RUN unless tested there.
+
+## SPA-161 aurora background
+
+Owner approved December 3, 2026. Use the supplied four radial gradients in their original order, geometry and opacity over black. Keep the background fixed to the viewport and static. Airport cards and their hover surfaces retain the existing charcoal RGB values at 94% opacity. Inset panels, header, text, status colors, borders and all operational behavior remain unchanged. No new dependencies or image assets are necessary.

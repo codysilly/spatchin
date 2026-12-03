@@ -47,6 +47,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
    return {
     tokens:Object.fromEntries(['--bg','--panel2','--line','--text','--muted','--blue','--amber','--green','--red','--flight-vfr','--flight-mvfr','--flight-ifr','--flight-lifr'].map(k=>[k,root.getPropertyValue(k).trim()])),
     bg:prop('body','backgroundColor'),
+    bgAttachment:prop('body','backgroundAttachment'),
     panel:prop('[data-airport="MEM"]','backgroundColor'),
     metar:prop('[data-airport="MEM"] .metar-panel','backgroundColor'),
     border:prop('[data-airport="MEM"]','borderTopColor'),
@@ -96,8 +97,8 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
    };
   });
   assert.deepEqual(ui.tokens,tokens);
-  assert.equal(ui.bg,'rgb(27, 29, 31)');
-  assert.equal(ui.panel,'rgb(45, 49, 52)');
+  assert.equal(ui.bg,'rgb(0, 0, 0)');
+  assert.equal(ui.panel,'rgba(45, 49, 52, 0.94)');
   assert.equal(ui.metar,'rgb(21, 22, 23)');
   assert.equal(ui.border,'rgb(68, 73, 77)');
   assert.equal(ui.borderWidth,'3px');
@@ -105,7 +106,13 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.equal(ui.runwayDivider,'1px');
   assert.equal(ui.radius,'0px');
   assert.equal(ui.metarRadius,'0px');
-  assert.ok(ui.backgroundImages.every(v=>v==='none'),ui.backgroundImages.join(','));
+  assert.equal((ui.backgroundImages[0].match(/radial-gradient\(/g)||[]).length,4);
+  for(const [color,position] of [['255, 20, 147, 0.15','70% 20%'],['0, 255, 255, 0.12','30% 10%'],['138, 43, 226, 0.18','50% 0%'],['255, 215, 0, 0.08','80% 30%']]){
+   assert.ok(ui.backgroundImages[0].includes(color),color);
+   assert.ok(ui.backgroundImages[0].includes(position),position);
+  }
+  assert.ok(ui.bgAttachment.split(',').every(v=>v.trim()==='fixed'));
+  assert.ok(ui.backgroundImages.slice(1).every(v=>v==='none'),ui.backgroundImages.join(','));
   assert.equal(ui.cardShadow,'none');
   assert.equal(ui.columns,width>1120?3:width>760?2:1);
   assert.equal(ui.cardGap,width>760?'16px':'14px');
