@@ -192,6 +192,12 @@ form{flex-wrap:nowrap;min-height:48px}input,button,select{font:inherit;}input,se
 .metar-panel .weather-copy:has(>.weather-reload),.taf .taf-copy:has(>.weather-reload){position:static;min-height:34px;padding-right:44px}
 .metar-panel .weather-copy>.weather-reload,.taf .taf-copy>.weather-reload,.atis>.weather-reload,.notam-summary .notam-reload{position:absolute;float:none;right:4px;top:0;margin:0;width:44px;height:44px;min-height:44px}
 .atis:has(>.weather-reload) .atis-top{padding-right:44px;min-height:32px}
+/* Keep the reload hit area clear only where it overlaps the report. */
+.taf .taf-copy:has(>.weather-reload){display:flow-root;padding-right:0}
+.taf .taf-copy:has(>.weather-reload)::before{content:"";float:right;width:44px;height:34px}
+.taf .taf-raw{white-space:normal}
+.taf .taf-raw .taf-group{display:block;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:inherit}
+.taf .taf-raw .taf-change{padding-inline-start:2ch;text-indent:-2ch}
 .notam-summary.has-reload .notam-heading,.notam-summary.has-reload summary .notam-warning{padding-right:44px}
 .scan-title{color:#fff}
 

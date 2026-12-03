@@ -413,7 +413,7 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
  const context=await browser.newContext({viewport:{width,height:1000}}),page=await context.newPage(),errors=[],external=[];
  const now=new Date(),stamp=now.toISOString(),seconds=Math.floor(now.getTime()/1000);
  const raw='SPECI KMEM 270805Z 27008KT 10SM FEW033 OVC041 04/01 A2995 RMK AO2 SYNTHETIC';
- const taf='TAF KMEM 270520Z 2706/2812 29011G18KT P6SM VCSH BKN015 OVC025 FM271000 28010G18KT P6SM SCT025 BKN050';
+ const taf='TAF KMEM 270520Z 2706/2812 29011G18KT P6SM VCSH BKN015 OVC025 FM271000 28010G18KT P6SM SCT025 BKN050 PROB30 TEMPO 2712/2716 4SM -SHRA BR OVC010 BKN020 SCT030 OVC040';
  await context.route('**/*',r=>{if(new URL(r.request().url()).origin===base)return r.continue();if(/fonts\.(googleapis|gstatic)\.com/.test(r.request().url()))return r.abort();external.push(r.request().url());return r.abort();});
  page.on('pageerror',e=>errors.push(e.message));
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM"]'));
@@ -433,6 +433,42 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
   assert.deepEqual((await mem.locator('.taf-raw').textContent()).split(/\s+/),taf.replace('TAF KMEM','TAF').split(/\s+/));
   assert.equal(await mem.locator('.metar-raw a').textContent(),'METAR');
   assert.equal(await mem.locator('.taf-raw a').textContent(),'TAF');
+  const layout=await mem.locator('.taf-raw').evaluate(el=>{
+   const left=el.getBoundingClientRect().left,groups=[...el.querySelectorAll('.taf-group')];
+   const button=el.closest('.taf').querySelector('.weather-reload').getBoundingClientRect();
+   const overlap=(a,b)=>a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5;
+   let collision=false,wrapped=false;
+   const measurements=groups.map((group,i)=>{
+    const walker=document.createTreeWalker(group,NodeFilter.SHOW_TEXT),rows=new Map();
+    while(walker.nextNode()){
+     const n=walker.currentNode;
+     for(let k=0;k<n.length;k++){
+      if(/\s/.test(n.textContent[k]))continue;
+      const range=document.createRange();range.setStart(n,k);range.setEnd(n,k+1);
+      const r=range.getBoundingClientRect();
+      if(r.width<=0)continue;
+      if(overlap(r,button))collision=true;
+      const y=Math.round(r.top);
+      rows.set(y,Math.min(rows.get(y)??Infinity,r.left));
+     }
+    }
+    if(i>0&&rows.size>1)wrapped=true;
+    const indent=i?parseFloat(getComputedStyle(group).paddingLeft):0;
+    return {indent,offsets:[...rows.values()].map(x=>x-left),font:getComputedStyle(group).fontSize};
+   });
+   return {measurements,collision,wrapped,font:getComputedStyle(el).fontSize,padding:parseFloat(getComputedStyle(el.closest('.taf-copy')).paddingRight)};
+  });
+  assert.equal(layout.measurements.length,3);
+  assert.equal(layout.collision,false,JSON.stringify(layout));
+  assert.equal(layout.padding,0);
+  assert.ok(layout.measurements[0].offsets.every(x=>Math.abs(x)<1),JSON.stringify(layout));
+  for(const group of layout.measurements.slice(1)){
+   assert.ok(group.indent>0&&group.offsets.every(x=>Math.abs(x-group.indent)<1),JSON.stringify(layout));
+   assert.equal(group.font,layout.font);
+  }
+  if(width===390)assert.ok(layout.wrapped,JSON.stringify(layout));
+  mkdirSync('screenshots',{recursive:true});
+  await mem.locator('.taf').screenshot({path:'screenshots/taf-wrap-'+width+'.png'});
   assert.equal(await mem.locator('.weather-source,.weather-badge,.taf>strong,.metar-status,.taf-status,.report-fallback').count(),0);
   await page.locator('#scan-toggle').click();
   await page.locator('#scan-terms').fill('SPECI 270805Z, TAF 270520Z');

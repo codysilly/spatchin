@@ -48,8 +48,10 @@ export const TafReader=(()=>{
       const prefix=/^[A-Z]{4}$/.test(station)?formatted.match(new RegExp('^(TAF(?:\\s+(?:AMD|COR))?\\s+'+station+'|'+station+')(?=\\s|$)')):null;
       const modifier=prefix?.[0].split(/\s+/).find(token=>token==='AMD'||token==='COR');
       const raw=prefix?source('TAF')+(modifier?' '+esc(modifier):'')+esc(formatted.slice(prefix[0].length)):esc(formatted);
+      // Keep the report text stream intact for SCAN and copying; each group owns its wrap.
+      const groups=raw.split('\n').map((line,index)=>`<span class="taf-group${index?' taf-change':''}">${line}</span>`).join('\n');
       const status=state==='TAF CURRENT'?'':`<div class="taf-status${statusClass}">${state}</div>`;
-      content=`${status}<pre class="taf-raw" data-scan-flow>${raw}</pre>${feedError?'<div class="taf-retained">Snapshot refresh failed; retained previous TAF.</div>':''}${prefix?'':`<div class="report-fallback">${source('TAF source')}</div>`}`;
+      content=`${status}<pre class="taf-raw" data-scan-flow>${groups}</pre>${feedError?'<div class="taf-retained">Snapshot refresh failed; retained previous TAF.</div>':''}${prefix?'':`<div class="report-fallback">${source('TAF source')}</div>`}`;
     }
     return `<section class="taf" aria-label="${esc(code)} TAF"><div class="taf-copy">${reload}${content}</div></section>`;
   }
