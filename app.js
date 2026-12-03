@@ -4,6 +4,11 @@ import {currentDiagramMarkup,diagramSearchMarkup} from './airport-diagrams.js';
 // Explicit dependencies keep browser state inside one dashboard instance.
 export function mountDashboard({AirportCatalog,AirportMetadata,NotamReader,NotamSnapshots,preview,enableForecast=false}={}){
 const SPATCHIN_SYNTHETIC_PREVIEW=preview;
+const banner=document.querySelector?.('.wip-banner'),dismiss=banner?.querySelector('[data-wip-dismiss]');
+if(dismiss){
+ try{banner.hidden=localStorage.getItem('spatchin-wip-dismissed')==='true';}catch{}
+ dismiss.addEventListener('click',()=>{banner.hidden=true;try{localStorage.setItem('spatchin-wip-dismissed','true');}catch{}document.querySelector('.brand-reload')?.focus();});
+}
 document.querySelector?.('.brand-reload')?.addEventListener('click',()=>window.location.reload());
 const runwayPairs={ORD:['04L/22R','04R/22L','09L/27R','09R/27L','09C/27C','10L/28R','10C/28C','10R/28L'],LAX:['06L/24R','06R/24L','07L/25R','07R/25L'],JFK:['04L/22R','04R/22L','13L/31R','13R/31L']};
 const approvedCatalog=typeof AirportCatalog==='undefined'?Object.keys({MEM:1,ORD:1,LAX:1,JFK:1}):AirportCatalog;
@@ -75,6 +80,13 @@ else{
  const legacyAirports=readAirports('niltsi-airports');
  if(legacyAirports!==null){airports=legacyAirports;save();}
 }
+const CARD_STATE_KEY='spatchin-expanded-airports';
+const expandedAirports=new Set();
+if(preview)airports.forEach(code=>expandedAirports.add(code));
+else try{for(const code of AirportOrder.normalize(JSON.parse(localStorage.getItem(CARD_STATE_KEY)))||[])if(airports.includes(code))expandedAirports.add(code);}catch{}
+function saveCardState(){if(preview)return;try{localStorage.setItem(CARD_STATE_KEY,JSON.stringify(airports.filter(code=>expandedAirports.has(code))));}catch{}}
+function rememberCardState(code,open){if(open)expandedAirports.add(code);else expandedAirports.delete(code);saveCardState();}
+document.addEventListener('scan:reveal',event=>{const card=event.target.closest?.('[data-airport]');if(card&&card.querySelector('.airport-collapse')?.getAttribute('aria-expanded')==='true')rememberCardState(card.dataset.airport,true);});
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function icao(code){return airportInfo[code]?.icao||code;} // No inferred ICAO mapping; unsupported feeds remain unavailable.
 // UI15: presentation only. Never alter the accepted raw observation.
@@ -498,7 +510,6 @@ function createAirportMasonry(container){
  return {observe,reset};
 }
 function render(){cancelAirportDrag?.();const reloadFocus=document.activeElement?.dataset?.notamReload,active=document.activeElement,activeId=active?.id,removeFocus=active?.dataset?.remove,dragFocus=active?.dataset?.airportDrag;
- const cardsClosed=new Set([...document.querySelectorAll('[data-airport-collapse][aria-expanded="false"]')].map(el=>el.dataset.airportCollapse));
  const atisOpen=new Set([...document.querySelectorAll('.atis-full[open]')].map(el=>el.closest('[data-airport]')?.dataset.airport));
  const runwaysOpen=new Set([...document.querySelectorAll('[data-runway-panel][open]')].map(el=>el.dataset.runwayPanel));
  reader?.before();
@@ -511,11 +522,11 @@ function render(){cancelAirportDrag?.();const reloadFocus=document.activeElement
  document.querySelectorAll('[data-airport-collapse]').forEach(el=>{
   const content=document.getElementById(el.getAttribute('aria-controls'));
   const setOpen=open=>{content.hidden=!open;el.setAttribute('aria-expanded',String(open));};
-  setOpen(!cardsClosed.has(el.dataset.airportCollapse));
-  el.addEventListener('click',()=>setOpen(content.hidden));
+  setOpen(expandedAirports.has(el.dataset.airportCollapse));
+  el.addEventListener('click',()=>{const open=content.hidden;setOpen(open);rememberCardState(el.dataset.airportCollapse,open);});
  });
  document.querySelectorAll('[data-forecast-group]').forEach(el=>el.addEventListener('change',()=>updateForecastSelection(el)));
- document.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{const index=airports.indexOf(b.dataset.remove);airports=airports.filter(x=>x!==b.dataset.remove);save();render();const next=airports[Math.min(index,airports.length-1)];([...document.querySelectorAll('[data-remove]')].find(el=>el.dataset.remove===next)||document.getElementById('iata'))?.focus();}));reader?.after();
+ document.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{const index=airports.indexOf(b.dataset.remove);airports=airports.filter(x=>x!==b.dataset.remove);rememberCardState(b.dataset.remove,false);save();render();const next=airports[Math.min(index,airports.length-1)];([...document.querySelectorAll('[data-remove]')].find(el=>el.dataset.remove===next)||document.getElementById('iata'))?.focus();}));reader?.after();
  document.querySelectorAll('[data-notam-reload]').forEach(b=>b.addEventListener('click',()=>notamSnapshots?.refresh()));
  document.querySelectorAll('[data-weather-reload]').forEach(b=>b.addEventListener('click',()=>{
   if(b.getAttribute('aria-disabled')==='true')return;
@@ -708,7 +719,7 @@ async function refresh(){
   console.error('Spatchin METAR retrieval:',e);
  }finally{loading=false;render();}
 }
-document.getElementById('add-form').addEventListener('submit',e=>{e.preventDefault();const f=document.getElementById('iata'),code=f.value.trim().toUpperCase();if(!approvedCatalog.includes(code)){alert('Choose an IATA code from the approved C070 catalog.');return;}if(airports.includes(code)){alert(code+' is already displayed.');return;}if(airports.length>=30){alert('Maximum 30 airports.');return;}airports.push(code);save();render();f.value='';refresh();});
+document.getElementById('add-form').addEventListener('submit',e=>{e.preventDefault();const f=document.getElementById('iata'),code=f.value.trim().toUpperCase();if(!approvedCatalog.includes(code)){alert('Choose an IATA code from the approved C070 catalog.');return;}if(airports.includes(code)){alert(code+' is already displayed.');return;}if(airports.length>=30){alert('Maximum 30 airports.');return;}airports.push(code);rememberCardState(code,false);save();render();f.value='';refresh();});
 // Published snapshot validation and selection; no fetch, DOM, or application state.
 const PublishedSnapshots=(()=>{
  function metars(data,targets,records,previousFetch,stationFor,parse,clock){

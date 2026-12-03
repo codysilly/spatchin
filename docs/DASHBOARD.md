@@ -197,3 +197,7 @@ Source limitations: ATIS is an unofficial snapshot; do not use it for real-world
 ## December 1 UI changes
 
 The runway wind selector lists Current (METAR), prevailing UTC ranges and each decoded FM, TEMPO, PROB and BECMG group. There is no BASE label, slider or separate Current button. Conditional wind scenarios are selectable and identified as conditional; BECMG wind transitions retain uncertainty. Collapsed airport cards show the complete METAR body before RMK; expanding reveals remarks in the existing muted style. NOTAM SCAN remains dashboard-wide and supports saved text and background colors. Zero literal matches are represented by NOTAMs (0), without a duplicate caption. The logo and wordmark reload the current page; the version label is unchanged.
+
+## December 3 UI changes
+
+Airport cards start collapsed on first use and when added. Whole-card expansion is stored locally by IATA code, survives reload and reorder, and is updated by SCAN reveal. Removal clears the saved state for that airport. The WIP banner is twice its prior height, with a slightly translucent background; its X dismisses it persistently in the current browser. Other warnings are unchanged. All forecast dropdown text is white.
