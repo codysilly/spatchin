@@ -894,3 +894,13 @@ test('UI14 ghost is excluded from SCAN, requests and render state',async()=>{
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+for(const width of [1440,390])test('ONT qualified ATIS departure remains explicit at '+width+'px',async()=>{
+ const context=await browser.newContext({viewport:{width,height:1000}});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["ONT"]'));
+ const now=new Date().toISOString();
+ await context.route('**/data/atis.json?*',r=>r.fulfill({json:{retrieved_utc:now,configured_airports:['KONT'],airports:{KONT:[{airport:'KONT',type:'combined',code:'X',time:'0553',updatedAt:now,datis:'SYNTHETIC ATIS. ILS AND VIS APR IN USE, RY26L & RY26R. JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT. NOTAMS... DEPG RWY 27.'}]}}}));
+ try{await page.goto(base+'/');const panel=page.locator('[data-airport="ONT"] .atis');await panel.locator('.atis-value').first().filter({hasText:'26L · 26R'}).waitFor();assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26L · 26R','08L · 08R']);assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));await panel.locator('summary').click();assert.match(await panel.locator('.atis-raw').innerText(),/FOR NOISE ABATEMENT/);assert.deepEqual(errors,[]);mkdirSync('screenshots',{recursive:true});await panel.screenshot({path:'screenshots/ont-qualified-atis-'+width+'.png'});}finally{await context.close();}
+});
