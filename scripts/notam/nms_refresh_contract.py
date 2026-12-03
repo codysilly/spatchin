@@ -3,7 +3,9 @@
 import base64
 from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
+import errno
 import re
+import sqlite3
 from urllib.parse import urlencode, urlsplit
 
 BASE = "https://api-nms.aim.faa.gov/nmsapi"
@@ -19,11 +21,26 @@ class RefreshError(Exception):
     INVALID_RESPONSE INVALID_CONTENT_PATH CONTENT_EXPIRED DECODER_REQUIRED BASELINE_CUTOVER_REQUIRED
     BASELINE_REQUIRED DELTA_GAP CLOCK_ROLLBACK BUDGET_WAIT BUSY RECOVERY_REQUIRED
     HISTORY_OR_STORAGE_UNAVAILABLE PERSISTENCE_UNCERTAIN TRANSPORT_FAILED RESPONSE_TOO_LARGE
-    CONFLICT INVALID_RECORD PUBLICATION_FAILED LOCAL_FAILURE""".split()
+    CONFLICT INVALID_RECORD PUBLICATION_FAILED LOCAL_FAILURE INVALID_CANDIDATE
+    CANDIDATE_SIZE_LIMIT CANDIDATE_SERIALIZATION_FAILED RESOURCE_EXHAUSTED INTERNAL_ERROR""".split()
     )
 
     def __init__(self, code):
         super().__init__(code if code in self.CODES else "LOCAL_FAILURE")
+
+
+def resource_exhausted(error):
+    """Use typed or numeric evidence only. Generic I/O failures are ambiguous."""
+    if isinstance(error, MemoryError):
+        return True
+    if isinstance(error, OSError):
+        return error.errno in (errno.ENOMEM, errno.ENOSPC, errno.EDQUOT) or getattr(
+            error, "winerror", None
+        ) in (8, 14, 39, 112, 1455)  # Windows memory, disk full, and commitment limits.
+    return isinstance(error, sqlite3.Error) and (getattr(error, "sqlite_errorcode", 0) & 255) in (
+        sqlite3.SQLITE_NOMEM,
+        sqlite3.SQLITE_FULL,
+    )
 
 
 def instant(value):

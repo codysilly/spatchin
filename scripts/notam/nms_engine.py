@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 import json
 
-from import_nms_history import strict_json
+from import_nms_history import HistoryImportError, strict_json
 from nms_baseline_candidate import (
     CandidateError,
     accept_production_candidate,
@@ -19,7 +19,7 @@ from nms_baseline_candidate import (
     promote_baseline,
     reconcile_delta,
 )
-from nms_refresh_contract import instant, stamp
+from nms_publication import PublicationError
 from nms_refresh_contract import (
     RefreshError,
     Request,
@@ -27,16 +27,45 @@ from nms_refresh_contract import (
     content_request,
     delta_request,
     initial_request,
+    instant,
+    resource_exhausted,
+    stamp,
 )
+
+
+_CANDIDATE_FAILURES = {
+    "CONFLICTING_UPDATE": "CONFLICT",
+    "IDENTITY_CONFLICT": "CONFLICT",
+    "INVALID_CANDIDATE": "INVALID_CANDIDATE",
+    "INVALID_RECORD": "INVALID_CANDIDATE",
+    "STORE_STATE_INVALID": "INVALID_CANDIDATE",
+    "RECORD_LIMIT": "CANDIDATE_SIZE_LIMIT",
+    "OUTPUT_LIMIT": "CANDIDATE_SIZE_LIMIT",
+    "CANDIDATE_SERIALIZATION_FAILED": "CANDIDATE_SERIALIZATION_FAILED",
+    "DELTA_GAP": "DELTA_GAP",
+    "BASELINE_CUTOVER_REQUIRED": "BASELINE_CUTOVER_REQUIRED",
+    "VALIDATION_REQUIRED": "BASELINE_CUTOVER_REQUIRED",
+}
+
+
+def _failure_code(error):
+    if isinstance(error, RefreshError):
+        return str(error)
+    if isinstance(error, CandidateError):
+        return _CANDIDATE_FAILURES.get(str(error), "INTERNAL_ERROR")
+    if resource_exhausted(error):
+        return "RESOURCE_EXHAUSTED"
+    return "INTERNAL_ERROR"
 
 
 def accepted_candidate(state):
     try:
         candidate = json.loads(base64.b64decode(state["production_candidate_b64"], validate=True))
-    except Exception:
+    except (KeyError, TypeError, ValueError, RecursionError):
         raise CandidateError("STORE_STATE_INVALID") from None
     if (
-        state.get("baseline") is not True
+        not isinstance(candidate, dict)
+        or state.get("baseline") is not True
         or candidate.get("baseline_established") is not True
         or state.get("watermark") != candidate.get("watermark")
         or state.get("catalog") != candidate.get("catalog")
@@ -185,7 +214,9 @@ def collect_engine(
                     status, _response_headers, body = transport(
                         prepared, 65536 if request.stage == "auth" else max_bytes
                     )
-                except Exception:
+                except Exception as error:
+                    if resource_exhausted(error):
+                        raise RefreshError("RESOURCE_EXHAUSTED") from None
                     raise RefreshError("TRANSPORT_FAILED") from None
                 if not isinstance(body, bytes) or len(body) > (
                     65536 if request.stage == "auth" else max_bytes
@@ -206,9 +237,7 @@ def collect_engine(
                     or any(ord(char) < 33 or ord(char) > 126 for char in token)
                 ):
                     raise ValueError()
-            except RefreshError:
-                raise
-            except Exception:
+            except (HistoryImportError, KeyError, TypeError, ValueError):
                 raise RefreshError("AUTH_FAILED") from None
 
             started = clock()
@@ -222,14 +251,12 @@ def collect_engine(
                     ):
                         raise ValueError()
                     path = control["data"]["url"]
-                except RefreshError:
-                    raise
-                except Exception:
+                except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
                     raise RefreshError("INVALID_RESPONSE") from None
                 body = send(content_request(path, stamp(started), clock()), token)
-                try:
-                    from nms_initial_decoder import decode_initial_candidate
+                from nms_initial_decoder import InitialDecodeError, decode_initial_candidate
 
+                try:
                     candidate = decode_initial_candidate(
                         body,
                         "initial-aixm-soap",
@@ -240,38 +267,33 @@ def collect_engine(
                         gates=activation_gates,
                         accepted_utc=stamp(clock()),
                     )
-                except CandidateError:
-                    raise RefreshError("BASELINE_CUTOVER_REQUIRED") from None
-                except Exception:
-                    raise RefreshError("INVALID_RESPONSE") from None
+                except InitialDecodeError as error:
+                    code = str(error)
+                    if code in ("INITIAL_INPUT_TOO_LARGE", "INITIAL_XML_LIMIT"):
+                        raise RefreshError("CANDIDATE_SIZE_LIMIT") from None
+                    raise RefreshError("INVALID_CANDIDATE") from None
             else:
                 request = delta_request(prior["watermark"], started)
                 try:
                     payload = strict_json(send(request, token))
-                    progress("Delta response accounted. Reconciling private state.")
-                    candidate = reconcile_delta(
-                        prior,
-                        payload,
-                        requested_since_utc=prior["watermark"],
-                        received_utc=stamp(received_at),
-                        request_started_utc=stamp(started),
-                        preserve_non_c070_conflicts=preserve_non_c070_conflicts,
-                    )
-                except RefreshError:
-                    raise
-                except CandidateError as error:
-                    code = {
-                        "DELTA_GAP": "DELTA_GAP",
-                        "INVALID_RECORD": "INVALID_RESPONSE",
-                    }.get(str(error), "CONFLICT")
-                    raise RefreshError(code) from None
-                except Exception:
+                except HistoryImportError:
                     raise RefreshError("INVALID_RESPONSE") from None
+                progress("Delta response accounted. Reconciling private state.")
+                candidate = reconcile_delta(
+                    prior,
+                    payload,
+                    requested_since_utc=prior["watermark"],
+                    received_utc=stamp(received_at),
+                    request_started_utc=stamp(started),
+                    preserve_non_c070_conflicts=preserve_non_c070_conflicts,
+                )
 
             if validate_candidate is not None:
                 try:
                     validate_candidate(candidate)
-                except Exception:
+                except PublicationError as error:
+                    if str(error) == "PUBLIC_SNAPSHOT_SIZE_LIMIT":
+                        raise RefreshError("CANDIDATE_SIZE_LIMIT") from None
                     raise RefreshError("PUBLICATION_FAILED") from None
 
             def check_acceptance(db, _state):
@@ -303,7 +325,7 @@ def collect_engine(
             )
             return result
         except Exception as error:
-            code = str(error) if isinstance(error, RefreshError) else "LOCAL_FAILURE"
+            code = _failure_code(error)
             if attempt is not None:
                 try:
                     store.failed(db, attempt, code, clock())

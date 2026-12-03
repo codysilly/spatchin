@@ -57,7 +57,7 @@ def strict_json(data):
             object_pairs_hook=pairs,
             parse_constant=lambda _: (_ for _ in ()).throw(ValueError()),
         )
-    except Exception:
+    except (ValueError, TypeError, RecursionError):
         raise HistoryImportError("IMPORT_INVALID_MANIFEST") from None
 
 

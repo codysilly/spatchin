@@ -1,6 +1,10 @@
 """Production entry points with an injected provider and a local Git/Pages simulation."""
 
+from contextlib import redirect_stderr
 from datetime import timedelta
+import errno
+from functools import partial
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -19,9 +23,9 @@ from tests.test_nms_refresh import (
     synthetic_store,
 )
 from tests.test_nms_baseline_candidate import initial
-from nms_baseline_candidate import CandidateError, REQUIRED_ACTIVATION_GATES
+from nms_baseline_candidate import CandidateError, REQUIRED_ACTIVATION_GATES, reconcile_delta
 from nms_engine import accepted_candidate, execute_offline_cycle
-from nms_operations import EMPTY, Operations
+from nms_operations import EMPTY, Operations, main
 from nms_pages_delivery import PagesDelivery, PublicationError, sha256
 from nms_refresh_contract import RefreshError, instant
 
@@ -450,6 +454,238 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(len(failed.requests), 2)
         self.assertEqual(s.delivery.pushes, 3)
         self.assertEqual(s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED")
+
+    def test_recurring_legacy_hold_recovers_with_private_preservation_enabled(self):
+        s = self.scenario
+        s.first_publish()
+        policy = s.operations.standing(1, 2, RELEASE, preserve_non_c070_conflicts=True)
+        s.now += timedelta(hours=1)
+        started = s.now
+        received = started + timedelta(seconds=17)
+        incoming = notice("SYNTHETIC-RECOVERY")
+        transport = s.transport(incoming)
+
+        def delayed_response(request, maximum):
+            response = transport(request, maximum)
+            if request.stage == "delta":
+                s.now = received
+            return response
+
+        # Simulate the old collector mislabeling a local candidate failure.
+        with patch("nms_engine.reconcile_delta", side_effect=RefreshError("CONFLICT")):
+            with self.assertRaisesRegex(RefreshError, "^CONFLICT$"):
+                s.cycle(policy, delayed_response)
+
+        with s.store.review_connect() as db:
+            attempt, body = db.execute(
+                "SELECT attempt,body FROM responses ORDER BY at DESC"
+            ).fetchone()
+        args = (attempt, sha256(body), s.operations.status()["watermark"], None)
+        s.now += timedelta(hours=2)
+        s.reopen()
+        state = s.operations.status()
+        public_before = s.delivery.deployed()
+        review = s.operations.review_retained_delta(*args)
+        self.assertEqual(review["received_utc"], received.isoformat())
+        self.assertEqual(review["watermark"], (started - timedelta(seconds=1)).isoformat())
+        self.assertEqual(review["recurring_publication"]["publication_freshness_hours"], 2)
+        self.assertEqual(instant(review["manifest"]["retrieved_utc"]), received)
+        self.assertEqual(s.operations.status(), state)
+
+        approval = review["approval_sha256"]
+        with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
+            s.operations.recover_retained_delta(*args, policy["approval_sha256"])
+        ops = s.operations.state()
+        for fields in (
+            {"preserve_non_c070_conflicts": 1},
+            {"preserve_non_c070_conflicts": False},
+            {"release_commit": "3" * 40},
+            {"store_account_sha256": "0" * 64},
+            {"standalone_initial_load": 0},
+        ):
+            with self.subTest(fields=fields):
+                pending = {**ops["pending"], "policy": {**policy, **fields}}
+                s.operations._save({**ops, "pending": pending})
+                with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+                    s.operations.review_retained_delta(*args)
+        s.operations._save(ops)
+        result = s.operations.recover_retained_delta(*args, approval)
+        self.assertEqual(result["status"], "ACCEPTED_PRIVATE_NOT_PUBLISHED")
+        self.assertEqual(
+            s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED"
+        )
+        self.assertEqual(instant(s.operations.status()["retrieved_utc"]), received)
+        self.assertEqual(s.delivery.deployed(), public_before)
+        self.assertEqual(s.delivery.pushes, 1)
+        delivered = s.operations.recover_publication(policy["approval_sha256"])
+        self.assertEqual(delivered["sha256"], review["manifest"]["sha256"])
+        self.assertEqual(len(transport.requests), 2)
+
+    def test_candidate_diagnostics_reach_launcher_ledger_and_pending_operation(self):
+        detail = "SYNTHETIC PRIVATE TEXT /private/path synthetic-secret"
+
+        def reconcile_with_bad_archive(prior, payload, **options):
+            prior["unresolved_revision_conflicts"] = [{"pair_sha256": "0" * 64}]
+            return reconcile_delta(prior, payload, **options)
+
+        def reconcile_with_unserializable_feature(prior, payload, **options):
+            payload["data"]["geojson"][0]["synthetic_field"] = "\ud800"
+            return reconcile_delta(prior, payload, **options)
+
+        cases = (
+            ("invalid record", "INVALID_CANDIDATE", None, {}),
+            ("bad archive", "INVALID_CANDIDATE", reconcile_with_bad_archive, notice("NEW")),
+            (
+                "record limit",
+                "CANDIDATE_SIZE_LIMIT",
+                partial(reconcile_delta, max_records=0),
+                notice("NEW"),
+            ),
+            (
+                "byte limit",
+                "CANDIDATE_SIZE_LIMIT",
+                partial(reconcile_delta, max_bytes=1),
+                notice("NEW"),
+            ),
+            (
+                "serialization",
+                "CANDIDATE_SERIALIZATION_FAILED",
+                reconcile_with_unserializable_feature,
+                notice("SERIALIZE"),
+            ),
+            ("memory", "RESOURCE_EXHAUSTED", MemoryError(detail), notice("NEW")),
+            ("disk", "RESOURCE_EXHAUSTED", OSError(errno.ENOSPC, detail), notice("NEW")),
+            ("unexpected", "INTERNAL_ERROR", RuntimeError(detail), notice("NEW")),
+            (
+                "unclassified candidate error",
+                "INTERNAL_ERROR",
+                CandidateError(detail),
+                notice("NEW"),
+            ),
+            (
+                "cross-format conflict",
+                "CONFLICT",
+                None,
+                notice("BASELINE", updated="2026-11-16T12:54:00Z"),
+            ),
+            ("C070 conflict", "CONFLICT", None, notice("NEW", text="SYNTHETIC C070 CONFLICT")),
+        )
+        for label, expected, effect, record in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as parent:
+                s = Scenario(parent)
+                verified = s.first_publish()
+                private_before = s.store.snapshot()
+                public_before = s.delivery.deployed()
+                old = s.operations.status()
+                policy = s.operations.standing(1, 2, RELEASE, preserve_non_c070_conflicts=True)
+                s.now += timedelta(hours=1)
+                transport = s.transport(record)
+                argv = [
+                    "nms_operations.py",
+                    "--store",
+                    str(s.store.root),
+                    "--account",
+                    s.store.account,
+                    "cycle",
+                    "--release-commit",
+                    RELEASE,
+                    "--initial-sha256",
+                    verified["sha256"],
+                    "--interval-hours",
+                    "1",
+                    "--freshness-hours",
+                    "2",
+                    "--preserve-non-c070-conflicts",
+                    "--external-history-attested",
+                    "--approve",
+                    policy["approval_sha256"],
+                ]
+                stderr = StringIO()
+                with (
+                    patch("nms_engine.reconcile_delta", side_effect=effect or reconcile_delta),
+                    patch("nms_operations.verify_release"),
+                    patch("nms_operations.Operations", return_value=s.operations),
+                    patch("nms_operations.HTTPAdapter", return_value=transport),
+                    patch(
+                        "nms_operations.os.environ.get",
+                        side_effect=lambda key: {
+                            "FAA_NMS_CLIENT_ID": CREDENTIALS["client_id"],
+                            "FAA_NMS_CLIENT_SECRET": CREDENTIALS["client_secret"],
+                        }.get(key),
+                    ),
+                    patch("sys.argv", argv),
+                    redirect_stderr(stderr),
+                    self.assertRaises(SystemExit) as exit_result,
+                ):
+                    main()
+                self.assertEqual(exit_result.exception.code, 1)
+                self.assertEqual(stderr.getvalue(), expected + "\n")
+                s.reopen()
+                status = s.operations.status()
+                self.assertEqual(status["latest_attempt_error"], expected)
+                self.assertEqual(status["latest_attempt_status"], "FAILED_ACCOUNTED")
+                self.assertEqual(status["ledger_recovery"], expected)
+                self.assertEqual(status["watermark"], old["watermark"])
+                self.assertEqual(status["accounted_attempts"], old["accounted_attempts"] + 1)
+                self.assertEqual(status["accounted_calls"], old["accounted_calls"] + 2)
+                self.assertEqual(status["retained_responses"], old["retained_responses"] + 1)
+                with s.store.review_connect() as db:
+                    attempt, code, stored = db.execute(
+                        "SELECT a.id,a.error,r.body FROM attempts a JOIN responses r ON a.id=r.attempt "
+                        "WHERE a.status='FAILED_ACCOUNTED'"
+                    ).fetchone()
+                self.assertEqual(code, expected)
+                if expected != "CONFLICT":
+                    with self.assertRaisesRegex(PublicationError, "RECOVERY_ATTEMPT_MISMATCH"):
+                        s.operations.review_retained_delta(
+                            attempt, sha256(stored), old["watermark"]
+                        )
+                self.assertEqual(status["publication"]["verified"], old["publication"]["verified"])
+                self.assertEqual(status["publication"]["pending"]["policy"], policy)
+                with self.assertRaisesRegex(PublicationError, "RECOVERY_REQUIRED"):
+                    s.cycle(policy, transport)
+                self.assertEqual(
+                    [request.stage for request in transport.requests], ["auth", "delta"]
+                )
+                self.assertEqual(s.store.snapshot(), private_before)
+                self.assertEqual(s.delivery.deployed(), public_before)
+                self.assertEqual(sha256(public_before), verified["sha256"])
+
+    def test_interrupt_during_acceptance_preserves_publication_and_reservation(self):
+        s = self.scenario
+        verified = s.first_publish()
+        old = s.operations.status()
+        public_before = s.delivery.deployed()
+        private_before = s.store.snapshot()
+        policy = s.operations.standing(1, 2, RELEASE)
+        s.now += timedelta(hours=1)
+        transport = s.transport(notice("SYNTHETIC-INTERRUPTED"))
+        save = s.store.save
+
+        def interrupt_acceptance(db, state):
+            save(db, state)
+            if state["watermark"] != old["watermark"]:
+                raise KeyboardInterrupt()
+
+        with patch.object(s.store, "save", side_effect=interrupt_acceptance):
+            with self.assertRaises(KeyboardInterrupt):
+                s.cycle(policy, transport)
+        s.reopen()
+        status = s.operations.status()
+        self.assertEqual(status["watermark"], old["watermark"])
+        self.assertEqual(status["latest_attempt_status"], "IO_RESERVED")
+        self.assertIsNotNone(status["active_attempt"])
+        self.assertEqual(status["accounted_attempts"], old["accounted_attempts"] + 1)
+        self.assertEqual(status["accounted_calls"], old["accounted_calls"] + 2)
+        self.assertEqual(status["retained_responses"], old["retained_responses"] + 1)
+        self.assertEqual(status["publication"]["verified"], old["publication"]["verified"])
+        self.assertEqual(status["publication"]["pending"]["policy"], policy)
+        self.assertEqual(s.store.snapshot(), private_before)
+        self.assertEqual(s.delivery.deployed(), public_before)
+        self.assertEqual(sha256(public_before), verified["sha256"])
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_REQUIRED"):
+            s.cycle(policy, transport)
+        self.assertEqual(len(transport.requests), 2)
 
     def test_opt_in_recurring_private_conflicts_and_replays(self):
         s = self.scenario

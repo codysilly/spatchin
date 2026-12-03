@@ -28,7 +28,14 @@ from nms_http import HTTPAdapter
 from nms_pages_delivery import MAX_PUBLIC_BYTES, PUBLIC_URL, REMOTE, PagesDelivery, sha256, verify
 from nms_publication import PublicationError, build_candidate, retrieval_evidence
 from nms_refresh import Store, encode
-from nms_refresh_contract import RefreshError, auth_request, delta_request, instant, stamp
+from nms_refresh_contract import (
+    RefreshError,
+    auth_request,
+    delta_request,
+    instant,
+    resource_exhausted,
+    stamp,
+)
 from promote_nms_baseline import ACCOUNTED_STATUSES
 
 
@@ -159,6 +166,12 @@ class Operations:
         )
         ambiguous = sum(row[4] == "IMPORTED_UNCERTAIN" for row in rows)
         last_attempt = max(rows, key=lambda row: instant(row[3]), default=None)
+        last_error = last_attempt[5] if last_attempt else None
+        if last_error is not None and last_error not in (
+            "INTERRUPTED_UNCERTAIN",
+            "IMPORTED_UNCERTAINTY",
+        ):
+            last_error = str(RefreshError(last_error))
         blockers = []
         if latest > now or any(instant(row[2]) > instant(row[3]) for row in rows):
             blockers.append("CLOCK_ROLLBACK")
@@ -193,6 +206,7 @@ class Operations:
             "history_complete_through_utc": state["history_complete_through"],
             "latest_accounted_utc": last_attempt[3] if last_attempt else None,
             "latest_attempt_status": last_attempt[4] if last_attempt else None,
+            "latest_attempt_error": last_error,
             "last_production_delta": state.get("last_production_delta"),
             "active_attempt": state["active"],
             "ledger_recovery": state["recovery"],
@@ -365,8 +379,8 @@ class Operations:
             return {}
         pending, verified = ops["pending"], ops["verified"]
         enforce(
-            verified is not None
-            and pending is not None
+            isinstance(verified, dict)
+            and isinstance(pending, dict)
             and pending.keys() == {"kind", "prior_watermark", "approval", "policy"}
             and pending["kind"] == "recurring"
             and pending["prior_watermark"] == state["watermark"]
@@ -375,11 +389,24 @@ class Operations:
             "RECOVERY_PUBLICATION_MISMATCH",
         )
         policy = pending["policy"]
+        enforce(
+            isinstance(policy, dict)
+            and type(policy.get("interval_hours")) is int
+            and type(policy.get("freshness_hours")) is int
+            and isinstance(policy.get("release_commit"), str),
+            "RECOVERY_PUBLICATION_MISMATCH",
+        )
         expected = self._standing(
-            ops, policy["interval_hours"], policy["freshness_hours"], policy["release_commit"]
+            ops,
+            policy["interval_hours"],
+            policy["freshness_hours"],
+            policy["release_commit"],
+            preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
         )
         enforce(
-            policy == expected and pending["approval"] == expected["approval_sha256"],
+            policy == expected
+            and all(type(policy[key]) is type(value) for key, value in expected.items())
+            and pending["approval"] == expected["approval_sha256"],
             "RECOVERY_PUBLICATION_MISMATCH",
         )
         return {
@@ -1039,8 +1066,14 @@ def main():
         print(json.dumps(result, indent=2))
     except (RefreshError, PublicationError, CandidateError, StorageError) as error:
         parser.exit(1, f"{error}\n")
-    except (OSError, ValueError, TypeError, KeyError):
-        parser.exit(1, "OPERATIONS_STORAGE_OR_STATE_INVALID\n")
+    except Exception as error:
+        if resource_exhausted(error):
+            code = "RESOURCE_EXHAUSTED"
+        elif isinstance(error, (OSError, ValueError, TypeError, KeyError)):
+            code = "OPERATIONS_STORAGE_OR_STATE_INVALID"
+        else:
+            code = "INTERNAL_ERROR"
+        parser.exit(1, f"{code}\n")
 
 
 if __name__ == "__main__":
