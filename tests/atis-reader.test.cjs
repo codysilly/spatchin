@@ -277,11 +277,11 @@ test('an expected runway list before a notice stays visible without importing no
  context.atisData={airports:{[station]:[q]},configured_airports:[station]};context.atisRetrieved=stamp(1);
  const html=vm.runInContext('atisBlock('+JSON.stringify(station)+')',context);
  assert.match(html,/class="atis-value">26L · 26R<\/div>/);
- assert.match(html,/class="atis-value"><span title="Aircraft-specific departure configuration; see full ATIS information" aria-label="Aircraft-specific departure configuration">08L · 08R<\/span><sup class="atis-state" aria-hidden="true">\*<\/sup><\/div>/);
+ assert.match(html,/class="atis-value"><span title="Aircraft-specific departure configuration; see full ATIS information" aria-label="08L · 08R — aircraft-specific departure configuration">08L · 08R<\/span><\/div>/);
  assert.equal(vm.runInContext('advertised('+JSON.stringify(text)+',"dep").length',context),0);
  }
- const stale=render([report('combined',60,'X','0553',text)]);assert.match(stale,/DEPARTING<span class="atis-state"> · STALE/);assert.match(stale,/Aircraft-specific; see full ATIS/);
+ const stale=render([report('combined',60,'X','0553',text)]);assert.match(stale,/DEPARTING<span class="atis-state"> · STALE/);assert.match(stale,/Aircraft-specific departure configuration; see full ATIS information/);
  for(const bad of ['NO JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT.','JETS DEPART RUNWAYS 8L AND 37 FOR NOISE ABATEMENT.','IF JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT.','NOTAMS... JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT.','JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT ONLY.']){
- const html=render([report('combined',5,'X','0553',bad)]);assert.doesNotMatch(html,/Aircraft-specific; see full ATIS/);assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
+ const html=render([report('combined',5,'X','0553',bad)]);assert.doesNotMatch(html,/Aircraft-specific departure configuration; see full ATIS information/);assert.match(html,/DEPARTING<span class="atis-state"> · UNAVAILABLE/);
  }
  });
