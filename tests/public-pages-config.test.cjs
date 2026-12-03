@@ -12,7 +12,8 @@ test('Jekyll publishes root dashboard while excluding synthetic/private staging 
  assert.doesNotMatch(config,/^include:/m);
 });
 test('public homepage shows full dashboard with owner-approved WIP banner',()=>{
- assert.match(homepage,/<div class="wip-banner" role="note">WORK IN PROGRESS<\/div>/);
+ assert.match(homepage,/<div class="wip-banner" role="note"><span>WORK IN PROGRESS<\/span><button type="button" data-wip-dismiss/);
+ assert.match(homepage,/aria-label="Dismiss work in progress banner"/);
  assert.match(homepage,/src="app\.js"/);
  assert.match(homepage,/src="scan\.js"/);
  assert.match(readFileSync('app.js','utf8'),/import\('\.\/notam-snapshots\.js'\)/);

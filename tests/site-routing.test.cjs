@@ -9,7 +9,7 @@ const css=readFileSync('charcoal-dashboard.css','utf8');
 const warning='WORK IN PROGRESS';
 test('public homepage is the real v0.9 dashboard, not the former holding page',()=>{
  assert.match(root,/<title>Spatchin v0\.9<\/title>/);
- assert.ok(root.includes('<div class="wip-banner" role="note">'+warning+'</div>'));
+ assert.ok(root.includes('<div class="wip-banner" role="note"><span>'+warning+'</span><button type="button" data-wip-dismiss'));
  assert.doesNotMatch(root,/Not cleared for takeoff|holding-banner|splash\.css/);
  assert.doesNotMatch(root,/<base href=/);
  for(const resource of ['styles.css','charcoal-dashboard.css','app.js','scan.js','assets/branding/paperplane-cyan-magenta-fade.svg'])assert.ok(root.includes('"'+resource+'"'),'missing '+resource);
@@ -23,7 +23,7 @@ test('offline dashboard remains equivalent, including approved Sources and versi
  assert.equal(local.replace('<base href="../">',''),root);
  assert.doesNotMatch(root,/class="source-limitations"|<summary>Data limitations<\/summary>/);
  assert.ok(root.includes('<a href="https://atis.info">atis.info</a>'));
- assert.ok(root.includes('<div class="wip-banner" role="note">'+warning+'</div>'));
+ assert.ok(root.includes('<div class="wip-banner" role="note"><span>'+warning+'</span><button type="button" data-wip-dismiss'));
  assert.match(readFileSync('docs/DASHBOARD.md','utf8'),/do not use it for real-world flight planning or navigation/);
  assert.match(css,/\.wip-banner\{[^}]*font:800 clamp\(16px,/);
  assert.match(css,/\.wip-banner\{[^}]*border-bottom:2px solid #ffb000/);

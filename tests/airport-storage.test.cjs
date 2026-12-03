@@ -52,7 +52,7 @@ test('new preferences take precedence and do not read or overwrite legacy or SCA
   const values = {[NEW]:'["JFK","ORD"]', [OLD]:'["LAX"]', 'spatchin-scan-v1':'{"keywords":"METAR"}'};
   const app = load(values);
   assert.deepEqual(app.airports(), ['JFK','ORD']);
-  assert.deepEqual(app.reads, [NEW]);
+  assert.deepEqual(app.reads, [NEW, 'spatchin-expanded-airports']);
   assert.deepEqual(app.writes, []);
   assert.deepEqual(Object.fromEntries(app.stored), values);
 });
@@ -145,4 +145,16 @@ test('airport ordering helpers normalize and move without storage or DOM side ef
  assert.equal(result.invalid,null);
  assert.deepEqual(app.airports(),['MEM','IND','OAK']);
  assert.deepEqual(app.writes,[]);
+});
+
+test('card expansion storage is independent, normalized and restricted to selected airports',()=>{
+ const key='spatchin-expanded-airports';
+ const app=load({[NEW]:'["MEM","ORD"]',[key]:'["ORD","ORD","LAX",null,"mem"]'});
+ assert.equal(app.run('JSON.stringify([...expandedAirports])'),'["ORD"]');
+ app.run('rememberCardState("MEM",true);rememberCardState("ORD",false);');
+ assert.equal(app.stored.get(key),'["MEM"]');
+ assert.equal(app.stored.get(NEW),'["MEM","ORD"]');
+ assert.deepEqual(app.writes,[key,key]);
+ for(const invalid of ['{broken','{}','null'])assert.equal(load({[key]:invalid}).run('expandedAirports.size'),0);
+ const denied=load({}, {unavailable:true});assert.doesNotThrow(()=>denied.run('rememberCardState("MEM",true)'));assert.equal(denied.run('expandedAirports.has("MEM")'),true);
 });

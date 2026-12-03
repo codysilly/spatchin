@@ -59,7 +59,7 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
  await context.route('**/data/notams.json*',route=>route.fulfill({json:{retrieved_utc:new Date(now).toISOString(),
   airports:{KMEM:{completeness:'UNKNOWN',notices:[]}}}}));
  try{
-  await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');await page.waitForFunction(()=>typeof render==='function');
+  await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["IND","OAK","LAX","JFK","ORD","SFO","MEM","DFW","ATL","BOS","MIA","PHX"]');});await page.goto(base+'/');await page.waitForFunction(()=>typeof render==='function');
   await page.waitForFunction(()=>typeof forecastTimeline!=='undefined'&&tafData?.tafs?.[0]?.fcsts?.length===5);
   const mem=page.locator('[data-airport="MEM"]');
   const disclosure=mem.locator('.runway-panel');
