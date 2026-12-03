@@ -147,11 +147,13 @@ test('TAF change groups start on indented lines without changing any tokens', ()
   });
   assert.ok(
     html
-      .replace(/<a[^>]*>|<\/a>/g, '')
+      .replace(/<a[^>]*>|<\/a>|<span[^>]*>|<\/span>/g, '')
       .includes(
         '<pre class="taf-raw" data-scan-flow>' + formatted.replace('TAF KMEM', 'TAF') + '</pre>',
       ),
   );
+  assert.equal((html.match(/class="taf-group taf-change"/g) || []).length, 3);
+  assert.equal((html.match(/class="taf-group"/g) || []).length, 1);
   assert.ok(!html.includes('TAF KMEM 250244Z 2503/2606 02009KT P6SM BKN040 PROB30'));
 });
 test('BECMG, BCMG, TEMPO, and PROB groups break at token boundaries', () => {
@@ -249,7 +251,7 @@ test('UI16 preserves amendments, corrections, station-only reports and source da
     const html = TafReader.render({ code: 'MEM', station: 'KMEM', report: record, now: NOW });
     const display = html
       .match(/<pre class="taf-raw" data-scan-flow>(.*?)<\/pre>/s)[1]
-      .replace(/<a[^>]*>|<\/a>/g, '');
+      .replace(/<a[^>]*>|<\/a>|<span[^>]*>|<\/span>/g, '');
     assert.equal(display, expected);
     assert.equal(record.rawTAF, raw);
     assert.match(html, /ids=KMEM&amp;metar=0&amp;taf=1/);
