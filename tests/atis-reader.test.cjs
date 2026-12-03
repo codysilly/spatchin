@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 
 const app=readFileSync('app.js','utf8');
-const advertisedStart=app.indexOf('function advertised(text,kind){');
+const advertisedStart=app.indexOf('function advertised(text,kind,qualified=false){');
 const atisEnd=app.indexOf('\nfunction tafBlock(code,',advertisedStart);
 const utcStart=app.indexOf('function utc(t){');
 const utcEnd=app.indexOf('\nconst flightCategories=',utcStart);
