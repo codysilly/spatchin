@@ -14,6 +14,7 @@ from pathlib import Path
 import tempfile
 
 from c070_notam_partition import load_registry
+from nms_refresh_contract import RefreshError
 
 
 class PublicationError(ValueError):
@@ -171,9 +172,12 @@ def build_candidate(candidate, registry, *, generated_utc, stale_after_hours=Non
     snapshot = project(
         candidate, registry, generated_utc=generated_utc, stale_after_hours=stale_after_hours
     )
-    body = (
-        json.dumps(snapshot, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
-    ).encode()
+    try:
+        body = (
+            json.dumps(snapshot, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
+        ).encode()
+    except (TypeError, ValueError, RecursionError):
+        raise RefreshError("CANDIDATE_SERIALIZATION_FAILED") from None
     return (
         snapshot,
         {

@@ -297,6 +297,20 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(stale["delta_candidate"]["audit"]["stale_ignored"], 1)
         self.assertEqual(len(stale["unresolved_records"]), len(first["unresolved_records"]))
 
+    def test_identical_off_catalog_replay_does_not_archive_a_conflict(self):
+        notice = feature("PRIVATE", "ZZZZ")
+        kwargs = {
+            "requested_since_utc": "2026-11-16T12:54:00Z",
+            "received_utc": "2026-11-16T13:00:00Z",
+            "preserve_non_c070_conflicts": True,
+        }
+        first = reconcile_delta(self.candidate(), envelope([notice]), **kwargs)
+        replay = reconcile_delta(first, envelope([notice, notice]), **kwargs)
+        self.assertEqual(replay["delta_candidate"]["audit"]["replayed"], 2)
+        self.assertEqual(replay["unresolved_records"], first["unresolved_records"])
+        self.assertNotIn("unresolved_revision_conflicts", replay)
+        self.assertEqual(replay["catalog"], first["catalog"])
+
     def test_automatic_private_conflict_requires_known_non_catalog_location(self):
         a = feature("PRIVATE", "ZZZZ")
         b = copy.deepcopy(a)

@@ -25,6 +25,7 @@ from nms_refresh_contract import (
     delta_request,
     content_request,
     instant,
+    resource_exhausted,
     stamp,
 )
 from nms_geojson_baseline import CandidateError, inspect_bytes, signature_report
@@ -118,13 +119,17 @@ class Store:
         except RefreshError:
             raise
         except sqlite3.OperationalError as error:
+            if resource_exhausted(error):
+                raise RefreshError("RESOURCE_EXHAUSTED") from None
             code = (
                 "BUSY"
                 if (getattr(error, "sqlite_errorcode", 0) & 255) in (5, 6)
                 else "HISTORY_OR_STORAGE_UNAVAILABLE"
             )
             raise RefreshError(code) from None
-        except Exception:
+        except Exception as error:
+            if resource_exhausted(error):
+                raise RefreshError("RESOURCE_EXHAUSTED") from None
             raise RefreshError("HISTORY_OR_STORAGE_UNAVAILABLE") from None
         finally:
             if db is not None:
@@ -156,7 +161,9 @@ class Store:
             yield db
         except RefreshError:
             raise
-        except Exception:
+        except Exception as error:
+            if resource_exhausted(error):
+                raise RefreshError("RESOURCE_EXHAUSTED") from None
             raise RefreshError("HISTORY_OR_STORAGE_UNAVAILABLE") from None
         finally:
             if db is not None:
@@ -209,7 +216,9 @@ class Store:
                 ):
                     raise ValueError()
             return state
-        except Exception:
+        except Exception as error:
+            if resource_exhausted(error):
+                raise RefreshError("RESOURCE_EXHAUSTED") from None
             raise RefreshError("HISTORY_OR_STORAGE_UNAVAILABLE") from None
 
     @staticmethod
@@ -443,6 +452,7 @@ class Store:
             self.save(db, state)
 
     def failed(self, db, attempt, code, now):
+        code = str(RefreshError(code))
         with self.transaction(db):
             state = self.load(db)
             if state["active"] != attempt:
@@ -451,7 +461,17 @@ class Store:
             state["active"] = None
             state.pop("production_active_attempt", None)
             state.pop("production_active_approval", None)
-            if code in ("DELTA_GAP", "CONFLICT", "CLOCK_ROLLBACK", "BASELINE_CUTOVER_REQUIRED"):
+            if code in (
+                "DELTA_GAP",
+                "CONFLICT",
+                "CLOCK_ROLLBACK",
+                "BASELINE_CUTOVER_REQUIRED",
+                "INVALID_CANDIDATE",
+                "CANDIDATE_SIZE_LIMIT",
+                "CANDIDATE_SERIALIZATION_FAILED",
+                "RESOURCE_EXHAUSTED",
+                "INTERNAL_ERROR",
+            ):
                 state["recovery"] = code
             self.save(db, state)
             last = db.execute("SELECT last_io FROM attempts WHERE id=?", (attempt,)).fetchone()[0]
@@ -481,7 +501,7 @@ def source_record(feature):
             raise ValueError()
         instant(record["lastUpdated"])
         return record
-    except Exception:
+    except (KeyError, TypeError, ValueError, RefreshError):
         raise RefreshError("INVALID_RECORD") from None
 
 

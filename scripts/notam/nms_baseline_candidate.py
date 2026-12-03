@@ -18,7 +18,7 @@ import json
 
 from c070_notam_partition import load_registry, load_versioned_registry
 from nms_refresh import encode, payload_features, source_record
-from nms_refresh_contract import RefreshError, instant, stamp
+from nms_refresh_contract import RefreshError, instant, resource_exhausted, stamp
 
 
 MAX_RECORDS = 100_000
@@ -33,6 +33,7 @@ class CandidateError(Exception):
             "INVALID_RECORD",
             "RECORD_LIMIT",
             "OUTPUT_LIMIT",
+            "CANDIDATE_SERIALIZATION_FAILED",
             "IDENTITY_CONFLICT",
             "CONFLICTING_UPDATE",
             "DELTA_GAP",
@@ -58,11 +59,15 @@ def _exact_strings(values):
     return list(values)
 
 
-def _size(value):
+def _candidate_bytes(value):
     try:
-        return len(encode(value))
-    except Exception:
-        raise CandidateError("INVALID_CANDIDATE") from None
+        return encode(value)
+    except (TypeError, ValueError, RecursionError):
+        raise CandidateError("CANDIDATE_SERIALIZATION_FAILED") from None
+
+
+def _size(value):
+    return len(_candidate_bytes(value))
 
 
 def _registry_indexes(registry):
@@ -330,11 +335,31 @@ def _delta_current(feature, record, airports, association_status, received):
 
 
 def _feature_key(feature):
-    return json.dumps(feature, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    try:
+        return json.dumps(feature, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        raise CandidateError("CANDIDATE_SERIALIZATION_FAILED") from None
 
 
 def _revision_key(record):
     return record["id"], instant(record["lastUpdated"])
+
+
+def _archived_revision(current):
+    if not isinstance(current, dict) or current.get("format") != "NMS_GEOJSON_DELTA":
+        raise CandidateError("INVALID_CANDIDATE")
+    try:
+        key = _revision_key(source_record(current.get("original_feature")))
+        updated = instant(_one(current.get("last_updated")))
+    except RefreshError:
+        raise CandidateError("INVALID_CANDIDATE") from None
+    if (
+        key != (current.get("source_identity"), updated)
+        or current.get("association_status") != "unresolved"
+        or current.get("airport_associations") != []
+    ):
+        raise CandidateError("INVALID_CANDIDATE")
+    return key
 
 
 def _private_conflict_skips(result, features, codes, received):
@@ -384,18 +409,22 @@ def _private_conflict_skips(result, features, codes, received):
     if not isinstance(archive, list):
         raise CandidateError("INVALID_CANDIDATE")
     for conflict in archive:
-        incoming = conflict["incoming"]
-        record = source_record(incoming["original_feature"])
-        group = groups.get(_revision_key(record))
+        if not isinstance(conflict, dict) or not isinstance(conflict.get("pair_sha256"), str):
+            raise CandidateError("INVALID_CANDIDATE")
+        incoming = conflict.get("incoming")
+        key = _archived_revision(incoming)
+        prior = conflict.get("prior")
+        if "prior" in conflict and _archived_revision(prior) != key:
+            raise CandidateError("INVALID_CANDIDATE")
+        group = groups.get(key)
         if group is None:
             continue
-        prior = conflict.get("prior")
         if prior is not None:
             remember(prior)
         # Old manual recovery entries store the first original in unresolved_records.
         if not any(
             hashlib.sha256(
-                encode([known["original_feature"], incoming["original_feature"]])
+                _candidate_bytes([known["original_feature"], incoming["original_feature"]])
             ).hexdigest()
             == conflict["pair_sha256"]
             for known in group["known"].values()
@@ -455,7 +484,7 @@ def _private_conflict_skips(result, features, codes, received):
             result.setdefault("unresolved_revision_conflicts", []).append(
                 {
                     "pair_sha256": hashlib.sha256(
-                        encode([anchor["original_feature"], current["original_feature"]])
+                        _candidate_bytes([anchor["original_feature"], current["original_feature"]])
                     ).hexdigest(),
                     "prior": copy.deepcopy(anchor),
                     "incoming": copy.deepcopy(current),
@@ -595,7 +624,7 @@ def reconcile_delta(
                             and previous["airport_associations"] == airports == []
                         ):
                             pair_sha = hashlib.sha256(
-                                encode([previous["original_feature"], feature])
+                                _candidate_bytes([previous["original_feature"], feature])
                             ).hexdigest()
                             # Retain the second original separately. Neither variant becomes
                             # the current revision for the catalog or the unresolved index.
@@ -830,8 +859,8 @@ def production_state_values(candidate, *, generated_utc):
         "baseline": True,
         "watermark": candidate["watermark"],
         "catalog": candidate["catalog"],
-        "published_b64": base64.b64encode(encode(snapshot)).decode(),
-        "production_candidate_b64": base64.b64encode(encode(candidate)).decode(),
+        "published_b64": base64.b64encode(_candidate_bytes(snapshot)).decode(),
+        "production_candidate_b64": base64.b64encode(_candidate_bytes(candidate)).decode(),
         "publication_candidate_status": "ACCEPTED_PRIVATE_NOT_PUBLISHED",
     }, len(snapshot["airports"])
 
@@ -847,7 +876,9 @@ def accept_production_candidate(
     if before_accept is not None:
         try:
             before_accept(base64.b64decode(values["published_b64"]))
-        except Exception:
+        except Exception as error:
+            if resource_exhausted(error):
+                raise RefreshError("RESOURCE_EXHAUSTED") from None
             raise CandidateError("LOCAL_FAILURE") from None
     with store.connect() as db, store.transaction(db):
         state = store.load(db)
