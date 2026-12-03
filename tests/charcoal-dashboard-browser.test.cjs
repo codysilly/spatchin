@@ -467,6 +467,7 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
    assert.equal(group.font,layout.font);
   }
   if(width===390)assert.ok(layout.wrapped,JSON.stringify(layout));
+  mkdirSync('screenshots',{recursive:true});
   await mem.locator('.taf').screenshot({path:'screenshots/taf-wrap-'+width+'.png'});
   assert.equal(await mem.locator('.weather-source,.weather-badge,.taf>strong,.metar-status,.taf-status,.report-fallback').count(),0);
   await page.locator('#scan-toggle').click();
