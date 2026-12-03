@@ -22,19 +22,41 @@
   --flight-ifr:#ff6b6b;
   --flight-lifr:#ff4fd8;
 }
-/* SPA-161: static aurora viewport background; component colors remain independent. */
-html{background:#000}
+/* SPA-162: Liquid Metal Aura. The base belongs to body, not the transparent stack.
+   The fixed stack is a stacking context; screen the group against body as well,
+   so its screen-blended children composite against the dark page backdrop. */
+html{background:#100e0b}
 body{
  min-height:100vh;
- background:
-  radial-gradient(ellipse 120% 80% at 70% 20%, rgba(255, 20, 147, 0.15), transparent 50%),
-  radial-gradient(ellipse 100% 60% at 30% 10%, rgba(0, 255, 255, 0.12), transparent 60%),
-  radial-gradient(ellipse 90% 70% at 50% 0%, rgba(138, 43, 226, 0.18), transparent 65%),
-  radial-gradient(ellipse 110% 50% at 80% 30%, rgba(255, 215, 0, 0.08), transparent 40%),
-  #000000;
- background-attachment:fixed;
+ background:#100e0b;
  color:var(--text);font:400 15px/1.35 var(--font-ui,"Overpass",sans-serif)
 }
+.aura-bg{
+ position:fixed;inset:0;overflow:hidden;min-height:100vh;
+ mix-blend-mode:screen;pointer-events:none;
+}
+.aura-bg>div{
+ position:absolute;inset:0;mix-blend-mode:screen;
+ transform:translateZ(0);will-change:transform;pointer-events:none;
+}
+.aura-layer-1{
+ background:radial-gradient(ellipse 55% 42% at 30% 52%, rgba(203,213,225,0.62) 0%, rgba(100,116,139,0.28) 42%, transparent 70%);
+ filter:blur(95px)
+}
+.aura-layer-2{
+ background:radial-gradient(ellipse 42% 58% at 68% 38%, rgba(148,163,184,0.58) 0%, rgba(71,85,105,0.22) 45%, transparent 72%);
+ filter:blur(115px)
+}
+.aura-layer-3{
+ background:radial-gradient(ellipse 30% 28% at 52% 70%, rgba(241,245,249,0.30) 0%, transparent 65%);
+ filter:blur(75px)
+}
+@media(min-width:761px){
+ .aura-layer-1{filter:blur(137px)}
+ .aura-layer-2{filter:blur(166px)}
+ .aura-layer-3{filter:blur(108px)}
+}
+.dashboard-content{position:relative;z-index:1;min-height:100vh}
 header,.airport,.atis,.atis-box,.notam-summary,.notam-detail-row>td,
 .notam-reader,.scan-toolbar,.dashboard-controls .scan-toolbar,.notice,.sources,
 input,select,button{border-radius:0!important;box-shadow:none!important;background-image:none!important}
