@@ -184,7 +184,7 @@ function runwayRow(code,id,wind){
  const bearing=runwayHeading(code,id);
  const displayedBearing=runwayData?.heading_reference==='MAGNETIC'?runwayData.airports?.[code]?.find(x=>x.id===id)?.magnetic_heading:bearing;
  const primary=RunwayWind.values(wind,bearing);
- return `<tr class="runway-row"><td title="${runwayBearingLabel(code)}: ${Number.isFinite(displayedBearing)?displayedBearing+"°":"unavailable"}">${esc(id)}</td><td>${primary[0]}</td><td>${primary[1]}</td>${readerStatus}</tr>`;
+ return `<tr class="runway-row" data-runway-end="${esc(id)}"><td title="${runwayBearingLabel(code)}: ${Number.isFinite(displayedBearing)?displayedBearing+"°":"unavailable"}">${esc(id)}</td><td>${primary[0]}</td><td>${primary[1]}</td>${readerStatus}</tr>`;
 }
 // Conservative extraction: only explicit approach/departure clauses, never generic runway mentions.
 function advertised(text,kind,qualified=false){
@@ -387,6 +387,13 @@ function forecastWindCode(w){
  const direction=w.speed===0?'000':w.variable||!Number.isFinite(w.direction)?'VRB':digits(w.direction===0?360:w.direction,3);
  return direction+digits(w.speed,2)+(Number.isFinite(w.gust)&&w.gust>0?'G'+digits(w.gust,2):'')+'KT';
 }
+function forecastWarnings(code,model){
+ const notes=(model.state?.notes||[]).filter(note=>!note.endsWith(' other weather; no alternate wind specified'));
+ if(model.state?.wind?.variable)notes.push('Variable wind; verify runway components');
+ const bearing=runwayBasis(code).startsWith('Wind components unavailable')?runwayBasis(code):'';
+ if(model.forecast&&bearing)notes.push(bearing);
+ return [...new Set(notes)].map(note=>'<div class="forecast-warning" role="status">'+esc(note)+'</div>').join('');
+}
 function timeControl(code,m,model){
  if(!model.available)return '';
  const current=m?.wind&&Number.isFinite(m.wind.speed)?'Current • '+forecastWindCode(m.wind):'Current';
@@ -396,15 +403,33 @@ function timeControl(code,m,model){
   const label=[group.prefix,forecastTimeline.rangeLabel(group)].filter(Boolean).join(' ')+' • '+wind;
   options.push('<option value="'+esc(group.key)+'"'+(group===model.chosen?' selected':'')+'>'+esc(label)+'</option>');
  }
- const notes=(model.state?.notes||[]).filter(note=>!note.endsWith(' other weather; no alternate wind specified'));
- if(model.state?.wind?.variable)notes.push('Variable wind; verify runway components');
- const bearing=runwayBasis(code).startsWith('Wind components unavailable')?runwayBasis(code):'';
- if(model.forecast&&bearing)notes.push(bearing);
- const warnings=[...new Set(notes)].map(note=>'<div class="forecast-warning" role="status">'+esc(note)+'</div>').join('');
- return '<div class="forecast-controls" data-forecast-controls="'+esc(code)+'"><select id="forecast-group-'+esc(code)+'" data-forecast-group="'+esc(code)+'" aria-label="'+esc(code)+' forecast group (UTC)"'+(model.forecast?' class="forecast-selection"':'')+'>'+options.join('')+'</select>'+warnings+'</div>';
+ return '<div class="forecast-controls" data-forecast-controls="'+esc(code)+'"><select id="forecast-group-'+esc(code)+'" data-forecast-group="'+esc(code)+'" aria-label="'+esc(code)+' forecast group (UTC)"'+(model.forecast?' class="forecast-selection"':'')+'>'+options.join('')+'</select>'+forecastWarnings(code,model)+'</div>';
 }
 
 const observedSelection=new Map();
+function updateForecastSelection(selector){
+ const code=selector.dataset.forecastGroup;
+ if(selector.value)observedSelection.set(code,selector.value);
+ else observedSelection.delete(code);
+ const metar=metars[code],model=forecastModel(code,metar);
+ const controls=selector.parentElement;
+ const table=selector.closest('[data-runway-panel]').querySelector('.rw-table');
+ // Keep the dropdown and airport layout in place during changes.
+ if(model.available){
+  selector.value=model.chosen?.key||'';
+  selector.classList.toggle('forecast-selection',model.forecast);
+  controls.querySelectorAll('.forecast-warning').forEach(warning=>warning.remove());
+  selector.insertAdjacentHTML('afterend',forecastWarnings(code,model));
+ }else controls.remove();
+ if(!table)return;
+ table.classList.toggle('forecast-table',model.forecast);
+ const wind=model.forecast?model.state?.wind:metar?.wind;
+ table.querySelectorAll('[data-runway-end]').forEach(row=>{
+  const [headTail,cross]=RunwayWind.values(wind,runwayHeading(code,row.dataset.runwayEnd));
+  row.cells[1].innerHTML=headTail;
+  row.cells[2].innerHTML=cross;
+ });
+}
 // Build one airport card from explicit inputs and existing section renderers.
 function airportCardMarkup(code,{airportCount,airportInfo,metars,ends,forecastModel,metarFeedError,categoryMarkup,esc,diagramHeader,metarBadge,metarStatus,tafBlock,atisBlock,reader,icao,timeControl,runwayRow,notamTransportBlock,runwayBasis=()=>'',weatherReload=()=>'',atisFeedError=false}){
  const a=airportInfo[code],m=metars[code],r=ends(code),model=forecastModel(code,m),w=model.forecast?model.state?.wind:m?.wind;
@@ -489,12 +514,7 @@ function render(){cancelAirportDrag?.();const reloadFocus=document.activeElement
   setOpen(!cardsClosed.has(el.dataset.airportCollapse));
   el.addEventListener('click',()=>setOpen(content.hidden));
  });
- document.querySelectorAll('[data-forecast-group]').forEach(el=>el.addEventListener('change',()=>{
-  const code=el.dataset.forecastGroup;
-  if(el.value)observedSelection.set(code,el.value);
-  else observedSelection.delete(code);
-  render();
- }));
+ document.querySelectorAll('[data-forecast-group]').forEach(el=>el.addEventListener('change',()=>updateForecastSelection(el)));
  document.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{const index=airports.indexOf(b.dataset.remove);airports=airports.filter(x=>x!==b.dataset.remove);save();render();const next=airports[Math.min(index,airports.length-1)];([...document.querySelectorAll('[data-remove]')].find(el=>el.dataset.remove===next)||document.getElementById('iata'))?.focus();}));reader?.after();
  document.querySelectorAll('[data-notam-reload]').forEach(b=>b.addEventListener('click',()=>notamSnapshots?.refresh()));
  document.querySelectorAll('[data-weather-reload]').forEach(b=>b.addEventListener('click',()=>{

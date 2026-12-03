@@ -16,6 +16,12 @@ before(async()=>{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true});
 });
 after(async()=>{await browser?.close();server?.kill();});
+async function selectorPosition(selector){
+ return selector.evaluate(async el=>{
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  return {scrollY:window.scrollY,top:el.getBoundingClientRect().top};
+ });
+}
 for(const width of [1440,390])test('forecast UTC controls, source and runway components at '+width+'px',async()=>{
  const now=Date.now(),HOUR=3600000;
  const issued=now-HOUR,from=now-3*HOUR,to=now+22*HOUR;
@@ -31,8 +37,8 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
    {timeFrom:epoch(probAt),timeTo:epoch(probAt+2*HOUR),fcstChange:'PROB',probability:30,wdir:160,wspd:16,wgst:26},
    {timeFrom:epoch(weatherAt),timeTo:epoch(weatherAt+2*HOUR),fcstChange:'PROB',probability:30},
   ]};
- const context=await browser.newContext({viewport:{width,height:1000}});
- await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","IND"]'));
+ const context=await browser.newContext({viewport:{width,height:620}});
+ await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["IND","OAK","LAX","JFK","ORD","SFO","MEM","DFW","ATL","BOS","MIA","PHX"]'));
  const page=await context.newPage(),errors=[],external=[];
  page.on('pageerror',error=>errors.push(error.message));
  await context.route('**/*',route=>{
@@ -53,7 +59,7 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
  await context.route('**/data/notams.json*',route=>route.fulfill({json:{retrieved_utc:new Date(now).toISOString(),
   airports:{KMEM:{completeness:'UNKNOWN',notices:[]}}}}));
  try{
-  await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');
+  await installDashboardProbe(page,base);await page.goto(base+'/');await page.waitForFunction(()=>typeof render==='function');
   await page.waitForFunction(()=>typeof forecastTimeline!=='undefined'&&tafData?.tafs?.[0]?.fcsts?.length===5);
   const mem=page.locator('[data-airport="MEM"]');
   const disclosure=mem.locator('.runway-panel');
@@ -80,14 +86,20 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   assert.equal(await summary.locator('input[type=range],output,button').count(),0);
   mkdirSync('screenshots',{recursive:true});
   await summary.screenshot({path:'screenshots/pass8-forecast-current-'+width+'.png'});
+  await selector.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const forecastPosition=await selectorPosition(selector);
+  assert.ok(forecastPosition.scrollY>0,'test starts below the top of the page');
   await selector.selectOption({index:1});
+  assert.deepEqual(await selectorPosition(selector),forecastPosition,'forecast selection keeps the page still');
   assert.equal(await mem.locator('.forecast-table').count(),1);
   assert.equal(await disclosure.getAttribute('open'),'');
   assert.deepEqual(await mem.locator('.rw-table th').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),Array(4).fill('rgb(230, 230, 225)'));
   assert.notEqual(await mem.locator('.runway-row').first().locator('td').nth(1).innerText(),observed);
   assert.equal(await summary.locator('.forecast-warning').count(),0);
   await summary.screenshot({path:'screenshots/pass8-forecast-'+width+'.png'});
+  const beforeWarnings=await selectorPosition(selector);
   await selector.selectOption({index:2});
+  assert.deepEqual(await selectorPosition(selector),beforeWarnings,'forecast warnings keep the selector in place');
   assert.match(await summary.innerText(),/TEMPO.*alternate wind may occur/);
   assert.match(await summary.innerText(),/PROB 30%.*alternate wind may occur/);
   const prevailing=await mem.locator('.runway-row td:nth-child(2),.runway-row td:nth-child(3)').allTextContents();
@@ -109,7 +121,11 @@ for(const width of [1440,390])test('forecast UTC controls, source and runway com
   await page.evaluate(()=>render());assert.equal(await disclosure.getAttribute('open'),null);
   await disclosure.locator('summary').click();assert.equal(await disclosure.getAttribute('open'),'');
   assert.equal(await selector.inputValue(),selection);
-  await selector.focus();await selector.press('Home');
+  await selector.evaluate(el=>el.scrollIntoView({block:'center'}));
+  await selector.focus();
+  const currentPosition=await selectorPosition(selector);
+  await selector.press('Home');
+  assert.deepEqual(await selectorPosition(selector),currentPosition,'Current keeps the page still');
   assert.equal(await selector.inputValue(),'');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'forecast-group-MEM');
   assert.equal(await mem.locator('.forecast-table').count(),0);
