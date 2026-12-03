@@ -904,3 +904,14 @@ for(const width of [1440,390])test('ONT qualified ATIS departure remains explici
  await context.route('**/data/atis.json?*',r=>r.fulfill({json:{retrieved_utc:now,configured_airports:['KONT'],airports:{KONT:[{airport:'KONT',type:'combined',code:'X',time:'0553',updatedAt:now,datis:'SYNTHETIC ATIS. ILS AND VIS APR IN USE, RY26L & RY26R. JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT. NOTAMS... DEPG RWY 27.'}]}}}));
  try{await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');const panel=page.locator('[data-airport="ONT"] .atis');await panel.locator('.atis-value').first().filter({hasText:'26L · 26R'}).waitFor();assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26L · 26R','08L · 08R']);assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));await panel.locator('summary').click();assert.match(await panel.locator('.atis-raw').innerText(),/FOR NOISE ABATEMENT/);assert.deepEqual(errors,[]);mkdirSync('screenshots',{recursive:true});await panel.screenshot({path:'screenshots/ont-qualified-atis-'+width+'.png'});}finally{await context.close();}
 });
+
+for(const width of [1440,390])test('compound ATIS approach mode preserves MEM runway lists at '+width+'px',async()=>{
+ const context=await browser.newContext({viewport:{width,height:1000}});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+ await context.addInitScript(()=>{localStorage.setItem('spatchin-airports','["MEM"]');localStorage.setItem('spatchin-expanded-airports','["MEM"]');});
+ const now=new Date().toISOString();
+ const raw='SYNTHETIC ATIS. ILS APCH IN USE RY 18L, 18R, SIMUL APCHS IN USE. SIMUL DEPS IN USE RY 18R 18C 18L. NOTICE TO AIRMEN. RWY 9, 27 CLSD.';
+ await context.route('**/data/atis.json?*',r=>r.fulfill({json:{retrieved_utc:now,configured_airports:['KMEM'],airports:{KMEM:[{airport:'KMEM',type:'combined',code:'X',time:'1654',updatedAt:now,datis:raw}]}}}));
+ try{await page.goto(base+'/');const panel=page.locator('[data-airport="MEM"] .atis');await panel.locator('.atis-value').first().filter({hasText:'18L · 18R'}).waitFor();assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['18L · 18R','18R · 18C · 18L']);assert.doesNotMatch(await panel.locator('.atis-runways').innerText(),/UNAVAILABLE/);assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));await panel.locator('summary').click();assert.equal(await panel.locator('.atis-raw').innerText(),raw);assert.deepEqual(errors,[]);mkdirSync('screenshots',{recursive:true});await panel.screenshot({path:'screenshots/mem-compound-atis-'+width+'.png'});}finally{await context.close();}
+});
