@@ -126,7 +126,7 @@ test('KMEM observation loads through refresh and renders on the MEM card',async(
   assert.equal(await card.locator('.metar-panel a.report-source').getAttribute('href'),
     'https://aviationweather.gov/data/metar/?ids=KMEM');
   assert.equal(await card.locator('.metar-raw a.report-source').textContent(),'METAR');
-  await card.locator('[data-airport-collapse]').click();
+  if(await card.locator('[data-airport-collapse]').getAttribute('aria-expanded')==='true')await card.locator('[data-airport-collapse]').click();
   assert.equal(await card.locator('.airport-content').isHidden(),true);
   await search('SPECI OFFLINE TEST');
   assert.equal(await page.locator('#scan-count').textContent(),'0 / 1 matches');
@@ -198,7 +198,7 @@ test('airport, METAR, ATIS and runway behavior survives highlights and data refr
   const baseline = await dashboard();
   await search('ORD, METAR, ATIS, 04L');await page.waitForFunction(()=>document.querySelectorAll('#cards mark').length>10);
   assert.deepEqual(await dashboard(),baseline,'Highlighting preserves dashboard text and runway values');
-  await page.locator('[data-airport="ORD"] .atis-full > summary').click();assert.equal(await page.locator('[data-airport="ORD"] .atis-full').getAttribute('open'),'');
+  if(await page.locator('[data-airport="ORD"] .airport-collapse').getAttribute('aria-expanded')==='false')await page.locator('[data-airport="ORD"] .airport-collapse').click();await page.locator('[data-airport="ORD"] .atis-full > summary').click();assert.equal(await page.locator('[data-airport="ORD"] .atis-full').getAttribute('open'),'');
   await page.locator('#iata').fill('ATL');await page.locator('#add-form button').click();await page.waitForFunction(()=>document.querySelectorAll('.airport').length===4);
   await page.locator('[data-remove="ATL"]').click();
   await page.evaluate(()=>Promise.all([refresh(),refreshAtis(),refreshRunways()]));
@@ -258,7 +258,7 @@ test('collapse preserves highlights, selected match, preferences and dashboard c
   await page.locator('#scan-toggle').click();
   assert.equal(await page.locator('#fixture mark').count(),2);
   assert.equal(await page.locator('#fixture mark.scan-current').evaluate(el=>el===window.selectedScanMark),true);
-  await page.locator('[data-airport="ORD"] .atis-full > summary').click();assert.equal(await page.locator('[data-airport="ORD"] .atis-full').getAttribute('open'),'');
+  if(await page.locator('[data-airport="ORD"] .airport-collapse').getAttribute('aria-expanded')==='false')await page.locator('[data-airport="ORD"] .airport-collapse').click();await page.locator('[data-airport="ORD"] .atis-full > summary').click();assert.equal(await page.locator('[data-airport="ORD"] .atis-full').getAttribute('open'),'');
   await page.locator('#scan-toggle').click();
   assert.equal(await page.locator('#scan-count').textContent(),'1 / 2 matches');
   await page.locator('#scan-next').click();assert.equal(await page.locator('#scan-count').textContent(),'2 / 2 matches');

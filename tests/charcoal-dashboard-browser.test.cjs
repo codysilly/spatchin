@@ -41,7 +41,7 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   ]}}
  }}));
  try{
-  await page.goto(base+'/dashboard/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');
   await page.waitForFunction(()=>document.querySelector('[data-airport="MEM"] .category-vfr'));
   assert.equal(await page.locator('.airport').count(),3);
   assert.equal(await page.locator('[data-airport="MEM"] .airport-category-tooltip').textContent(),'VFR');
@@ -209,7 +209,7 @@ test('airport order persists through keyboard and pointer dragging',async()=>{
  await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
  await context.addInitScript(()=>{if(localStorage.getItem('spatchin-airports')===null)localStorage.setItem('spatchin-airports','["MEM","IND","OAK"]');});
  try{
-  await page.goto(base+'/dashboard/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');
   await page.waitForSelector('.airport-head[data-airport-drag]',{state:'visible'});
   await page.waitForLoadState('networkidle');
   const order=()=>page.locator('.airport').evaluateAll(els=>els.map(el=>el.dataset.airport));
@@ -283,7 +283,7 @@ test('touch pointer drag reorders a single-column mobile dashboard',async()=>{
  await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["IND","OAK"]'));
  try{
-  await page.goto(base+'/dashboard/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');
   await page.waitForSelector('.airport-head[data-airport-drag]',{state:'visible'});
   await page.waitForLoadState('networkidle');
   const src=await page.locator('[data-airport="IND"] .icao').boundingBox();
@@ -333,7 +333,7 @@ for(const width of [1440,390])test('ATIS coverage states render at '+width+'px',
   airports:{KMEM:[{airport:'KMEM',type:'arr',code:'A',time:'1200',updatedAt:now,datis:'ARR EXP RWY 18R. SYNTHETIC ATIS'}]}
  }}));
  try{
-  await page.goto(base+'/dashboard/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');
   await page.waitForFunction(()=>document.querySelector('[data-airport="MEM"] .atis-label')?.textContent==='LANDING');
   const label=(code,index)=>page.locator('[data-airport="'+code+'"] .atis-label').nth(index).innerText();
   assert.equal(await label('MEM',0),'LANDING');
@@ -372,7 +372,7 @@ for(const width of [1440,390])test('current diagram links on the production root
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","ORD","LAX","JFK"]'));
  await page.clock.setFixedTime(new Date(index.effective_from_utc));
  try{
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   for(const code of ['MEM','ORD','LAX','JFK']){
    const expected='https://aeronav.faa.gov/d-tpp/'+index.cycle+'/'+index.airports[code].pdf_name;
    const card=page.locator('[data-airport="'+code+'"]');
@@ -422,7 +422,7 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
  await context.route('**/data/atis.json?*',r=>r.fulfill({json:{retrieved_utc:stamp,configured_airports:['KMEM'],airports:{KMEM:[{type:'combined',code:'R',time:'0754',updatedAt:stamp,datis:'SYNTHETIC ATIS. LANDING RWY 36C. DEP EXP RWYS 36L 36C 36R.'}]}}}));
  await context.route('**/data/notams.json*',r=>r.fulfill({json:{retrieved_utc:stamp,airports:{KMEM:{completeness:'UNKNOWN',notices:[]}}}}));
  try{
-  await page.goto(base+'/dashboard/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');
   const mem=page.locator('[data-airport="MEM"]');
   await mem.locator('.metar-raw a').waitFor();await mem.locator('.taf-raw a').waitFor();
   await page.waitForFunction(()=>document.querySelector('.atis-value')?.textContent==='36C');
@@ -463,7 +463,7 @@ for(const width of [1440,390])test('explicit MEM visual approach configuration r
   airports:{KMEM:[{airport:'KMEM',type:'combined',code:'O',time:'0054',updatedAt:now,datis:'SYNTHETIC ATIS. SIMUL VISUAL APCHS IN USE RY 18L, 18R. SIMUL DEPS IN USE RY 18R 18C 18L. RWY 27 CONDITION CODES 5 5 5.'}]}
  }}));
  try{
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   const panel=page.locator('[data-airport="MEM"] .atis');
   await page.waitForFunction(()=>document.querySelector('[data-airport="MEM"] .atis-value')?.textContent==='18L · 18R');
   assert.deepEqual(await panel.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
@@ -497,7 +497,7 @@ for(const width of [1440,390])test('ATL split ATIS runway lists render on the pr
   ]}
  }}));
  try{
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   const panel=page.locator('[data-airport="ATL"] .atis');
   await page.waitForFunction(()=>document.querySelector('[data-airport="ATL"] .atis-value')?.textContent==='26R · 27L · 28');
   assert.deepEqual(await panel.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
@@ -570,7 +570,7 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
  }
  page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   const mem=page.locator('[data-airport="MEM"]'),ord=page.locator('[data-airport="ORD"]');
   const reload=kind=>mem.locator('[data-weather-reload="'+kind+'"]');
   const raw=(card,kind)=>card.locator('.'+kind+'-raw');
@@ -710,7 +710,7 @@ test('independent airport columns preserve order, disclosure, SCAN and reorderin
  };
  const unchanged=(before,after,codes)=>codes.forEach(code=>assert.ok(Math.abs(before[code].top-after[code].top)<1,code+' moved across columns'));
  try{
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   await card('JFK').locator('.metar-raw').filter({hasText:'UI13-JFK-ONLY'}).waitFor();
   await page.waitForLoadState('networkidle');
   assert.deepEqual(await order(),initial);
@@ -820,7 +820,7 @@ test('airport grid remains usable without ResizeObserver',async()=>{
  await context.addInitScript(()=>{delete window.ResizeObserver;localStorage.setItem('spatchin-airports','["ORD","JFK","DTW","MEM"]');});
  await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
  try{
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   await page.locator('[data-airport="MEM"] .airport-head').waitFor();
   assert.equal(await page.locator('#cards').getAttribute('data-masonry'),null);
   assert.equal(await page.locator('#cards > .airport').count(),4);
@@ -840,7 +840,7 @@ test('UI14 ghost is excluded from SCAN, requests and render state',async()=>{
  const {installDashboardProbe}=require('./dashboard-module-support.cjs');
  await installDashboardProbe(page,base);
  try{
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   const card=page.locator('#cards > [data-airport="MEM"]');
   await card.waitFor();
   await page.waitForLoadState('networkidle');
@@ -902,5 +902,5 @@ for(const width of [1440,390])test('ONT qualified ATIS departure remains explici
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["ONT"]'));
  const now=new Date().toISOString();
  await context.route('**/data/atis.json?*',r=>r.fulfill({json:{retrieved_utc:now,configured_airports:['KONT'],airports:{KONT:[{airport:'KONT',type:'combined',code:'X',time:'0553',updatedAt:now,datis:'SYNTHETIC ATIS. ILS AND VIS APR IN USE, RY26L & RY26R. JETS DEPART RUNWAYS 8L AND 8R FOR NOISE ABATEMENT. NOTAMS... DEPG RWY 27.'}]}}}));
- try{await page.goto(base+'/');const panel=page.locator('[data-airport="ONT"] .atis');await panel.locator('.atis-value').first().filter({hasText:'26L · 26R'}).waitFor();assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26L · 26R','08L · 08R']);assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));await panel.locator('summary').click();assert.match(await panel.locator('.atis-raw').innerText(),/FOR NOISE ABATEMENT/);assert.deepEqual(errors,[]);mkdirSync('screenshots',{recursive:true});await panel.screenshot({path:'screenshots/ont-qualified-atis-'+width+'.png'});}finally{await context.close();}
+ try{await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');const panel=page.locator('[data-airport="ONT"] .atis');await panel.locator('.atis-value').first().filter({hasText:'26L · 26R'}).waitFor();assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26L · 26R','08L · 08R']);assert.ok(await panel.evaluate(el=>el.scrollWidth-el.clientWidth<=1));await panel.locator('summary').click();assert.match(await panel.locator('.atis-raw').innerText(),/FOR NOISE ABATEMENT/);assert.deepEqual(errors,[]);mkdirSync('screenshots',{recursive:true});await panel.screenshot({path:'screenshots/ont-qualified-atis-'+width+'.png'});}finally{await context.close();}
 });

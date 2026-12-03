@@ -35,7 +35,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","IND","OAK"]'));
  try{
-  await page.goto(origin+'/dashboard/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+'/dashboard/');
   await page.waitForSelector('[data-airport="MEM"] .metar-panel');
   await page.locator('#runway-toggle-MEM').click();
   await page.waitForSelector('[data-airport="MEM"] .runway-row td');

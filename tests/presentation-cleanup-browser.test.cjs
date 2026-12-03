@@ -11,8 +11,9 @@ async function localPage(width){const context=await browser.newContext({viewport
 for(const width of [1440,390])test(`verified muted AWC source links, footer removal/focus and empty preference at ${width}px`,async()=>{
  const {context,page,external,errors}=await localPage(width);
  try{
-  await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport&&!notamTransport.refreshing);
+  await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport&&!notamTransport.refreshing);
   await page.evaluate(()=>{airports=['MEM','ORD','LAX','JFK','IND'];save();render();});
+  for(const toggle of await page.locator('.airport-collapse[aria-expanded="false"]').all())await toggle.click();
   for(const [code,station] of [['MEM','KMEM'],['ORD','KORD'],['LAX','KLAX'],['JFK','KJFK'],['IND','KIND']]){
    const card=page.locator(`[data-airport="${code}"]`),badge=card.locator('.metar-panel a.report-source');
    assert.equal(await badge.getAttribute('href'),`https://aviationweather.gov/data/metar/?ids=${station}`);assert.equal(await badge.getAttribute('target'),'_blank');assert.equal(await badge.getAttribute('rel'),'noopener noreferrer');assert.match(await badge.getAttribute('aria-label'),new RegExp(`${station}.*new tab`));
@@ -42,7 +43,7 @@ for(const width of [1440,390])test(`LOCAL_FORMAT-only DOM and SCAN retain all un
  ]}}};
  await context.route('**/data/notams.json',r=>r.fulfill({json:data}));
  try{
-  await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
+  await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const before=await page.evaluate(()=>JSON.stringify(notamTransport.snapshot));
   await page.locator('#runway-toggle-MEM').click();
   const a=page.locator('[data-reader-open="KMEM-18R"]'),b=page.locator('[data-reader-open="KMEM-36L"]');assert.equal(await a.innerText(),'NOTAMs (4)');assert.match(await a.getAttribute('aria-label'),/NOTAMs \(4\).*18R.*KMEM/);

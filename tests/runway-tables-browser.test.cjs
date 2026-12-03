@@ -14,12 +14,14 @@ test('catalog additions enforce 30 total; removable MEM and deliberate empty sta
  await context.route('**/data/metars.json*',r=>r.fulfill({json:{updated_utc:new Date().toISOString(),metars:[{icaoId:'KIND',obsTime:observed,wdir:180,wspd:8,fltCat:'VFR',rawOb:'KIND SYNTHETIC OFFLINE METAR'}]}}));
  page.on('dialog',async d=>{dialogs.push(d.message());await d.dismiss();});
  try{
-  await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>typeof AirportCatalog!=='undefined');
+  await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>typeof AirportCatalog!=='undefined');
   assert.equal(await page.locator('#airport-options option').count(),130);
   await page.fill('#iata','ZZZ');await page.locator('#add-form button').click();assert.match(dialogs.pop(),/approved C070 catalog/);
   await page.fill('#iata','IND');await page.locator('#add-form button').click();assert.deepEqual(await page.evaluate(()=>airports),['MEM','IND']);
   assert.equal(await page.evaluate(()=>icao('IND')),'KIND');
   const ind=page.locator('[data-airport="IND"]');
+  assert.equal(await ind.locator('.airport-collapse').getAttribute('aria-expanded'),'false');
+  await ind.locator('.airport-collapse').click();
   await ind.locator('.metar-raw').filter({hasText:'SYNTHETIC OFFLINE METAR'}).waitFor();
   assert.equal(await ind.locator('.metar-status').count(),0);
   assert.match(await ind.locator('.name').innerText(),/INDIANAPOLIS/);
@@ -48,7 +50,7 @@ for(const width of [1440,390])test(`inline rows, keyboard, exact text, SCAN, ind
  await context.route('**/data/tafs.json*',r=>r.fulfill({status:404,body:''}));
  page.on('pageerror',e=>errors.push(e.message));
  try{
-  await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
+  await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const all=page.locator('#airport-notams-KMEM');
   assert.equal(await all.locator('.notam-title').textContent(),'NOTAM');assert.equal(await all.getAttribute('open'),null);
   await page.locator('#runway-toggle-MEM').click();
