@@ -56,7 +56,7 @@ test('UI15 fits actual METAR groups at three card widths, preserves raw data and
  page.on('pageerror',e=>errors.push(e.message));
  try{
   await installDashboardProbe(page,base);
-  await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
   await page.waitForFunction(()=>typeof refresh==='function'&&metars.MEM?.raw);
   const card=page.locator('[data-airport="MEM"]'),body=card.locator('.metar-body');
   await page.evaluate(()=>{const banner=document.createElement('p');banner.textContent='SYNTHETIC UI15 TEST — NOT LIVE WEATHER';document.querySelector('header').after(banner);const cards=document.getElementById('cards');cards.style.gridTemplateColumns='minmax(0,1fr)';});

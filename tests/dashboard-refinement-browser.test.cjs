@@ -21,7 +21,7 @@ for(const width of [1440,390])test(`bounded panels, lower SCAN targets, diagram 
  let failed=false;
  await context.route('**/data/notams.json',r=>failed?r.fulfill({status:503,body:'suppressed upstream body'}):r.fulfill({json:{retrieved_utc:'2020-01-01T00:00:00Z',airports:{KMEM:{completeness:'UNKNOWN',warning,notices:[...notices,{number:'12/1',text:'SYNTHETIC RWY 18R independent disclosure'}]},KLAX:{completeness:'UNKNOWN',notices:[]}}}}));
  try{
-  await installDashboardProbe(page,base);await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
+  await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const link=page.locator('[data-airport="MEM"] .airport-head a[href="'+diagramURL('MEM')+'"]');
   await link.waitFor({state:'visible'});assert.equal(await page.locator('[data-airport="MEM"] .airport-head a').count(),1);
   assert.equal(await link.getAttribute('href'),diagramURL('MEM'));

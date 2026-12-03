@@ -50,7 +50,7 @@ test('accepted and deployed synthetic NMS bytes reach the root dashboard and SCA
         return route.continue();
       });
       try {
-        await page.goto(url);
+        await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(url);
         const summary = page.locator('#coverage-KMEM');
         await summary.locator('.notam-meta').filter({hasText:'RETRIEVED 1303Z'}).waitFor();
         const header=summary.locator('summary');

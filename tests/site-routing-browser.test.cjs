@@ -24,15 +24,15 @@ for(const width of [1440,390])test('public homepage serves live WIP UI '+width+'
  });
  try{
   const tafResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/data/tafs.json');
-  await page.goto(origin+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+'/');
   await page.waitForSelector('[data-airport="MEM"] .metar-panel');
   await tafResponse;
   await page.waitForFunction(()=>document.querySelectorAll('[data-airport="MEM"] .runway-row').length===8);
-  assert.equal((await page.locator('.wip-banner').innerText()).trim(),'WORK IN PROGRESS');
+  assert.equal((await page.locator('.wip-banner > span').innerText()).trim(),'WORK IN PROGRESS');
   assert.equal(await page.locator('.wip-banner').getAttribute('role'),'note');
   const banner=await page.locator('.wip-banner').evaluate(el=>({size:parseFloat(getComputedStyle(el).fontSize),height:el.getBoundingClientRect().height}));
   assert.ok(banner.size>=16);
-  assert.ok(banner.height>=48);
+  assert.ok(banner.height>=100);
   assert.equal(await page.locator('.brand-wordmark').innerText(),'SPATCHIN');
   assert.equal(await page.locator('#scan-toggle').count(),1);
   assert.equal(await page.locator('#iata').count(),1);
@@ -62,7 +62,7 @@ test('synthetic preview loads current stylesheet without external requests',asyn
  });
  try{
   const stylesheet=page.waitForResponse(response=>new URL(response.url()).pathname==='/charcoal-dashboard.css');
-  await page.goto(origin+'/preview/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+'/preview/');
   assert.equal((await stylesheet).status(),200);
   await page.waitForSelector('.runway-row',{state:'attached'});
   assert.equal(await page.locator('.runway-row').count(),8);
@@ -84,7 +84,7 @@ for(const entry of ['/','/dashboard/','/preview/','/preview/snapshot-loader.html
   requests.push(url.pathname);return route.continue();
  });
  try{
-  await page.goto(origin+entry);
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+entry);
   await page.waitForFunction(()=>document.querySelector('#scan-keyword-count')?.textContent==='0 active keywords');
   const moduleResult=await page.evaluate(async()=>{
    const mod=await import('/scan.js');
@@ -118,7 +118,7 @@ test('forecast modules are private dependencies and a missing reader does not st
   return route.continue();
  });
  try{
-  await page.goto(origin+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+'/');
   await page.waitForSelector('[data-airport="MEM"] .metar-panel');
   await page.waitForFunction(()=>document.querySelectorAll('[data-airport="MEM"] .runway-row').length===8);
   assert.match(await page.locator('[data-airport="MEM"] .taf').innerText(),/Forecast reader unavailable/);
@@ -143,7 +143,7 @@ test('synthetic previews do not load forecast modules or forecast snapshots',asy
  });
  try{
   for(const entry of ['/preview/','/preview/snapshot-loader.html']){
-   await page.goto(origin+entry);
+   await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+entry);
    await page.waitForSelector('.runway-row',{state:'attached'});
    await page.waitForLoadState('networkidle');
    assert.match(await page.locator('.synthetic-banner').innerText(),/SYNTHETIC/);
@@ -168,7 +168,7 @@ test('dashboard starts and airport controls work while forecast module is pendin
   return route.continue();
  });
  try{
-  await page.goto(origin+'/dashboard/',{waitUntil:'domcontentloaded'});
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+'/dashboard/',{waitUntil:'domcontentloaded'});
   const grip=page.locator('[data-airport="IND"] .airport-head[data-airport-drag]');
   await grip.waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelector('[data-airport="IND"] .metar-body .report-source')?.getAttribute('href')==='https://aviationweather.gov/data/metar/?ids=KIND'||document.querySelector('[data-airport="IND"] .metar-status')?.textContent==='METAR UNAVAILABLE');
@@ -197,7 +197,7 @@ for(const entry of ['/','/dashboard/','/preview/','/preview/snapshot-loader.html
   requests.push(url.pathname);return route.continue();
  });
  try{
-  await page.goto(origin+entry);
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+entry);
   await page.waitForSelector('[data-airport="MEM"] .runway-row',{state:'attached'});
   await page.waitForLoadState('networkidle');
   const app=await page.evaluate(async()=>({
@@ -226,7 +226,7 @@ test('unavailable catalog and NOTAM snapshot modules preserve independent dashbo
   return route.continue();
  });
  try{
-  await page.goto(origin+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(origin+'/');
   await page.waitForSelector('[data-airport="MEM"] .metar-panel');
   await page.waitForLoadState('networkidle');
   assert.deepEqual(await page.locator('#airport-options option').evaluateAll(options=>options.map(option=>option.value)),['MEM','ORD','LAX','JFK']);
