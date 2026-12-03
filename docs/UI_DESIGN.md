@@ -18,7 +18,7 @@ SPA-68 consolidated the original `styles.css` and `dashboard.css` into one struc
 
 | Purpose | Effective value | Use |
 | --- | --- | --- |
-| Page background | Black with four fixed radial gradients | Page only (SPA-161) |
+| Page background | `#100e0b` with three fixed, blurred screen gradients | Liquid Metal Aura (SPA-162) |
 | Header / charcoal base | `#1b1d1f` | Header and component base |
 | Airport card / hover | `rgba(45,49,52,.94)` / `rgba(52,56,59,.94)` | Slightly translucent charcoal surfaces |
 | Inset surface | `#151617` | METAR, NOTAM and selected controls |
@@ -34,7 +34,7 @@ SPA-68 consolidated the original `styles.css` and `dashboard.css` into one struc
 
 These colors are CSS custom properties at the top of `charcoal-dashboard.css`: `--bg`, `--panel`, `--panel2`, `--line`, `--text`, `--muted`, `--blue`, `--amber`, `--green`, `--red` and `--flight-*`.
 
-**Limited exceptions:** the development warning banner uses a brown/gold warning treatment, link hover is lighter cyan (`#8deaff`), interactive selection backgrounds use charcoal shades (`#243034`, `#292c2e`), and SCAN highlight colors can vary by keyword. The approved *airplane logo itself* uses a cyan-to-magenta gradient; the restriction on decorative gradients applies to **component surfaces**, not that mark or the owner-approved page background (SPA-161).
+**Limited exceptions:** the development warning banner uses a brown/gold warning treatment, link hover is lighter cyan (`#8deaff`), interactive selection backgrounds use charcoal shades (`#243034`, `#292c2e`), and SCAN highlight colors can vary by keyword. The approved *airplane logo itself* uses a cyan-to-magenta gradient; the restriction on decorative gradients applies to **component surfaces**, not that mark or the owner-approved page background (SPA-162).
 
 ## Typography
 
@@ -162,6 +162,6 @@ Validation: synthetic fixture unit and browser regression coverage, source URL, 
 
 No changes to provider acquisition, source data, publication scope, thresholds, catalog, version or access controls. Native Windows rendering remains NOT RUN unless tested there.
 
-## SPA-161 aurora background
+## SPA-162 Liquid Metal Aura background
 
-Owner approved December 3, 2026. Use the supplied four radial gradients in their original order, geometry and opacity over black. Keep the background fixed to the viewport and static. Airport cards and their hover surfaces retain the existing charcoal RGB values at 94% opacity. Inset panels, header, text, status colors, borders and all operational behavior remain unchanged. No new dependencies or image assets are necessary.
+Owner approved December 3, 2026. Replaces SPA-161's four-layer aurora. Apply the three supplied radial gradients in their original order, geometry and opacity with screen blending. The body is `#100e0b`; the decorative container is transparent, fixed to the viewport and clipped to avoid full-document blur surfaces. Each layer uses `translateZ(0)`, `will-change: transform`, no pointer events and `aria-hidden`. The fixed stacking context also uses screen blending to composite the group against the body. Mobile blur radii are 95/115/75 px; above the existing 760 px breakpoint use 137/166/108 px. Existing dashboard content is above the layers in a positioned wrapper, without changing the page scroll container. Airport cards retain 94% opacity; operational colors, layout, warnings, insets and controls remain unchanged. No new dependencies, demo content or image assets.
