@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-03T02:40:46.417245Z",
+  "updated_utc": "2026-12-03T02:50:45.931887Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -763,19 +763,18 @@
     },
     {
       "icaoId": "KCRP",
-      "receiptTime": "2026-12-03T01:54:06.788Z",
-      "obsTime": 1796262660,
-      "reportTime": "2026-12-03T02:00:00.000Z",
-      "temp": 22.2,
+      "receiptTime": "2026-12-03T02:46:03.915Z",
+      "obsTime": 1796265720,
+      "reportTime": "2026-12-03T02:42:00.000Z",
+      "temp": 21.7,
       "dewp": 20.6,
-      "wdir": 150,
-      "wspd": 11,
+      "wdir": 140,
+      "wspd": 7,
       "visib": "10+",
-      "altim": 1013.3,
-      "slp": 1013.1,
+      "altim": 1013.6,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KCRP 030151Z 15011KT 10SM FEW020 OVC035 22/21 A2992 RMK AO2 SLP131 T02220206",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCRP 030242Z 14007KT 10SM FEW016 BKN021 BKN030 OVC250 22/21 A2993 RMK AO2 T02170206",
       "lat": 27.7734,
       "lon": -97.513,
       "elev": 11,
@@ -784,14 +783,22 @@
       "clouds": [
         {
           "cover": "FEW",
-          "base": 2000
+          "base": 1600
+        },
+        {
+          "cover": "BKN",
+          "base": 2100
+        },
+        {
+          "cover": "BKN",
+          "base": 3000
         },
         {
           "cover": "OVC",
-          "base": 3500
+          "base": 25000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KCVG",
@@ -1471,26 +1478,30 @@
     },
     {
       "icaoId": "KHRL",
-      "receiptTime": "2026-12-03T01:58:56.019Z",
-      "obsTime": 1796262720,
-      "reportTime": "2026-12-03T02:00:00.000Z",
+      "receiptTime": "2026-12-03T02:46:05.589Z",
+      "obsTime": 1796265780,
+      "reportTime": "2026-12-03T02:43:00.000Z",
       "temp": 22.8,
       "dewp": 21.1,
-      "wdir": 140,
-      "wspd": 12,
+      "wdir": 150,
+      "wspd": 10,
       "visib": "10+",
       "altim": 1012.6,
-      "slp": 1012.2,
-      "qcField": 13,
-      "metarType": "METAR",
-      "rawOb": "METAR KHRL 030152Z COR 14012KT 10SM CLR 23/21 A2990 RMK AO2 SLP122 T02280211 $",
+      "qcField": 12,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KHRL 030243Z 15010KT 10SM OVC012 23/21 A2990 RMK AO2 T02280211 $",
       "lat": 26.2303,
       "lon": -97.6556,
       "elev": 9,
       "name": "Harlingen/Valley Intl, TX, US",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "VFR"
+      "cover": "OVC",
+      "clouds": [
+        {
+          "cover": "OVC",
+          "base": 1200
+        }
+      ],
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KHTS",
@@ -2920,30 +2931,34 @@
     },
     {
       "icaoId": "KRSW",
-      "receiptTime": "2026-12-03T02:22:03.970Z",
-      "obsTime": 1796264280,
-      "reportTime": "2026-12-03T02:18:00.000Z",
-      "temp": 23.9,
+      "receiptTime": "2026-12-03T02:42:07.832Z",
+      "obsTime": 1796265480,
+      "reportTime": "2026-12-03T02:38:00.000Z",
+      "temp": 23.3,
       "dewp": 22.2,
-      "wdir": 60,
+      "wdir": 70,
       "wspd": 7,
       "visib": "10+",
       "altim": 1020.7,
       "qcField": 4,
       "metarType": "SPECI",
-      "rawOb": "SPECI KRSW 030218Z 06007KT 10SM BKN029 24/22 A3014 RMK AO2 T02390222",
+      "rawOb": "SPECI KRSW 030238Z 07007KT 10SM SCT027 SCT032 23/22 A3014 RMK AO2 T02330222",
       "lat": 26.538,
       "lon": -81.7567,
       "elev": 8,
       "name": "Ft Myers/SW Florida Intl, FL, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 2900
+          "cover": "SCT",
+          "base": 2700
+        },
+        {
+          "cover": "SCT",
+          "base": 3200
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KSAN",
