@@ -304,7 +304,11 @@ class Store:
         now = instant(stamp(now))
         with self.review_connect() as db:
             state = self.load(db)
-            if state["active"] is not None or state["recovery"] is not None:
+            if (
+                state["active"] is not None
+                or state["recovery"] is not None
+                or replacement_control(db)
+            ):
                 raise RefreshError("RECOVERY_REQUIRED")
             rows = db.execute("SELECT kind,reserved,last_io FROM attempts").fetchall()
             latest = max(
@@ -354,6 +358,7 @@ class Store:
         now = instant(stamp(now))
         with self.review_connect() as db:
             state = self.load(db)
+            replacement_in_progress = replacement_control(db) is not None
             rows = db.execute(
                 "SELECT id,kind,reserved,last_io,status,error FROM attempts ORDER BY reserved"
             ).fetchall()
@@ -376,7 +381,7 @@ class Store:
             blockers = []
             if state["active"] is not None:
                 blockers.append("ACTIVE_ATTEMPT")
-            if state["recovery"] is not None:
+            if state["recovery"] is not None or replacement_in_progress:
                 blockers.append("RECOVERY_REQUIRED")
             if now < not_before:
                 blockers.append("ACCOUNT_WIDE_THREE_MINUTE_WAIT")
@@ -392,7 +397,10 @@ class Store:
                 "ambiguous_attempt_count": len(ambiguous),
                 "local_three_minute_interval_elapsed": now >= not_before,
                 "pending_or_recovery_attempt_present": bool(
-                    pending or state["active"] is not None or state["recovery"] is not None
+                    pending
+                    or state["active"] is not None
+                    or state["recovery"] is not None
+                    or replacement_in_progress
                 ),
                 "historical_uncertainty_present": bool(historical_uncertainty),
                 "historical_uncertainty_count": len(historical_uncertainty),
@@ -426,6 +434,8 @@ class Store:
 
     def reserve_delta_probe(self, db, since, now, *, replacement_guard=None):
         """Reserve one evidence-only delta without changing the production baseline."""
+        if since is None:
+            raise RefreshError("INVALID_TIME")
         return self.reserve(
             db, "delta", now, probe_since=since, replacement_guard=replacement_guard
         )

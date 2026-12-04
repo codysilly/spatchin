@@ -488,6 +488,9 @@ class ReplacementTests(unittest.TestCase):
         s.capture("initial")
         s.now += timedelta(hours=25)
         with self.assertRaisesRegex(RefreshError, "RECOVERY_REQUIRED"):
+            s.store.budget_review(s.now)
+        self.assertIn("RECOVERY_REQUIRED", s.store.delta_budget_review(s.now)["blockers"])
+        with self.assertRaisesRegex(RefreshError, "RECOVERY_REQUIRED"):
             standalone_initial(
                 s.store, clock=lambda: s.now, transport=s.provider, credentials=CREDENTIALS
             )
