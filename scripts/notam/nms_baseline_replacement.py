@@ -813,7 +813,8 @@ class Replacement:
         with self.ops.lock():
             with self.store.review_connect() as db:
                 db.execute("BEGIN")
-                if replacement_control(db) is None:
+                control = replacement_control(db)
+                if control is None:
                     verified = self.ops.state()["verified"]
                     require(
                         verified and verified.get("replacement_acceptance_sha256"),
@@ -838,6 +839,10 @@ class Replacement:
                 review, body, _ = self._publication(db, freshness_hours)
             approval_matches(approval, review["approval_sha256"])
             verified = self._publication_predecessor(review)
+            # The already-pushed path is only recovery of a durable publication
+            # approval. The first delivery must observe the approved predecessor.
+            if "publication" not in control:
+                self.ops.delivery.check_current(review["previous"])
             with self.store.connect() as db, self.store.transaction(db):
                 control = replacement_control(db)
                 require(

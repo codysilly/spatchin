@@ -514,3 +514,18 @@ class ReplacementTests(unittest.TestCase):
         self.assertEqual(s.store_state()["attempt_count"], 3)
         self.assertEqual(s.store_state()["call_count"], 5)
         self.assertEqual(s.store_state()["recovery"], "CONFLICT")
+
+    def test_first_publication_requires_exact_predecessor_even_if_source_has_candidate(self):
+        s = self.s
+        s.capture_all()
+        s.accept()
+        review = s.replacement.review_publication(2)
+        approved = review["approval_sha256"]
+        stage = s.replacement.stage_publication(2, review["manifest"]["sha256"])
+        s.delivery.source = s.delivery.public = Path(stage["path"]).read_bytes()
+        with self.assertRaisesRegex(PublicationError, "PUBLIC_DIGEST_MISMATCH"):
+            s.replacement.publish(2, approved)
+        with s.store.review_connect() as db:
+            self.assertNotIn("publication", replacement_control(db))
+        self.assertEqual(s.delivery.pushes, 0)
+        self.assertEqual(len(s.provider.requests), 6)
