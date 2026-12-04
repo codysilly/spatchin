@@ -198,14 +198,12 @@ class Replacement:
             and confirmed <= instant(state["history_complete_through"]),
             "RECOVERY_REQUIRED",
         )
-        require(
-            db.execute(
-                "SELECT count(*), count(CASE WHEN at='UNVERIFIED_TIME' THEN 1 END) "
-                "FROM calls WHERE attempt=?",
-                (attempt,),
-            ).fetchone() == (count, count),
-            "RECOVERY_REQUIRED",
-        )
+        total_calls, untimed_calls = db.execute(
+            "SELECT count(*), count(CASE WHEN at='UNVERIFIED_TIME' THEN 1 END) "
+            "FROM calls WHERE attempt=?",
+            (attempt,),
+        ).fetchone()
+        require(total_calls == untimed_calls == count, "RECOVERY_REQUIRED")
 
     def _predecessor(self, db, state, ops, now, *, active=None):
         require(
