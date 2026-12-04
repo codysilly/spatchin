@@ -1,0 +1,39 @@
+name: ATIS snapshot surveillance (offline)
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/atis-watchdog.yml'
+      - '.github/scripts/atis-watchdog.cjs'
+      - 'tests/atis-watchdog.test.cjs'
+      - 'app.js'
+permissions:
+  contents: read
+concurrency:
+  group: atis-snapshot-surveillance-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run offline parser and watchdog regression tests
+        run: node --test tests/atis-reader.test.cjs tests/atis-watchdog.test.cjs
+      - name: Examine existing published snapshots only
+        run: node .github/scripts/atis-watchdog.cjs "$RUNNER_TEMP/atis-watchdog-report.json"
+      - name: Retain audit checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: atis-watchdog-report
+          path: ${{ runner.temp }}/atis-watchdog-report.json
+          retention-days: 14
+          if-no-files-found: error
