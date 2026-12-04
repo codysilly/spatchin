@@ -236,12 +236,18 @@ function advertised(text,kind,qualified=false){
  add('dep',String.raw`(?:SIMUL(?:TANEOUS)?\s+(?:DEPS?\s*,\s*|PARL(?:ALLEL)?\s+TRAFFIC\s+))?${departureWord}\s+(${dList})(?:\s*,\s*TWR\s+FREQ\s+\d{3}\.\d{1,3})?`,dItem);
  add('dep',String.raw`SIMUL(?:TANEOUS)?\s+(?:DEPS?|DEPARTURES?)\s+IN\s+USE(?:\s*,\s*${expect})?\s+(${dList})`,dItem);
  add('arr',String.raw`${qualifier}${types}\s+(${plainList})\s+USE\s+[YZ]\s+LOC\s+FREQ\s+\d{3}\.\d{1,3}\s+${apch}\s+IN\s+USE`,plainItem);
+ // Explicit dependent ILS lists and duplicated runway markers in departures.
+ add('arr',String.raw`SIMUL(?:TANEOUS)?\s+(?:CLSLY\s+SPCD\s+DPNDNT|CLOSELY\s+SPACED\s+DEPENDENT)\s+ILS\s+(${marker}${id}(?:${sep}ILS\s+${marker}${id})*)`,plainItem);
+ add('dep',String.raw`${departureWord}\s+RWYS\s+(?=RWY\b)(${dList})`,dItem);
  const jetRule=new RegExp('^JETS\\s+DEPART\\s+('+marker+id+'(?:'+sep+plainItem.replace(/\((?!\?)/g,'(?:')+')*)\\s+FOR\\s+NOISE\\s+ABATEMENT$');
+ const abbreviatedJoint=new RegExp(String.raw`^ILS\s+(${id})\s*,\s*DEP\s+(${id})$`);
  const joint=new RegExp(String.raw`^SIMUL(?:TANEOUS)?\s+ARRIVALS?\s+TO\s+(${plainNoCapture})\s+AND\s+DEPARTURES?\s+TO\s+(${plainNoCapture})\s+ARE\s+IN\s+USE$`);
  const preambleRule=new RegExp(String.raw`^(?:(?:SIMUL(?:TANEOUS)?\s+)?${apch}(?:\s+TO\s+(?:INT|PARL)\s+RWYS)?(?:\s+IN\s+USE)?|${qualifier}${types}\s+${apch}\s+IN\s+USE|${marker}${plainNoCapture}\s+IN\s+USE)\s*,\s*(.+)$`);
  // Consume complete lists; intersection/distance/frequency values are not runway IDs.
  function values(fragment,re){return [...fragment.matchAll(re)].map(m=>m[1].padStart(/[LRC]$/.test(m[1])?3:2,'0'));}
  function single(clause){
+  const short=abbreviatedJoint.exec(clause);
+  if(short){const re=new RegExp(plainItem,'g');return {arr:values(short[1],re),dep:values(short[2],re)};}
   const parts=joint.exec(clause);
   if(parts){const re=new RegExp(plainItem,'g');return {arr:values(parts[1],re),dep:values(parts[2],re)};}
   for(const rule of bucket){const m=rule.pattern.exec(clause);if(m){const ids=values(m[1],rule.item);return {arr:rule.direction==='dep'?[]:ids,dep:rule.direction==='arr'?[]:ids};}}
@@ -254,6 +260,10 @@ function advertised(text,kind,qualified=false){
   const direct=single(clause);
   if(direct)return direct;
   if(depth>=4)return null;
+  // A runway-free trailing approach-mode statement adds no runway IDs.
+  // Accept it only after a complete arrival clause, never a partial list.
+  const modeSuffix=/^(.*),\s*(?:SIMUL(?:TANEOUS)?|VISUAL)\s+(?:APCHS?|APPCHS?|APPROACH(?:ES)?)\s+IN\s+USE$/.exec(clause);
+  if(modeSuffix){const lead=single(modeSuffix[1].trim());if(lead&&lead.arr.length&&!lead.dep.length)return lead;}
   const preamble=preambleRule.exec(clause);
   if(preamble)return parse(preamble[1],depth+1);
   // Do not split a list into arbitrary fragments. Both compound clauses must match.
