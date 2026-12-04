@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 from datetime import datetime, timedelta, timezone
+import hashlib
 import hmac
 import json
 import os
@@ -869,7 +870,37 @@ class Operations:
 
     def recover_journal(self):
         with self.lock():
-            with self.store.connect() as db:
+            journal = self.store.root / "account.sqlite3-journal"
+            self._private(journal)
+            with journal.open("rb") as source:
+                hot = any(source.read(8))
+                if hot:
+                    source.seek(0)
+                    archived_sha = hashlib.file_digest(source, "sha256").hexdigest()
+                    archive = self.root / f"rollback-{archived_sha}.sqlite3-journal"
+                    self.store.storage.validate_location(archive)
+                    if not archive.exists():
+                        enforce(
+                            shutil.disk_usage(self.root).free > journal.stat().st_size,
+                            "PRIVATE_STORAGE_CAPACITY_UNAVAILABLE",
+                        )
+                        temporary = self.root / f".rollback-{uuid4().hex}.next"
+                        self.store.storage.private_write(temporary, b"")
+                        source.seek(0)
+                        with temporary.open("wb") as target:
+                            shutil.copyfileobj(source, target, length=1024 * 1024)
+                            target.flush()
+                            os.fsync(target.fileno())
+                        self.store.storage.replace(temporary, archive)
+                    self._private(archive)
+                    with archive.open("rb") as evidence:
+                        enforce(
+                            hashlib.file_digest(evidence, "sha256").hexdigest() == archived_sha,
+                            "JOURNAL_EVIDENCE_MISMATCH",
+                        )
+                else:
+                    archived_sha = None
+            with self.store.connect(archived_hot_journal_sha256=archived_sha) as db:
                 self.store.load(db)
             return self.status()
 

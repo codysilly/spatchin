@@ -6,6 +6,8 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -531,4 +533,69 @@ class ReplacementTests(unittest.TestCase):
         with s.store.review_connect() as db:
             self.assertNotIn("publication", replacement_control(db))
         self.assertEqual(s.delivery.pushes, 0)
+        self.assertEqual(len(s.provider.requests), 6)
+
+    def test_hard_exit_during_acceptance_preserves_hot_journal_and_recovers(self):
+        s = self.s
+        captures = s.capture_all()
+        review = s.replacement.review_acceptance()
+        previous_snapshot = s.store.snapshot()
+        previous_ops = s.ops.state()
+        accounting = [s.rows(item["attempt"]) for item in captures] + [s.rows(s.failed_attempt)]
+        child = """
+import os, sys
+from tests.test_nms_baseline_replacement import Operations, RELEASE, Replacement, SimulatedPages, instant
+from nms_refresh import Store
+root, account, at, reviewed, approval = sys.argv[1:]
+store = Store(root, account=account)
+ops = Operations(store, clock=lambda: instant(at), delivery=SimulatedPages())
+save = store.save
+def stop(db, state):
+    db.execute('PRAGMA cache_size=5')
+    db.execute('PRAGMA cache_spill=1')
+    save(db, state)
+    os._exit(81)
+store.save = stop
+Replacement(ops, RELEASE).accept(reviewed, approval, attest=True)
+"""
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-c",
+                child,
+                str(s.store.root),
+                s.store.account,
+                stamp(s.now),
+                review["reviewed_utc"],
+                review["approval_sha256"],
+            ],
+            check=False,
+        )
+        self.assertEqual(result.returncode, 81)
+        journal = s.store.root / "account.sqlite3-journal"
+        hot = journal.read_bytes()
+        self.assertTrue(any(hot[:8]))
+        with self.assertRaisesRegex(RefreshError, "RECOVERY_REQUIRED"):
+            with s.store.connect():
+                self.fail("ordinary connections must leave the hot journal untouched")
+        self.assertEqual(journal.read_bytes(), hot)
+        s.ops.recover_journal()
+        s.ops.recover_journal()
+        archive = s.ops.root / f"rollback-{hashlib.sha256(hot).hexdigest()}.sqlite3-journal"
+        self.assertEqual(archive.read_bytes(), hot)
+        s.store.storage.verify_private(journal)
+        s.store.storage.verify_private(archive)
+        self.assertFalse(any(journal.read_bytes()[:8]))
+        self.assertEqual(s.store.snapshot(), previous_snapshot)
+        self.assertEqual(s.ops.state(), previous_ops)
+        self.assertEqual(s.store_state()["recovery"], "CONFLICT")
+        with s.store.review_connect() as db:
+            self.assertNotIn("acceptance", replacement_control(db))
+            self.assertEqual(db.execute(f"SELECT count(*) FROM {ARCHIVE_TABLE}").fetchone()[0], 0)
+        self.assertEqual(
+            [s.rows(item["attempt"]) for item in captures] + [s.rows(s.failed_attempt)], accounting
+        )
+        self.assertEqual(s.accept(review)["status"], "ACCEPTED_PRIVATE_NOT_PUBLISHED")
+        self.assertEqual(s.accept(review)["status"], "ALREADY_ACCEPTED")
         self.assertEqual(len(s.provider.requests), 6)

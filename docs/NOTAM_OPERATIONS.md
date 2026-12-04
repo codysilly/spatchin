@@ -206,7 +206,7 @@ if ($ApprovedRecovery -cne $Recovery.approval_sha256) { throw 'Digest differs fr
 & $Python @Nms status
 ```
 
-If a hot SQLite rollback journal prevents a read-only open after a crash, confirm the protected path and process ownership, then run `& $Python @Nms recover-journal --confirm-sqlite-recovery` only with owner authorization. SQLite resolves its own transaction. Keep the ledger, journal, and attempts intact. The continuation window still governs every new delta.
+If a hot SQLite rollback journal prevents a read-only open after a crash, verify the protected path, pinned release and quiescence, then run `& $Python @Nms recover-journal --confirm-sqlite-recovery` only with owner authorization. Ordinary writer opens stop on a nonzero journal header. The supervised command preserves the exact journal in the protected operations directory as `rollback-<SHA-256>.sqlite3-journal`. It verifies that archive before SQLite rolls back in exclusive mode and retains the protected persistent journal. Keep both files and verify the accepted watermark and accounting after recovery. The continuation window still governs every new delta. [SQLite hot-journal recovery](https://sqlite.org/lockingv3.html#hot_journals)
 
 ### Candidate failure diagnostics
 

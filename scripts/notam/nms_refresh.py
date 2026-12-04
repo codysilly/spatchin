@@ -9,6 +9,7 @@ import base64
 import copy
 from contextlib import contextmanager
 from datetime import timedelta
+import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -98,7 +99,7 @@ class Store:
             raise RefreshError("RECOVERY_REQUIRED") from None
 
     @contextmanager
-    def connect(self):
+    def connect(self, *, archived_hot_journal_sha256=None):
         db = None
         try:
             # Missing files/history are never initialized or replaced. PERSIST keeps
@@ -111,12 +112,28 @@ class Store:
                 self.storage.validate_location(path)
                 self.storage.verify_private(path)
             self.import_marker()  # Pending/interrupted/uncertain imports cannot collect.
+            journal = self.root / "account.sqlite3-journal"
+            with journal.open("rb") as stream:
+                hot = any(stream.read(8))
+                if hot or archived_hot_journal_sha256 is not None:
+                    stream.seek(0)
+                    if not (
+                        hot
+                        and archived_hot_journal_sha256
+                        and hashlib.file_digest(stream, "sha256").hexdigest()
+                        == archived_hot_journal_sha256
+                    ):
+                        raise RefreshError("RECOVERY_REQUIRED")
             db = sqlite3.connect(
                 (self.root / "account.sqlite3").as_uri() + "?mode=rw",
                 uri=True,
                 timeout=2,
                 isolation_level=None,
             )
+            # SQLite may remove a hot journal during the first PRAGMA, before
+            # it applies PERSIST. Exclusive mode retains the protected file.
+            if hot and db.execute("PRAGMA locking_mode=EXCLUSIVE").fetchone() != ("exclusive",):
+                raise RefreshError("RECOVERY_REQUIRED")
             if db.execute("PRAGMA journal_mode=PERSIST").fetchone()[0] != "persist":
                 raise ValueError()
             db.execute("PRAGMA synchronous=EXTRA")
