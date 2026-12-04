@@ -21,11 +21,13 @@ SQLite write totals count successful `xWrite` bytes at the SQLite VFS, including
 
 ## December 4, 2026 results
 
-Native Windows 11 build 26300, x64 CPython 3.13.6 and SQLite 3.50.4. The full run used the collector and benchmark code in `bdd6f1b25eb06a95acd89d72dbcb63e3ac76f5a6`. It completed all three synthetic attempts, atomic acceptance and local Git delivery with exact public-byte verification. The 1,000-identity end-to-end run was repeated on `2300c1393e5f9d620128846e4a80c32c687c9b67`, which adds a first-delivery predecessor check and reports the replacement fence in standalone budget reviews. The full-size result covers the earlier revision; the end-to-end repeat and regression suite cover those later checks.
+Native Windows 11 build 26300, x64 CPython 3.13.6 and SQLite 3.50.4. The full run used the collector and benchmark code in `bdd6f1b25eb06a95acd89d72dbcb63e3ac76f5a6`. It completed all three synthetic attempts, atomic acceptance and local Git delivery with exact public-byte verification. The 1,000-identity end-to-end run was repeated on `ae016ee8ac06c3282f3da29fd58f4ea4f5f2da8d`, which includes first-delivery predecessor verification, standalone budget-review fencing and protected hot-journal recovery. The full-size result covers the earlier revision. The end-to-end repeat and regression suite cover the later checks.
+
+A native subprocess exited during atomic acceptance with a hot rollback journal. Before the repair, retrying through the old journal recovery path failed after SQLite removed the journal. With the repair, ordinary writer access stopped with the journal intact. The supervised recovery archived its exact bytes, retained the journal and restored the old accepted state and accounting. The same acceptance approval then completed without another provider call.
 
 | Fixture size | C070-associated | Decoded candidate | Serialized prior state | Populated DB | Wall clock |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 120 | 4.11 MiB | 7.10 MiB | 24.01 MiB | 11.27 s |
+| 1,000 | 120 | 4.11 MiB | 7.10 MiB | 24.01 MiB | 13.29 s |
 | 10,000 | 1,193 | 39.29 MiB | 68.09 MiB | 165.02 MiB | 88.53 s |
 | 30,000 | 3,580 | 123.56 MiB | 213.04 MiB | 495.03 MiB | 267.23 s |
 | **107,417** | **12,820** | **442.69 MiB** | **763.20 MiB** | **1.73 GiB** | **794.15 s** |
