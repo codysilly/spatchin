@@ -91,8 +91,8 @@ class SyntheticProvider:
 
 
 class Scenario:
-    def __init__(self, directory, *, predecessor=PUBLIC_BEFORE):
-        self.store = synthetic_store(directory)
+    def __init__(self, directory, *, predecessor=PUBLIC_BEFORE, store=None):
+        self.store = store if store is not None else synthetic_store(directory)
         self.delivery = SimulatedPages(predecessor)
         legacy = {
             "bytes": len(predecessor),
@@ -145,7 +145,10 @@ class Scenario:
                 "INSERT INTO responses VALUES (?,?,?,?)",
                 (self.failed_attempt, "delta", at, encode(envelope([feature("OLD-FAILED")]))),
             )
-            state.update(recovery="CONFLICT", attempt_count=1, call_count=2, response_count=1)
+            state["recovery"] = "CONFLICT"
+            state["attempt_count"] += 1
+            state["call_count"] += 2
+            state["response_count"] += 1
             self.store.save(db, state)
         self.now += timedelta(hours=25)
         self.provider = SyntheticProvider()

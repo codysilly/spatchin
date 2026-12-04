@@ -157,6 +157,54 @@ class Replacement:
         require(0 < len(body) <= MAX_PUBLIC_BYTES, "SUPERSEDED_PUBLICATION_INVALID")
         return body
 
+    def _verify_historical_release(self, db, state, row, now):
+        # The importer records an approved release in both the protected READY marker
+        # and SQLite. Replacement approvals already bind the marker, state and rows.
+        marker = self.store.import_marker()
+        history = state.get("historical_uncertainty")
+        attempt, _, _, last_io, _, error = row
+        require(
+            marker is not None
+            and marker["approval_digest"] == state.get("import_digest")
+            and isinstance(history, dict)
+            and state["history_verified"] is True
+            and history.get("status") == "RELEASED_BOUNDED_TIMING_UNCERTAINTY"
+            and history.get("attempt_id") == attempt
+            and history.get("upper_bound_utc") == last_io
+            and history.get("uncertainty_retained") is True
+            and history.get("unknown_individual_timestamps") is True
+            and error == "IMPORTED_UNCERTAINTY",
+            "RECOVERY_REQUIRED",
+        )
+        approval = history.get("release_approval_digest")
+        count = history.get("known_call_count")
+        require(
+            isinstance(approval, str)
+            and re.fullmatch("[0-9a-f]{64}", approval)
+            and approval == marker.get("historical_release_approval_digest")
+            and type(count) is int
+            and count > 0,
+            "RECOVERY_REQUIRED",
+        )
+        try:
+            released = instant(history.get("released_utc"))
+            confirmed = instant(history.get("inventory_confirmed_through_utc"))
+            not_before = instant(history.get("release_not_before_utc"))
+        except RefreshError:
+            raise ReplacementError("RECOVERY_REQUIRED") from None
+        require(
+            instant(last_io) + LOOKBACK <= not_before <= released <= now
+            and released - timedelta(minutes=5) <= confirmed <= released
+            and confirmed <= instant(state["history_complete_through"]),
+            "RECOVERY_REQUIRED",
+        )
+        total_calls, untimed_calls = db.execute(
+            "SELECT count(*), count(CASE WHEN at='UNVERIFIED_TIME' THEN 1 END) "
+            "FROM calls WHERE attempt=?",
+            (attempt,),
+        ).fetchone()
+        require(total_calls == untimed_calls == count, "RECOVERY_REQUIRED")
+
     def _predecessor(self, db, state, ops, now, *, active=None):
         require(
             state["baseline"] is True
@@ -174,11 +222,13 @@ class Replacement:
         )
         require(instant(state["history_complete_through"]) <= now, "CLOCK_ROLLBACK")
         rows = self.ops._attempts(db)
-        # An interruption settled through this procedure remains fully counted.
-        # A historical import with unresolved external activity requires separate reconciliation.
+        uncertain = [row for row in rows if row[4] == "IMPORTED_UNCERTAIN"]
+        require(len(uncertain) <= 1, "RECOVERY_REQUIRED")
+        if uncertain:
+            self._verify_historical_release(db, state, uncertain[0], now)
         for row in rows:
             attempt, kind, reserved, last_io, status, _ = row
-            allowed = status in ACCOUNTED_STATUSES - {"IMPORTED_UNCERTAIN"}
+            allowed = status in ACCOUNTED_STATUSES
             allowed |= (
                 active is not None and attempt == active and status in ("RESERVED", "IO_RESERVED")
             )

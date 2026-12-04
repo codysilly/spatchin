@@ -225,6 +225,105 @@ class ImportTests(unittest.TestCase):
         self.assert_code('IMPORT_RECOVERY_SCOPE_MISMATCH',lambda:review_uncertainty_release(
             self.target,declaration,clock=lambda:now))
 
+    def replacement_after_timing_release(self):
+        from tests.test_nms_baseline_replacement import Scenario
+
+        approval = self.held_timing_store()
+        now = NOW + timedelta(hours=25)
+        declaration = self.release_declaration(approval, now)
+        report = review_uncertainty_release(self.target, declaration, clock=lambda: now)
+        release_uncertainty(
+            self.target, declaration, approve=report['release_approval_digest'], clock=lambda: now
+        )
+        store = Store(self.target, account='SYNTHETIC-ACCOUNT')
+        predecessor = json.dumps({'retrieved_utc': now.isoformat(), 'airports': {}}).encode()
+        return Scenario(self.base, predecessor=predecessor, store=store)
+
+    def test_replacement_preserves_released_uncertainty_and_accounting(self):
+        scenario = self.replacement_after_timing_release()
+        attempt = self.manifest['attempts'][0]['id']
+        rows = scenario.rows(attempt)
+        before = scenario.store_state()
+        evidence = {
+            name: (self.target / name).read_bytes()
+            for name in ('import-status.json', 'import-manifest.private.json',
+                         'uncertainty-release-declaration.private.json')
+        }
+        self.assertEqual(rows[0][0][4], 'IMPORTED_UNCERTAIN')
+        self.assertEqual([call[2] for call in rows[1]], ['UNVERIFIED_TIME'] * 2)
+        review = scenario.replacement.review_capture('initial')
+        self.assertTrue(review['external_account_attestation_required'])
+        with self.assertRaisesRegex(RefreshError, 'EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED'):
+            scenario.capture('initial', review['approval_sha256'], attest=False)
+        self.assertEqual(scenario.provider.requests, [])
+        self.assertEqual(scenario.store_state(), before)
+
+        scenario.capture_all()
+        acceptance = scenario.replacement.review_acceptance()
+        with self.assertRaisesRegex(RefreshError, 'EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED'):
+            scenario.replacement.accept(
+                acceptance['reviewed_utc'], acceptance['approval_sha256'], attest=False
+            )
+        scenario.accept(acceptance)
+        after = scenario.store_state()
+        self.assertEqual(scenario.rows(attempt), rows)
+        self.assertEqual(after['historical_uncertainty'], before['historical_uncertainty'])
+        self.assertEqual(after['import_digest'], before['import_digest'])
+        for key, count in [('attempt_count', 3), ('call_count', 6), ('response_count', 6)]:
+            self.assertEqual(after[key], before[key] + count)
+        self.assertEqual({name: (self.target / name).read_bytes() for name in evidence}, evidence)
+
+    def test_replacement_rejects_missing_mismatched_or_unreleased_history(self):
+        scenario = self.replacement_after_timing_release()
+        path = self.target / 'import-status.json'
+        marker = json.loads(path.read_bytes())
+        state = scenario.store_state()
+        history = state['historical_uncertainty']
+
+        for changed in (
+            {key: value for key, value in marker.items() if key != 'historical_release_approval_digest'},
+            {**marker, 'historical_release_approval_digest': '0' * 64},
+            {**marker, 'state': 'HELD_UNCERTAINTY'},
+        ):
+            with self.subTest(marker=changed):
+                path.write_text(json.dumps(changed), encoding='utf-8')
+                with self.assertRaisesRegex(RefreshError, 'RECOVERY_REQUIRED'):
+                    scenario.replacement.review_capture('initial')
+        path.write_text(json.dumps(marker), encoding='utf-8')
+
+        for changed in (
+            {},
+            {**history, 'attempt_id': 'OTHER-SYNTHETIC-ATTEMPT'},
+            {**history, 'known_call_count': 1},
+            {**history, 'released_utc': history['upper_bound_utc']},
+        ):
+            with self.subTest(history=changed):
+                with scenario.store.connect() as db, scenario.store.transaction(db):
+                    scenario.store.save(db, {**state, 'historical_uncertainty': changed})
+                with self.assertRaisesRegex(RefreshError, 'RECOVERY_REQUIRED'):
+                    scenario.replacement.review_capture('initial')
+
+        with scenario.store.connect() as db, scenario.store.transaction(db):
+            scenario.store.save(db, state)
+            db.execute("UPDATE calls SET at=? WHERE attempt=? AND stage='imported-0-auth'",
+                       (history['upper_bound_utc'], history['attempt_id']))
+        with self.assertRaisesRegex(RefreshError, 'RECOVERY_REQUIRED'):
+            scenario.replacement.review_capture('initial')
+        self.assertEqual(scenario.provider.requests, [])
+
+    def test_replacement_rejects_additional_unreleased_attempt(self):
+        scenario = self.replacement_after_timing_release()
+        with scenario.store.connect() as db, scenario.store.transaction(db):
+            state = scenario.store.load(db)
+            db.execute(
+                'INSERT INTO attempts SELECT ?,kind,reserved,last_io,status,error FROM attempts WHERE id=?',
+                ('OTHER-SYNTHETIC-ATTEMPT', state['historical_uncertainty']['attempt_id']),
+            )
+            state['attempt_count'] += 1
+            scenario.store.save(db, state)
+        with self.assertRaisesRegex(RefreshError, 'RECOVERY_REQUIRED'):
+            scenario.replacement.review_capture('initial')
+
     def test_interruption_at_every_pre_ready_checkpoint_blocks_engine_and_reimport(self):
         for point in ['pending','history-written','validated']:
             with self.subTest(point=point):
