@@ -880,9 +880,11 @@ def accept_production_candidate(
             if resource_exhausted(error):
                 raise RefreshError("RESOURCE_EXHAUSTED") from None
             raise CandidateError("LOCAL_FAILURE") from None
+    from nms_refresh import replacement_control
+
     with store.connect() as db, store.transaction(db):
         state = store.load(db)
-        if state["recovery"] is not None or state["active"] != attempt:
+        if state["recovery"] is not None or state["active"] != attempt or replacement_control(db):
             raise CandidateError("STORE_STATE_INVALID")
         if validate_state is not None:
             validate_state(db, state)

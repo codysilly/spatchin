@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 from datetime import datetime, timedelta, timezone
+import hashlib
 import hmac
 import json
 import os
@@ -27,7 +28,7 @@ from nms_engine import accepted_candidate, collect_engine
 from nms_http import HTTPAdapter
 from nms_pages_delivery import MAX_PUBLIC_BYTES, PUBLIC_URL, REMOTE, PagesDelivery, sha256, verify
 from nms_publication import PublicationError, build_candidate, retrieval_evidence
-from nms_refresh import Store, encode
+from nms_refresh import Store, encode, replacement_control
 from nms_refresh_contract import (
     RefreshError,
     auth_request,
@@ -147,6 +148,11 @@ class Operations:
             state = self.store.load(db)
             rows = self._attempts(db)
         return state, rows
+
+    def _require_no_replacement(self):
+        with self.store.review_connect() as db:
+            control = replacement_control(db)
+        enforce(control is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
 
     @staticmethod
     def _attempts(db):
@@ -493,6 +499,7 @@ class Operations:
         return review
 
     def recover_retained_delta(self, attempt, response_sha, watermark, preserve_pair, approval):
+        self._require_no_replacement()
         review, values = self._review_retained_delta(
             attempt, response_sha, watermark, preserve_pair
         )
@@ -505,6 +512,7 @@ class Operations:
         with self.lock(), self.store.connect() as db:
             try:
                 with self.store.transaction(db):
+                    enforce(replacement_control(db) is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
                     state = self.store.load(db)
                     evidence, body = self._retained_delta(
                         db, state, attempt, response_sha, watermark
@@ -615,6 +623,7 @@ class Operations:
 
     def publish_initial(self, approval):
         with self.lock():
+            self._require_no_replacement()
             binding, _, body = self._publication()
             approved(approval, digest(binding))
             ops = self.state()
@@ -653,6 +662,7 @@ class Operations:
         *,
         preserve_non_c070_conflicts=False,
     ):
+        self._require_no_replacement()
         return self._standing(
             self.state(),
             interval_hours,
@@ -703,6 +713,7 @@ class Operations:
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         auth_request(credentials)
         with self.lock():
+            self._require_no_replacement()
             ops = self.state()
             enforce(ops["pending"] is None, "RECOVERY_REQUIRED")
             previous = ops["verified"]
@@ -774,6 +785,7 @@ class Operations:
 
     def recover_publication(self, approval):
         with self.lock():
+            self._require_no_replacement()
             ops = self.state()
             pending = ops["pending"]
             enforce(
@@ -829,6 +841,7 @@ class Operations:
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         approved(approval, self.review_reset()["approval_sha256"])
         with self.lock():
+            self._require_no_replacement()
             ops = self.state()
             with self.store.connect() as db, self.store.transaction(db):
                 state = self.store.load(db)
@@ -857,7 +870,37 @@ class Operations:
 
     def recover_journal(self):
         with self.lock():
-            with self.store.connect() as db:
+            journal = self.store.root / "account.sqlite3-journal"
+            self._private(journal)
+            with journal.open("rb") as source:
+                hot = any(source.read(8))
+                if hot:
+                    source.seek(0)
+                    archived_sha = hashlib.file_digest(source, "sha256").hexdigest()
+                    archive = self.root / f"rollback-{archived_sha}.sqlite3-journal"
+                    self.store.storage.validate_location(archive)
+                    if not archive.exists():
+                        enforce(
+                            shutil.disk_usage(self.root).free > journal.stat().st_size,
+                            "PRIVATE_STORAGE_CAPACITY_UNAVAILABLE",
+                        )
+                        temporary = self.root / f".rollback-{uuid4().hex}.next"
+                        self.store.storage.private_write(temporary, b"")
+                        source.seek(0)
+                        with temporary.open("wb") as target:
+                            shutil.copyfileobj(source, target, length=1024 * 1024)
+                            target.flush()
+                            os.fsync(target.fileno())
+                        self.store.storage.replace(temporary, archive)
+                    self._private(archive)
+                    with archive.open("rb") as evidence:
+                        enforce(
+                            hashlib.file_digest(evidence, "sha256").hexdigest() == archived_sha,
+                            "JOURNAL_EVIDENCE_MISMATCH",
+                        )
+                else:
+                    archived_sha = None
+            with self.store.connect(archived_hot_journal_sha256=archived_sha) as db:
                 self.store.load(db)
             return self.status()
 

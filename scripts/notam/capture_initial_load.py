@@ -110,7 +110,7 @@ def _direct_initial(body):
     return body.startswith((b"\x1f\x8b", b"PK\x03\x04", b"BZh", b"\xfd7zXZ\x00", b"<?xml"))
 
 
-def execute(store, *, credentials, transport, clock):
+def execute(store, *, credentials, transport, clock, replacement_guard=None):
     """Perform the exact capped 1 POST + 1 IL GET + optional 1 content GET."""
     if not callable(transport):
         raise RefreshError("INVALID_REQUEST")
@@ -122,7 +122,7 @@ def execute(store, *, credentials, transport, clock):
             store.storage.verify_private(store.root)
             if shutil.disk_usage(store.root).free < MAX_CONTENT_BYTES:
                 raise RefreshError("HISTORY_OR_STORAGE_UNAVAILABLE")
-            attempt, _ = store.reserve(db, "bulk", clock())
+            attempt, _ = store.reserve(db, "bulk", clock(), replacement_guard=replacement_guard)
             evidence_parent = store.root / "initial-load-evidence"
             if not evidence_parent.exists():
                 store.storage.create_attempt(evidence_parent)
@@ -177,6 +177,10 @@ def execute(store, *, credentials, transport, clock):
                     at = clock()
                     store.call_reserved(db, attempt, next_request.stage, at)
                     stages.append({"stage": next_request.stage, "reserved_utc": stamp(at)})
+                    before_io = clock()
+                    if before_io < at:
+                        raise RefreshError("CLOCK_ROLLBACK")
+                    _content_path(control, started, before_io)
                     try:
                         status, detail = transport.stream(
                             Request(
@@ -238,7 +242,9 @@ def execute(store, *, credentials, transport, clock):
             code = str(error) if isinstance(error, RefreshError) else "LOCAL_FAILURE"
             if attempt is not None:
                 try:
-                    store.failed(db, attempt, code, clock())
+                    store.failed(
+                        db, attempt, code, clock(), preserve_hold=replacement_guard is not None
+                    )
                 except Exception:
                     raise RefreshError("PERSISTENCE_UNCERTAIN") from None
             raise RefreshError(code) from None
