@@ -172,7 +172,16 @@ def _token(body):
         raise RefreshError("AUTH_FAILED") from None
 
 
-def execute(store, *, since, credentials, transport, clock):
+def execute(
+    store,
+    *,
+    since,
+    credentials,
+    transport,
+    clock,
+    replacement_guard=None,
+    replacement_deadline=None,
+):
     """Capture one validated global delta; never reconcile, activate, or publish it."""
     if not callable(transport):
         raise RefreshError("INVALID_REQUEST")
@@ -185,7 +194,9 @@ def execute(store, *, since, credentials, transport, clock):
             _free, storage_ready, _diagnostic = _storage_capacity(store.root)
             if not storage_ready:
                 raise RefreshError("HISTORY_OR_STORAGE_UNAVAILABLE")
-            attempt, _ = store.reserve_delta_probe(db, since, started)
+            attempt, _ = store.reserve_delta_probe(
+                db, since, started, replacement_guard=replacement_guard
+            )
             evidence_parent = store.root / "delta-probe-evidence"
             if not evidence_parent.exists():
                 store.storage.create_attempt(evidence_parent)
@@ -195,7 +206,11 @@ def execute(store, *, since, credentials, transport, clock):
             stages = []
 
             def call(prepared, token=None, limit=MAX_RESPONSE_BYTES):
+                nonlocal started
                 at = clock()
+                if replacement_guard is not None and prepared.stage == "delta":
+                    prepared = delta_request(since, at)
+                    started = at
                 store.call_reserved(db, attempt, prepared.stage, at)
                 stages.append({"stage": prepared.stage, "reserved_utc": stamp(at)})
                 headers = dict(prepared.headers)
@@ -204,6 +219,13 @@ def execute(store, *, since, credentials, transport, clock):
                 outbound = Request(
                     prepared.stage, prepared.url, headers, prepared.body, prepared.method
                 )
+                if replacement_guard is not None and prepared.stage == "delta":
+                    before_io = clock()
+                    if before_io < at:
+                        raise RefreshError("CLOCK_ROLLBACK")
+                    if before_io >= replacement_deadline:
+                        raise RefreshError("DELTA_GAP")
+                    delta_request(since, before_io)
                 try:
                     status, _, body = transport(outbound, limit)
                 except Exception:
@@ -287,7 +309,9 @@ def execute(store, *, since, credentials, transport, clock):
             code = str(error) if isinstance(error, RefreshError) else "LOCAL_FAILURE"
             if attempt is not None:
                 try:
-                    store.failed(db, attempt, code, clock())
+                    store.failed(
+                        db, attempt, code, clock(), preserve_hold=replacement_guard is not None
+                    )
                 except Exception:
                     raise RefreshError("PERSISTENCE_UNCERTAIN") from None
             raise RefreshError(code) from None

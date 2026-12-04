@@ -98,7 +98,7 @@ def _ledger_ready(db, state, now):
             raise PromotionError("BUDGET_WAIT")
 
 
-def _capture(db, attempt, *, initial):
+def _capture(db, attempt, *, initial, interrupted=False):
     kind, status, receipt_stage = (
         ("bulk", "CAPTURED_INITIAL_LOAD", "initial-load-receipt")
         if initial
@@ -121,8 +121,9 @@ def _capture(db, attempt, *, initial):
         started = instant(receipt["capture_started_utc"])
         completed = instant(receipt["capture_completed_utc"])
         stages = receipt["stage_receipts"]
+        expected_status = "IO_RESERVED" if interrupted else status
         if (
-            (recorded_kind, recorded_status, error) != (kind, status, None)
+            (recorded_kind, recorded_status, error) != (kind, expected_status, None)
             or type(receipt["schema"]) is not int
             or receipt["schema"] != 1
             or receipt["attempt"] != attempt

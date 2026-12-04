@@ -27,7 +27,7 @@ from nms_engine import accepted_candidate, collect_engine
 from nms_http import HTTPAdapter
 from nms_pages_delivery import MAX_PUBLIC_BYTES, PUBLIC_URL, REMOTE, PagesDelivery, sha256, verify
 from nms_publication import PublicationError, build_candidate, retrieval_evidence
-from nms_refresh import Store, encode
+from nms_refresh import Store, encode, replacement_control
 from nms_refresh_contract import (
     RefreshError,
     auth_request,
@@ -147,6 +147,11 @@ class Operations:
             state = self.store.load(db)
             rows = self._attempts(db)
         return state, rows
+
+    def _require_no_replacement(self):
+        with self.store.review_connect() as db:
+            control = replacement_control(db)
+        enforce(control is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
 
     @staticmethod
     def _attempts(db):
@@ -493,6 +498,7 @@ class Operations:
         return review
 
     def recover_retained_delta(self, attempt, response_sha, watermark, preserve_pair, approval):
+        self._require_no_replacement()
         review, values = self._review_retained_delta(
             attempt, response_sha, watermark, preserve_pair
         )
@@ -505,6 +511,7 @@ class Operations:
         with self.lock(), self.store.connect() as db:
             try:
                 with self.store.transaction(db):
+                    enforce(replacement_control(db) is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
                     state = self.store.load(db)
                     evidence, body = self._retained_delta(
                         db, state, attempt, response_sha, watermark
@@ -615,6 +622,7 @@ class Operations:
 
     def publish_initial(self, approval):
         with self.lock():
+            self._require_no_replacement()
             binding, _, body = self._publication()
             approved(approval, digest(binding))
             ops = self.state()
@@ -653,6 +661,7 @@ class Operations:
         *,
         preserve_non_c070_conflicts=False,
     ):
+        self._require_no_replacement()
         return self._standing(
             self.state(),
             interval_hours,
@@ -703,6 +712,7 @@ class Operations:
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         auth_request(credentials)
         with self.lock():
+            self._require_no_replacement()
             ops = self.state()
             enforce(ops["pending"] is None, "RECOVERY_REQUIRED")
             previous = ops["verified"]
@@ -774,6 +784,7 @@ class Operations:
 
     def recover_publication(self, approval):
         with self.lock():
+            self._require_no_replacement()
             ops = self.state()
             pending = ops["pending"]
             enforce(
@@ -829,6 +840,7 @@ class Operations:
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         approved(approval, self.review_reset()["approval_sha256"])
         with self.lock():
+            self._require_no_replacement()
             ops = self.state()
             with self.store.connect() as db, self.store.transaction(db):
                 state = self.store.load(db)

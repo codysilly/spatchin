@@ -49,18 +49,18 @@ def notice(*args, local=True, **kwargs):
 
 
 class LocalPages(PagesDelivery):
-    def __init__(self, parent):
+    def __init__(self, parent, *, predecessor=PUBLIC_BEFORE):
         self.fail_public = False
         self.fail_push = False
         self.race = False
-        self.last_good = PUBLIC_BEFORE
+        self.last_good = predecessor
         self.pushes = 0
         remote = parent / "remote"
         remote.mkdir()
         super().__init__(parent, remote=remote, read_public=self.deployed, wait=lambda _: None)
         self.git("init", "-b", "main")
         (remote / "data").mkdir()
-        (remote / "data/notams.json").write_bytes(PUBLIC_BEFORE)
+        (remote / "data/notams.json").write_bytes(predecessor)
         (remote / "data/metars.json").write_bytes(b"weather before")
         self.git("add", "data")
         self.git("commit", "-m", "Synthetic baseline")
