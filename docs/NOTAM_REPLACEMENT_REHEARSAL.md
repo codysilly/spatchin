@@ -21,4 +21,41 @@ SQLite write totals count successful `xWrite` bytes at the SQLite VFS, including
 
 ## December 4, 2026 results
 
-Native Windows 11 and CPython 3.13.6. The largest tested size and phase results will be recorded after the full job returns. The small runs verified the request, acceptance and publication path before authorizing a larger rehearsal. Full-production approval requires the checks in [the operator runbook](NOTAM_OPERATIONS.md#windows-restoration-after-the-lookback-expires).
+Native Windows 11 build 26300, x64 CPython 3.13.6 and SQLite 3.50.4. The full run used the collector and benchmark code in `bdd6f1b25eb06a95acd89d72dbcb63e3ac76f5a6`. It completed all three synthetic attempts, atomic acceptance and local Git delivery with exact public-byte verification. The 1,000-identity end-to-end run was repeated on `2300c1393e5f9d620128846e4a80c32c687c9b67`, which adds a first-delivery predecessor check and reports the replacement fence in standalone budget reviews. The full-size result covers the earlier revision; the end-to-end repeat and regression suite cover those later checks.
+
+| Fixture size | C070-associated | Decoded candidate | Serialized prior state | Populated DB | Wall clock |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 120 | 4.11 MiB | 7.10 MiB | 24.01 MiB | 11.27 s |
+| 10,000 | 1,193 | 39.29 MiB | 68.09 MiB | 165.02 MiB | 88.53 s |
+| 30,000 | 3,580 | 123.56 MiB | 213.04 MiB | 495.03 MiB | 267.23 s |
+| **107,417** | **12,820** | **442.69 MiB** | **763.20 MiB** | **1.73 GiB** | **794.15 s** |
+
+The 10,000- and 30,000-identity runs used the earlier fixture preparation, before backup measurement was added. The full run split the identities into 80,562 Initial Load records and 26,855 distinct delta identities. The accepted serialized SQLite state was 800,276,505 bytes. The 1.73 GiB starting database contained 1,008 MiB of synthetic reusable pages. Historical attempts and responses were present, but their byte distribution and the small verified predecessor fixture differ from a production ledger and its Git history.
+
+| Full-size phase | Elapsed |
+| --- | ---: |
+| Protected backup and digest/integrity verification | 8.69 s |
+| Initial Load decoding and association across six invocations | 222.34 s |
+| Delta reconciliation across six invocations | 56.22 s |
+| Approval ledger hashing across 16 checks | 21.06 s |
+| Request bookkeeping across 16 reservations and response records | 147.80 s |
+| Acceptance review including candidate digest and projection | 81.53 s |
+| SQLite acceptance including revalidation and archival | 107.22 s |
+| Publication generation across four projections | 3.59 s |
+| Publication review | 13.91 s |
+| Local Git delivery and exact public verification | 25.85 s |
+
+| Full-size resource | Observed |
+| --- | ---: |
+| Sampled process-tree peak working set | 5.16 GiB |
+| Windows job peak private commit | 5.55 GiB |
+| System commit headroom at admission / minimum | 17.70 / 11.98 GiB |
+| Available physical memory at admission / minimum | 18.19 / 13.44 GiB |
+| SQLite database / rollback journal VFS writes | 10.10 GiB / 17.22 MiB |
+| Peak SQLite database / rollback journal logical lengths | 2.39 GiB / 1.62 MiB |
+| Verified backup size | 1.73 GiB |
+| Peak synthetic temporary tree, including backup and Git scratch | 4.34 GiB |
+| Volume free space at admission / minimum | 25.37 / 21.03 GiB |
+| Exact verified replacement publication | 6,246,586 bytes |
+
+The target workload completed with the existing SQLite storage and bounds on this Windows host. For production preflight, budget the measured process-tree memory and commit plus room for concurrent workloads, and apply the existing disk floors to the actual database size. Allow space for the verified backup, archival growth, additional provider evidence and Git scratch. The rehearsal does not establish minimum production host specifications or validate the live provider response shape, actual production ledger, public availability, deployment timing or owner authorization. Follow [the operator runbook](NOTAM_OPERATIONS.md#windows-restoration-after-the-lookback-expires) before any live attempt.
