@@ -362,7 +362,7 @@ def _archived_revision(current):
     return key
 
 
-def _private_conflict_skips(result, features, codes, received):
+def _private_conflict_skips(result, features, codes, received, *, expected_pairs=None):
     """Plan private preservation before reconciliation, independent of response order.
 
     Keep the existing private unresolved index, not an authoritative revision.
@@ -434,6 +434,7 @@ def _private_conflict_skips(result, features, codes, received):
 
     skips = {}
     preserved = 0
+    remaining = set(expected_pairs or ())
     for (identity, _revision), group in groups.items():
         known = group["known"]
         variants = dict(known)
@@ -453,6 +454,13 @@ def _private_conflict_skips(result, features, codes, received):
                 raise CandidateError("CONFLICTING_UPDATE")
             continue
         has_new_variant = set(variants) != set(known)
+        if expected_pairs is not None and (
+            len(known) != 1
+            or len(variants) != 2
+            or identity in catalog_identities
+            or identity in result["catalog"]
+        ):
+            raise CandidateError("CONFLICTING_UPDATE")
         if group["initial"] or (identity in catalog_identities and has_new_variant):
             raise CandidateError("CONFLICTING_UPDATE")
         if identity in result["catalog"]:
@@ -481,11 +489,16 @@ def _private_conflict_skips(result, features, codes, received):
         for key, current in variants.items():
             if key == anchor_key or key in known:
                 continue
+            pair_sha256 = hashlib.sha256(
+                _candidate_bytes([anchor["original_feature"], current["original_feature"]])
+            ).hexdigest()
+            if expected_pairs is not None:
+                if pair_sha256 not in remaining:
+                    raise CandidateError("CONFLICTING_UPDATE")
+                remaining.remove(pair_sha256)
             result.setdefault("unresolved_revision_conflicts", []).append(
                 {
-                    "pair_sha256": hashlib.sha256(
-                        _candidate_bytes([anchor["original_feature"], current["original_feature"]])
-                    ).hexdigest(),
+                    "pair_sha256": pair_sha256,
                     "prior": copy.deepcopy(anchor),
                     "incoming": copy.deepcopy(current),
                 }
@@ -500,6 +513,8 @@ def _private_conflict_skips(result, features, codes, received):
             if known or key != anchor_key or replay:
                 skips[index] = replay
             seen.add(key)
+    if remaining:
+        raise CandidateError("CONFLICTING_UPDATE")
     return skips, preserved
 
 
@@ -515,6 +530,7 @@ def reconcile_delta(
     max_bytes=MAX_CANDIDATE_BYTES,
     preserve_unresolved_pair=None,
     preserve_non_c070_conflicts=False,
+    preserve_unresolved_pairs=None,
 ):
     """Reconcile a global GeoJSON delta without deleting absent records."""
     if (
@@ -530,7 +546,16 @@ def reconcile_delta(
         or not isinstance(candidate.get("unresolved_records"), list)
     ):
         raise CandidateError("INVALID_CANDIDATE")
-    if preserve_non_c070_conflicts and preserve_unresolved_pair is not None:
+    if (
+        sum(
+            (
+                bool(preserve_non_c070_conflicts),
+                preserve_unresolved_pair is not None,
+                preserve_unresolved_pairs is not None,
+            )
+        )
+        > 1
+    ):
         raise CandidateError("INVALID_CANDIDATE")
     _, codes, _ = _registry_indexes(registry)
     requested = instant(requested_since_utc)
@@ -545,9 +570,12 @@ def reconcile_delta(
         raise CandidateError("RECORD_LIMIT")
     result = copy.deepcopy(candidate)
     catalog = result["catalog"]
-    skips, automatically_preserved = (
-        _private_conflict_skips(result, features, codes, received)
-        if preserve_non_c070_conflicts
+    plan_private_conflicts = preserve_non_c070_conflicts or preserve_unresolved_pairs is not None
+    skips, privately_preserved = (
+        _private_conflict_skips(
+            result, features, codes, received, expected_pairs=preserve_unresolved_pairs
+        )
+        if plan_private_conflicts
         else ({}, 0)
     )
     unresolved_by_identity = {}
@@ -672,8 +700,8 @@ def reconcile_delta(
         if not preserved_pair:
             raise CandidateError("CONFLICTING_UPDATE")
         audit["unresolved_revision_conflicts_preserved"] = 1
-    if preserve_non_c070_conflicts:
-        audit["unresolved_revision_conflicts_preserved"] = automatically_preserved
+    if plan_private_conflicts:
+        audit["unresolved_revision_conflicts_preserved"] = privately_preserved
     audit["missing_prior_records_preserved"] = len(set(catalog) - touched)
     result["delta_candidate"] = {
         "requested_since_utc": stamp(requested),

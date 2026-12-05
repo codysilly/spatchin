@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import sys
@@ -16,7 +17,7 @@ if __name__ == "__main__":
 import capture_global_delta as delta_capture
 import capture_initial_load as initial_capture
 from capture_storage import StorageError
-from import_nms_history import strict_json
+from import_nms_history import HistoryImportError, strict_json
 from nms_baseline_candidate import (
     CandidateError,
     InitialCandidateSink,
@@ -52,6 +53,8 @@ from promote_nms_baseline import (
 PHASES = ("initial", "overlap", "catch-up")
 CAPTURE_TABLE = "baseline_replacement_captures"
 ARCHIVE_TABLE = "baseline_replacement_archive"
+SPA_155_CAPTURE_RELEASE = "d04c6b95ab72cd4bda39661567c06352ca09813b"
+SPA_155_DEADLINE = "2026-12-06T16:57:56Z"
 
 
 class ReplacementError(PromotionError):
@@ -61,6 +64,7 @@ class ReplacementError(PromotionError):
         REPLACEMENT_PUBLICATION_CHANGED NO_REPLACEMENT_RESERVATION NO_ACCEPTED_REPLACEMENT
         EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED PRIVATE_STORAGE_CAPACITY_UNAVAILABLE
         PUBLICATION_PREDECESSOR_REQUIRED SUPERSEDED_PUBLICATION_INVALID
+        REPLACEMENT_COMPATIBILITY_INVALID REPLACEMENT_COMPATIBILITY_APPROVAL_REQUIRED
     """.split()
     )
 
@@ -77,6 +81,36 @@ def approval_matches(approval, expected):
         and hmac.compare_digest(approval, expected),
         "APPROVAL_MISMATCH",
     )
+
+
+def reviewed_pair_digests(value):
+    require(
+        isinstance(value, (list, tuple))
+        and len(value) == 3
+        and all(isinstance(item, str) and re.fullmatch("[0-9a-f]{64}", item) for item in value)
+        and len(set(value)) == 3,
+        "REPLACEMENT_COMPATIBILITY_INVALID",
+    )
+    return sorted(value)
+
+
+def read_reviewed_pairs(store, filename):
+    path = Path(filename)
+    require(
+        path.is_absolute() and not any((parent / ".git").exists() for parent in path.parents),
+        "REPLACEMENT_COMPATIBILITY_INVALID",
+    )
+    try:
+        for location in (path.parent, path):
+            store.storage.validate_location(location)
+            store.storage.verify_private(location)
+        with path.open("rb") as stream:
+            raw = stream.read(1025)
+        require(len(raw) <= 1024, "REPLACEMENT_COMPATIBILITY_INVALID")
+        pairs = strict_json(raw)
+    except (OSError, StorageError, HistoryImportError):
+        raise ReplacementError("REPLACEMENT_COMPATIBILITY_INVALID") from None
+    return reviewed_pair_digests(pairs)
 
 
 def cursor(at):
@@ -593,7 +627,32 @@ class Replacement:
                 "attempt": attempt,
             }
 
-    def _acceptance_inputs(self, db, state, reviewed):
+    def _capture_provenance(self, db, phase, evidence, receipt, binding):
+        row = db.execute(
+            f"SELECT binding,approval FROM {CAPTURE_TABLE} WHERE attempt=?", (evidence["attempt"],)
+        ).fetchone()
+        require(row is not None, "EVIDENCE_INVALID")
+        try:
+            saved = strict_json(row[0].encode())
+        except HistoryImportError:
+            raise ReplacementError("EVIDENCE_INVALID") from None
+        require(isinstance(saved, dict), "EVIDENCE_INVALID")
+        approval = saved.pop("approval_sha256", None)
+        initial = phase == "initial"
+        require(
+            approval == row[1] == digest(saved)
+            and saved.get("operation") == "NMS_REPLACEMENT_CAPTURE_V1"
+            and saved.get("phase") == phase
+            and saved.get("release") == SPA_155_CAPTURE_RELEASE
+            and saved.get("store_account_sha256") == self.ops.scope
+            and saved.get("expires_utc") == (None if initial else binding["expires_utc"])
+            and saved.get("requested_since_utc")
+            == (None if initial else receipt["requested_since_utc"]),
+            "EVIDENCE_INVALID",
+        )
+        return approval
+
+    def _acceptance_inputs(self, db, state, reviewed, *, reviewed_pairs=None):
         ops = self.ops.state()
         predecessor, _ = self._predecessor(db, state, ops, self.clock())
         control = replacement_control(db)
@@ -601,7 +660,16 @@ class Replacement:
             control is not None and set(control["captures"]) == set(PHASES),
             "REPLACEMENT_PHASE_MISMATCH",
         )
-        require(control["release"] == self.release, "REPLACEMENT_RELEASE_CHANGED")
+        if reviewed_pairs is None:
+            require(control["release"] == self.release, "REPLACEMENT_RELEASE_CHANGED")
+        else:
+            reviewed_pairs = reviewed_pair_digests(reviewed_pairs)
+            require(
+                control["release"] == SPA_155_CAPTURE_RELEASE
+                and control["release"] != self.release
+                and "acceptance" not in control,
+                "REPLACEMENT_RELEASE_CHANGED",
+            )
         require(control["predecessor"] == predecessor, "REPLACEMENT_PUBLICATION_CHANGED")
         files, evidence, receipts, bodies = {}, {}, {}, {}
         for phase in PHASES:
@@ -638,9 +706,30 @@ class Replacement:
             "expires_utc": stamp(deadline),
             "external_account_attestation_required": True,
         }
+        if reviewed_pairs is not None:
+            require(deadline == instant(SPA_155_DEADLINE), "REPLACEMENT_COMPATIBILITY_INVALID")
+            compatibility = {
+                **{key: value for key, value in binding.items() if key != "reviewed_utc"},
+                "operation": "NMS_SPA_155_REPLACEMENT_COMPATIBILITY_V1",
+                "capture_release": control["release"],
+                "capture_approvals": {
+                    phase: self._capture_provenance(
+                        db, phase, evidence[phase], receipts[phase], binding
+                    )
+                    for phase in PHASES
+                },
+                "accounting": {
+                    "attempts": state["attempt_count"],
+                    "calls": state["call_count"],
+                    "responses": state["response_count"],
+                    "active_reservations": 0,
+                },
+                "catch_up_pair_sha256": reviewed_pairs,
+            }
+            binding["compatibility"] = {**compatibility, "approval_sha256": digest(compatibility)}
         return binding, receipts, bodies, ops, staged
 
-    def _decode_and_reconcile(self, receipts, bodies):
+    def _decode_and_reconcile(self, receipts, bodies, *, reviewed_pairs=None):
         initial = receipts["initial"]
         directory = self.store.root / "initial-load-evidence" / initial["attempt"]
         started = initial["capture_started_utc"]
@@ -666,12 +755,15 @@ class Replacement:
                 requested_since_utc=receipt["requested_since_utc"],
                 request_started_utc=receipt["capture_started_utc"],
                 received_utc=receipt["capture_completed_utc"],
+                preserve_unresolved_pairs=reviewed_pairs if phase == "catch-up" else None,
             )
             audits[phase] = candidate["delta_candidate"]["audit"]
         return candidate, audits
 
-    def _build_candidate(self, receipts, bodies, reviewed):
-        candidate, audits = self._decode_and_reconcile(receipts, bodies)
+    def _build_candidate(self, receipts, bodies, reviewed, *, reviewed_pairs=None):
+        candidate, audits = self._decode_and_reconcile(
+            receipts, bodies, reviewed_pairs=reviewed_pairs
+        )
         accepted = promote_baseline(
             candidate,
             gates=dict.fromkeys(sorted(REQUIRED_ACTIVATION_GATES), True),
@@ -680,13 +772,14 @@ class Replacement:
         accepted["watermark"] = stamp(cursor(receipts["catch-up"]["capture_started_utc"]))
         return accepted, audits
 
-    def _review_acceptance(self, reviewed):
-        with self.store.review_connect() as db:
-            db.execute("BEGIN")
-            binding, receipts, bodies, _, _ = self._acceptance_inputs(
-                db, self.store.load(db), reviewed
-            )
-        candidate, audits = self._build_candidate(receipts, bodies, reviewed)
+    def _project_acceptance(self, binding, receipts, bodies, reviewed):
+        compatibility = binding.get("compatibility")
+        candidate, audits = self._build_candidate(
+            receipts,
+            bodies,
+            reviewed,
+            reviewed_pairs=compatibility["catch_up_pair_sha256"] if compatibility else None,
+        )
         body = encode(candidate)
         candidate_bytes = len(body)
         require(candidate_bytes <= MAX_CANDIDATE_BYTES, "CANDIDATE_SIZE_LIMIT")
@@ -699,7 +792,7 @@ class Replacement:
             "DELTA_GAP",
         )
         require(self.clock() < instant(binding["expires_utc"]), "STALE_APPROVAL")
-        binding.update(
+        projection = dict(
             candidate_sha256=candidate_sha,
             candidate_bytes=candidate_bytes,
             proposed_watermark_utc=candidate["watermark"],
@@ -707,10 +800,41 @@ class Replacement:
             audits=audits,
             catalog_records=len(candidate["catalog"]),
         )
+        return projection, candidate
+
+    def review_compatibility(self, reviewed_pairs):
+        reviewed_pairs = reviewed_pair_digests(reviewed_pairs)
+        reviewed = self.clock()
+        with self.store.review_connect() as db:
+            db.execute("BEGIN")
+            binding, receipts, bodies, _, _ = self._acceptance_inputs(
+                db, self.store.load(db), reviewed, reviewed_pairs=reviewed_pairs
+            )
+        self._project_acceptance(binding, receipts, bodies, reviewed)
+        return binding["compatibility"]
+
+    def _review_acceptance(self, reviewed, *, reviewed_pairs=None, compatibility_approval=None):
+        require(
+            (reviewed_pairs is None) == (compatibility_approval is None),
+            "REPLACEMENT_COMPATIBILITY_APPROVAL_REQUIRED",
+        )
+        with self.store.review_connect() as db:
+            db.execute("BEGIN")
+            binding, receipts, bodies, _, _ = self._acceptance_inputs(
+                db, self.store.load(db), reviewed, reviewed_pairs=reviewed_pairs
+            )
+        if reviewed_pairs is not None:
+            approval_matches(compatibility_approval, binding["compatibility"]["approval_sha256"])
+        projection, candidate = self._project_acceptance(binding, receipts, bodies, reviewed)
+        binding.update(projection)
         return {**binding, "approval_sha256": digest(binding)}, candidate
 
-    def review_acceptance(self):
-        return self._review_acceptance(self.clock())[0]
+    def review_acceptance(self, *, reviewed_pairs=None, compatibility_approval=None):
+        return self._review_acceptance(
+            self.clock(),
+            reviewed_pairs=reviewed_pairs,
+            compatibility_approval=compatibility_approval,
+        )[0]
 
     def _accepted_receipt(self, db, approval):
         if not db.execute(
@@ -730,7 +854,9 @@ class Replacement:
             return receipt
         return None
 
-    def accept(self, reviewed_utc, approval, *, attest):
+    def accept(
+        self, reviewed_utc, approval, *, attest, reviewed_pairs=None, compatibility_approval=None
+    ):
         require(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         require(
             isinstance(approval, str) and re.fullmatch("[0-9a-f]{64}", approval),
@@ -741,9 +867,26 @@ class Replacement:
                 prior = self._accepted_receipt(db, approval)
                 if prior:
                     require(prior["reviewed_utc"] == reviewed_utc, "APPROVAL_MISMATCH")
+                    compatibility = prior.get("compatibility")
+                    if compatibility is not None:
+                        approval_matches(compatibility_approval, compatibility["approval_sha256"])
+                        require(
+                            reviewed_pair_digests(reviewed_pairs)
+                            == compatibility["catch_up_pair_sha256"],
+                            "APPROVAL_MISMATCH",
+                        )
+                    else:
+                        require(
+                            reviewed_pairs is None and compatibility_approval is None,
+                            "APPROVAL_MISMATCH",
+                        )
                     return {**prior, "status": "ALREADY_ACCEPTED"}
             self._capacity(0)
-            review, candidate = self._review_acceptance(instant(reviewed_utc))
+            review, candidate = self._review_acceptance(
+                instant(reviewed_utc),
+                reviewed_pairs=reviewed_pairs,
+                compatibility_approval=compatibility_approval,
+            )
             approval_matches(approval, review["approval_sha256"])
             self.ops.delivery.check_current(review["previous"])
             values, _ = production_state_values(
@@ -758,7 +901,10 @@ class Replacement:
                     "REPLACEMENT_PHASE_MISMATCH",
                 )
                 binding, _, bodies, prior_ops, stage = self._acceptance_inputs(
-                    db, state, instant(reviewed_utc)
+                    db,
+                    state,
+                    instant(reviewed_utc),
+                    reviewed_pairs=reviewed_pairs,
                 )
                 del bodies
                 require(
@@ -775,6 +921,8 @@ class Replacement:
                 self.store.save(db, state)
                 control["acceptance"] = approval
                 save_control(db, control)
+                if reviewed_pairs is not None:
+                    require(self.clock() < instant(review["expires_utc"]), "STALE_APPROVAL")
             return {**review, "status": "ACCEPTED_PRIVATE_NOT_PUBLISHED"}
 
     def _publication(self, db, freshness_hours):
@@ -953,6 +1101,7 @@ def main():
         "capture",
         "review-interruption",
         "account-interruption",
+        "review-compatibility",
         "review-acceptance",
         "accept",
         "review-publication",
@@ -971,6 +1120,10 @@ def main():
             sub.add_argument("--attempt", required=True)
         if name == "accept":
             sub.add_argument("--reviewed-utc", required=True)
+        if name in ("review-compatibility", "review-acceptance", "accept"):
+            sub.add_argument("--reviewed-pairs-file", required=name == "review-compatibility")
+        if name in ("review-acceptance", "accept"):
+            sub.add_argument("--approve-compatibility")
         if name in ("review-publication", "stage-publication", "serve-publication", "publish"):
             sub.add_argument("--freshness-hours", type=int, required=True)
         if name in ("stage-publication", "serve-publication"):
@@ -1009,10 +1162,29 @@ def main():
             result = replacement.account_interruption(
                 args.attempt, args.approve, attest=args.external_history_attested
             )
-        elif args.command == "accept":
-            result = replacement.accept(
-                args.reviewed_utc, args.approve, attest=args.external_history_attested
+        elif args.command in ("review-compatibility", "review-acceptance", "accept"):
+            pairs = (
+                read_reviewed_pairs(replacement.store, args.reviewed_pairs_file)
+                if args.reviewed_pairs_file is not None
+                else None
             )
+            if args.command == "review-compatibility":
+                result = replacement.review_compatibility(pairs)
+            else:
+                options = {
+                    "reviewed_pairs": pairs,
+                    "compatibility_approval": args.approve_compatibility,
+                }
+                result = (
+                    replacement.review_acceptance(**options)
+                    if args.command == "review-acceptance"
+                    else replacement.accept(
+                        args.reviewed_utc,
+                        args.approve,
+                        attest=args.external_history_attested,
+                        **options,
+                    )
+                )
         elif args.command == "publish":
             result = replacement.publish(args.freshness_hours, args.approve)
         elif args.command == "review-publication":

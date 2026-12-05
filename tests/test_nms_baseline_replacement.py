@@ -17,10 +17,16 @@ from tests.test_nms_baseline_candidate import envelope, feature
 from tests.test_nms_operations import PUBLIC_BEFORE, RELEASE, LocalPages, initial
 from tests.test_nms_refresh import CREDENTIALS, TOKEN, synthetic_store
 from capture_initial_load import execute as standalone_initial
-from nms_baseline_candidate import CandidateError, REQUIRED_ACTIVATION_GATES
-from nms_baseline_replacement import ARCHIVE_TABLE, Replacement
+from nms_baseline_candidate import CandidateError, REQUIRED_ACTIVATION_GATES, _candidate_bytes
+from nms_baseline_replacement import (
+    ARCHIVE_TABLE,
+    SPA_155_CAPTURE_RELEASE,
+    SPA_155_DEADLINE,
+    Replacement,
+    save_control,
+)
 from nms_engine import accepted_candidate, execute_offline_cycle
-from nms_operations import Operations
+from nms_operations import Operations, digest
 from nms_pages_delivery import PublicationError, verify
 from nms_refresh import encode, replacement_control
 from nms_refresh_contract import RefreshError, instant, stamp
@@ -194,6 +200,34 @@ class ReplacementTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.s = Scenario(self.temp.name)
+
+    def capture_spa155_conflicts(
+        self, airports=("ZZZZ", "ZZZZ", "ZZZZ"), *, extra=False, missing=False
+    ):
+        s = self.s
+        s.now = instant(SPA_155_DEADLINE) - timedelta(hours=24) + timedelta(seconds=1)
+        s.replacement = Replacement(s.ops, SPA_155_CAPTURE_RELEASE)
+        first, second = [], []
+        for index, airport in enumerate((*airports, "ZZZZ") if extra else airports):
+            identity = f"SYNTHETIC-CONFLICT-{index}"
+            first.append(feature(identity, airport))
+            second.append(
+                feature(identity, airport, text="CHANGED", updated="2026-11-16T12:54:00+00:00")
+            )
+        captures = [s.capture("initial")]
+        for phase, features in (
+            ("overlap", first),
+            ("catch-up", second[:-1] if missing else second),
+        ):
+            s.now += timedelta(minutes=3)
+            s.provider.delta = encode(envelope(features))
+            captures.append(s.capture(phase))
+        originals = {
+            f"SYNTHETIC-CONFLICT-{index}": pair
+            for index, pair in enumerate(zip(first[:3], second[:3]))
+        }
+        pairs = [hashlib.sha256(_candidate_bytes(pair)).hexdigest() for pair in originals.values()]
+        return Replacement(s.ops, RELEASE), captures, originals, pairs
 
     def test_complete_replacement_with_git_and_postpush_recovery(self):
         s = self.s
@@ -542,14 +576,182 @@ class ReplacementTests(unittest.TestCase):
         s = self.s
         captures = s.capture_all()
         review = s.replacement.review_acceptance()
+        self.assert_acceptance_recovers(s.replacement, captures, review)
+
+    def test_spa155_compatibility_and_separate_acceptance_survive_hard_exit(self):
+        s = self.s
+        replacement, captures, originals, pairs = self.capture_spa155_conflicts()
+        with self.assertRaisesRegex(CandidateError, "CONFLICTING_UPDATE"):
+            s.replacement.review_acceptance()
+        with self.assertRaisesRegex(RefreshError, "REPLACEMENT_RELEASE_CHANGED"):
+            replacement.review_acceptance()
+        with self.assertRaisesRegex(RefreshError, "REPLACEMENT_RELEASE_CHANGED"):
+            s.replacement.review_compatibility(pairs)
+        with self.assertRaisesRegex(RefreshError, "REPLACEMENT_RELEASE_CHANGED"):
+            replacement.review_capture("catch-up")
+        with self.assertRaisesRegex(RefreshError, "REPLACEMENT_COMPATIBILITY_APPROVAL_REQUIRED"):
+            replacement.review_acceptance(reviewed_pairs=pairs)
+        compatibility = replacement.review_compatibility(pairs)
+        self.assertEqual(compatibility["capture_release"], SPA_155_CAPTURE_RELEASE)
+        self.assertEqual(compatibility["release"], RELEASE)
+        self.assertEqual(instant(compatibility["expires_utc"]), instant(SPA_155_DEADLINE))
+        self.assertEqual(
+            compatibility["accounting"],
+            {
+                "attempts": 4,
+                "calls": 8,
+                "responses": 7,
+                "active_reservations": 0,
+            },
+        )
+        for phase, capture in zip(("initial", "overlap", "catch-up"), captures):
+            evidence = compatibility["evidence"][phase]
+            self.assertEqual(evidence["sha256"], capture["sha256"])
+            self.assertEqual(evidence["attempt"], capture["attempt"])
+            self.assertEqual(len(evidence["receipt_sha256"]), 64)
+        options = {
+            "reviewed_pairs": pairs,
+            "compatibility_approval": compatibility["approval_sha256"],
+        }
+        with self.assertRaisesRegex(RefreshError, "APPROVAL_MISMATCH"):
+            Replacement(s.ops, "7" * 40).review_acceptance(**options)
+        with self.assertRaisesRegex(RefreshError, "APPROVAL_MISMATCH"):
+            replacement.review_acceptance(**{**options, "reviewed_pairs": [*pairs[:2], "e" * 64]})
+        review = replacement.review_acceptance(**options)
+        self.assertEqual(review["compatibility"], compatibility)
+        self.assertEqual(
+            review["approval_sha256"],
+            digest({key: value for key, value in review.items() if key != "approval_sha256"}),
+        )
+        s.now += timedelta(seconds=1)
+        self.assertNotEqual(
+            replacement.review_acceptance(**options)["approval_sha256"], review["approval_sha256"]
+        )
+        with self.assertRaisesRegex(RefreshError, "APPROVAL_MISMATCH"):
+            replacement.accept(
+                review["reviewed_utc"], compatibility["approval_sha256"], attest=True, **options
+            )
+        self.assert_acceptance_recovers(replacement, captures, review, **options)
+        candidate = accepted_candidate(s.store_state())
+        conflicts = candidate["unresolved_revision_conflicts"]
+        self.assertEqual(len(conflicts), 3)
+        self.assertEqual({item["pair_sha256"] for item in conflicts}, set(pairs))
+        for item in conflicts:
+            identity = item["prior"]["source_identity"]
+            self.assertEqual(
+                tuple(item[key]["original_feature"] for key in ("prior", "incoming")),
+                originals[identity],
+            )
+            self.assertNotIn(identity, candidate["catalog"])
+        self.assertEqual(len(s.ops._project(candidate, None)[0]["airports"]), 130)
+        with s.store.review_connect() as db:
+            self.assertEqual(replacement_control(db)["release"], SPA_155_CAPTURE_RELEASE)
+            saved = replacement._accepted_receipt(db, review["approval_sha256"])
+        self.assertEqual(saved["compatibility"], compatibility)
+        self.assertEqual(s.delivery.pushes, 0)
+
+    def test_spa155_rejects_missing_changed_and_duplicate_pair_digests(self):
+        replacement, _, _, pairs = self.capture_spa155_conflicts()
+        for invalid in (pairs[:2], [pairs[0]] * 3):
+            with self.assertRaisesRegex(RefreshError, "REPLACEMENT_COMPATIBILITY_INVALID"):
+                replacement.review_compatibility(invalid)
+        with self.assertRaisesRegex(CandidateError, "CONFLICTING_UPDATE"):
+            replacement.review_compatibility([*pairs[:2], "e" * 64])
+
+    def test_spa155_rejects_unexpected_conflict(self):
+        replacement, _, _, pairs = self.capture_spa155_conflicts(extra=True)
+        with self.assertRaisesRegex(CandidateError, "CONFLICTING_UPDATE"):
+            replacement.review_compatibility(pairs)
+
+    def test_spa155_requires_every_reviewed_conflict_to_be_present(self):
+        replacement, _, _, pairs = self.capture_spa155_conflicts(missing=True)
+        with self.assertRaisesRegex(CandidateError, "CONFLICTING_UPDATE"):
+            replacement.review_compatibility(pairs)
+
+    def test_spa155_rejects_even_reviewed_c070_pair(self):
+        replacement, _, _, pairs = self.capture_spa155_conflicts(("ZZZZ", "ZZZZ", "KMEM"))
+        with self.assertRaisesRegex(CandidateError, "CONFLICTING_UPDATE"):
+            replacement.review_compatibility(pairs)
+
+    def test_spa155_rejects_changed_receipt_and_ledger(self):
+        s = self.s
+        replacement, captures, _, pairs = self.capture_spa155_conflicts()
+        compatibility = replacement.review_compatibility(pairs)
+        options = {
+            "reviewed_pairs": pairs,
+            "compatibility_approval": compatibility["approval_sha256"],
+        }
+        review = replacement.review_acceptance(**options)
+        attempt = captures[-1]["attempt"]
+        path = s.store.root / "delta-probe-evidence" / attempt / "receipt.json"
+        receipt = path.read_bytes()
+        path.write_bytes(receipt + b" ")
+        with self.assertRaisesRegex(RefreshError, "EVIDENCE_INVALID"):
+            replacement.accept(
+                review["reviewed_utc"], review["approval_sha256"], attest=True, **options
+            )
+        with s.store.connect() as db, s.store.transaction(db):
+            db.execute(
+                "UPDATE responses SET body=? WHERE attempt=? AND stage='delta-probe-receipt'",
+                (receipt + b" ", attempt),
+            )
+        with self.assertRaisesRegex(RefreshError, "APPROVAL_MISMATCH"):
+            replacement.review_acceptance(**options)
+        path.write_bytes(receipt)
+        with s.store.connect() as db, s.store.transaction(db):
+            db.execute(
+                "UPDATE responses SET body=? WHERE attempt=? AND stage='delta-probe-receipt'",
+                (receipt, attempt),
+            )
+            old_body = s.rows(s.failed_attempt)[2][0][3]
+            db.execute(
+                "UPDATE responses SET body=? WHERE attempt=? AND stage='delta'",
+                (old_body.replace(b"OLD-FAILED", b"OLD-ALTERD"), s.failed_attempt),
+            )
+        with self.assertRaisesRegex(RefreshError, "APPROVAL_MISMATCH"):
+            replacement.review_acceptance(**options)
+        self.assertEqual(s.store_state()["recovery"], "CONFLICT")
+        self.assertEqual(len(s.provider.requests), 6)
+
+    def test_spa155_deadline_during_transaction_rolls_back(self):
+        s = self.s
+        replacement, _, _, pairs = self.capture_spa155_conflicts()
+        compatibility = replacement.review_compatibility(pairs)
+        options = {
+            "reviewed_pairs": pairs,
+            "compatibility_approval": compatibility["approval_sha256"],
+        }
+        review = replacement.review_acceptance(**options)
+        before = s.store.snapshot()
+
+        def expire_after_writes(db, control):
+            save_control(db, control)
+            s.now = instant(SPA_155_DEADLINE)
+
+        with patch("nms_baseline_replacement.save_control", expire_after_writes):
+            with self.assertRaisesRegex(RefreshError, "STALE_APPROVAL"):
+                replacement.accept(
+                    review["reviewed_utc"], review["approval_sha256"], attest=True, **options
+                )
+        self.assertEqual(s.store.snapshot(), before)
+        with s.store.review_connect() as db:
+            self.assertNotIn("acceptance", replacement_control(db))
+            self.assertEqual(db.execute(f"SELECT count(*) FROM {ARCHIVE_TABLE}").fetchone()[0], 0)
+        with self.assertRaisesRegex(RefreshError, "STALE_APPROVAL"):
+            replacement.review_compatibility(pairs)
+        with self.assertRaisesRegex(RefreshError, "STALE_APPROVAL"):
+            replacement.review_acceptance(**options)
+
+    def assert_acceptance_recovers(self, replacement, captures, review, **options):
+        s = self.s
         previous_snapshot = s.store.snapshot()
         previous_ops = s.ops.state()
         accounting = [s.rows(item["attempt"]) for item in captures] + [s.rows(s.failed_attempt)]
         child = """
-import os, sys
-from tests.test_nms_baseline_replacement import Operations, RELEASE, Replacement, SimulatedPages, instant
+import json, os, sys
+from tests.test_nms_baseline_replacement import Operations, Replacement, SimulatedPages, instant
 from nms_refresh import Store
-root, account, at, reviewed, approval = sys.argv[1:]
+root, account, release, at, reviewed, approval, options = sys.argv[1:]
 store = Store(root, account=account)
 ops = Operations(store, clock=lambda: instant(at), delivery=SimulatedPages())
 save = store.save
@@ -559,7 +761,7 @@ def stop(db, state):
     save(db, state)
     os._exit(81)
 store.save = stop
-Replacement(ops, RELEASE).accept(reviewed, approval, attest=True)
+Replacement(ops, release).accept(reviewed, approval, attest=True, **json.loads(options))
 """
         result = subprocess.run(
             [
@@ -569,9 +771,11 @@ Replacement(ops, RELEASE).accept(reviewed, approval, attest=True)
                 child,
                 str(s.store.root),
                 s.store.account,
+                replacement.release,
                 stamp(s.now),
                 review["reviewed_utc"],
                 review["approval_sha256"],
+                json.dumps(options),
             ],
             check=False,
         )
@@ -599,6 +803,14 @@ Replacement(ops, RELEASE).accept(reviewed, approval, attest=True)
         self.assertEqual(
             [s.rows(item["attempt"]) for item in captures] + [s.rows(s.failed_attempt)], accounting
         )
-        self.assertEqual(s.accept(review)["status"], "ACCEPTED_PRIVATE_NOT_PUBLISHED")
-        self.assertEqual(s.accept(review)["status"], "ALREADY_ACCEPTED")
+        for status in ("ACCEPTED_PRIVATE_NOT_PUBLISHED", "ALREADY_ACCEPTED"):
+            self.assertEqual(
+                replacement.accept(
+                    review["reviewed_utc"], review["approval_sha256"], attest=True, **options
+                )["status"],
+                status,
+            )
+        self.assertEqual(
+            [s.rows(item["attempt"]) for item in captures] + [s.rows(s.failed_attempt)], accounting
+        )
         self.assertEqual(len(s.provider.requests), 6)

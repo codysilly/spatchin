@@ -276,6 +276,31 @@ if ($LASTEXITCODE -ne 0) { throw 'Acceptance was not confirmed' }
 
 Verify the new watermark and accepted retrieval time, accounted row totals and historical attempts, calls and responses. In the protected ledger, `baseline_replacement_archive` records `approval`, `prior_state`, `prior_operations`, `prior_stage`, `accepted` and later `publication`. `baseline_replacement_captures` retains each replacement reservation binding/approval and any approved interruption disposition. Keep both old and new baselines and raw evidence private.
 
+#### SPA-155 compatibility for the three retained captures
+
+This procedure applies to the completed Initial Load, overlap and catch-up captured under `d04c6b95ab72cd4bda39661567c06352ca09813b`. The 24-hour replacement window ends at `2026-12-06T16:57:56Z` (10:57:56 a.m. CST on December 6). Keep the designated collector disabled. Use the exact clean corrected release authorized by the owner and set `$Replace` with that release. The installed collector release remains a separate rollout decision.
+
+From the independently reviewed protected evidence, prepare a JSON array of the three distinct lowercase SHA-256 pair digests. Each digest covers the canonical JSON encoding used by `nms_refresh.encode` of `[overlap original GeoJSON feature, catch-up original GeoJSON feature]`. Keep the file in an owner-protected directory outside every checkout. Use the existing private-storage controls for the directory and file. Keep the originals, pair digests, receipts, and approvals in protected evidence. The Initial Load and overlap still reconcile strictly. Catch-up requires all three pairs and stops on any missing, changed, additional or C070 conflict. Both originals are preserved in the private conflict archive with their capture times and source representations. The public projection excludes those conflicts.
+
+```powershell
+$PairsFile = Read-Host 'Absolute path to the protected reviewed pair digest file'
+$PairsArgs = @('--reviewed-pairs-file', $PairsFile)
+$Compatibility = & $Python @Replace review-compatibility @PairsArgs | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'SPA-155 compatibility review failed' }
+```
+
+Review the compatibility output privately with the owner. It binds both releases, the physical ledger and account, all three original capture approvals and receipt and response hashes, current accounting and ledger digest, the three pair digests, the predecessor and staging evidence, and the fixed deadline. Obtain explicit owner authorization for that compatibility digest and the corrected release. Compatibility review verifies the projection in memory and leaves the existing hold and request accounting intact.
+
+```powershell
+$ApprovedCompatibility = Read-Host 'Owner-approved SPA-155 compatibility SHA-256'
+if ($ApprovedCompatibility -cne $Compatibility.approval_sha256) { throw 'Compatibility approval differs from review' }
+$CompatibilityArgs = $PairsArgs + @('--approve-compatibility', $ApprovedCompatibility)
+$Accept = & $Python @Replace review-acceptance @CompatibilityArgs | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Replacement acceptance review failed' }
+```
+
+Verify all 130 airport entries and compare the projected manifest and watermark with the offline proof. Obtain separate owner approval for this fresh acceptance digest and external-account attestation under step 5. The acceptance digest includes the compatibility evidence. If acceptance is authorized, use step 5's `accept` command with `@CompatibilityArgs` and the fresh acceptance review's exact timestamp and separate approval. Retain both approvals and the reviewed pairs for an identical retry following authorized journal recovery. SQLite atomically archives the predecessor and installs the candidate. The original capture release, receipts and reservation records retain their provenance. A retry after commit can return the existing receipt. An uncommitted acceptance must pass the original deadline check again. If evidence changes or the window expires, stop with the scheduled collector disabled. Publication and collector activation retain their separate approvals.
+
 6. **Privately review and separately publish the exact replacement.** Use the approved freshness interval (currently two hours for the hourly policy) and check all 130 C070 airport entries, UTC retrieval evidence, warnings, provenance, original representations, privacy exclusions and SCAN. `stage-publication` saves exact private bytes and `serve-publication` provides the existing loopback review UI. Review the deployment destination and independently verify the repository and public predecessor's byte count and SHA-256 before approving. After release, verify the snapshot-only change in Git history and the successful Pages deployment of a source commit containing those exact bytes. A retry may verify a newer source commit that retains the same snapshot. Independently check public retrieval UTC, bytes and SHA-256 in the dashboard's source. The launcher requires both Git source and public bytes to match the exact manifest. If publishing fails after acceptance, preserve the approved pending record and retry `publish` with the original digest and same freshness argument. It makes no FAA requests and will verify exact bytes already pushed. Keep the last verified manifest authoritative until verification succeeds.
 
 ```powershell
