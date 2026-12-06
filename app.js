@@ -243,7 +243,7 @@ function advertised(text,kind,qualified=false){
   const ok=()=>g.dirs===null?(!g.after||(!g.a&&!g.d&&g.ty>0&&g.ap>0&&g.intro!=='AND'&&g.intro!=='OR')):(g.dirs!=='none'||g.inUse>0);
   for(let i=0;i<t.length;i++){
    const w=t[i],p=t[i-1]||'';
-   if(CONN.has(w)){conn=w;continue;}
+   if(CONN.has(w)){if((conn==='AND'||conn==='OR')&&(w==='AND'||w==='OR'))return null;conn=w;continue;}
    const isA=ARR.has(w),isD=DEP.has(w),isT=TYPE.has(w);
    if(isA||isD||isT){
     if(g.dirs!==null){
@@ -281,7 +281,12 @@ function advertised(text,kind,qualified=false){
     const v=pad(w);
     if(g.dirs==='arr'||g.dirs==='both')out.arr.push(v);
     if(g.dirs==='dep'||g.dirs==='both')out.dep.push(v);
-    if(g.dirs==='dep')i=tail(t,i+1);
+    if(g.dirs==='dep'){
+     const end=tail(t,i+1);
+     // A bare runway-like token after an intersection/length tail is ambiguous.
+     if(end>i&&ID.test(t[end+1]||''))return null;
+     i=end;
+    }
    }else return null;
    conn='';
   }
@@ -297,7 +302,7 @@ function advertised(text,kind,qualified=false){
  // Fail closed (never truncate) on pathological input, so a dropped tail cannot hide a restriction.
  if(normalized.length>50000)return [];
  // Stop at a marked notice section; preserve the full original report in the reader.
- const notice=normalized.search(/(?:^|[.!?;]\s*)(?:NOTAMS?|NOTICES?\s+TO\s+AIR\s*MEN)\b/);
+ const notice=normalized.search(/(?:^|[.!?;,]\s*)(?:NOTAMS?|NOTICES?\s+TO\s+AIR\s*MEN)\b/);
  const before=notice<0?normalized:normalized.slice(0,notice);
  const found=new Set();
  const sentences=before.split(/[.!?;](?:\s+|$)/);
