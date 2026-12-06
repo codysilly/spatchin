@@ -52,7 +52,7 @@ for(const width of [1440,390])test(`inline rows, keyboard, exact text, SCAN, ind
  try{
   await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const all=page.locator('#airport-notams-KMEM');
-  assert.equal(await all.locator('.notam-title').textContent(),'NOTAM');assert.equal(await all.getAttribute('open'),null);
+  assert.equal(await all.locator('.notam-title').textContent(),'NOTAM (2)');assert.equal(await all.getAttribute('open'),null);
   await page.locator('#runway-toggle-MEM').click();
   const a=page.locator('[data-reader-open="KMEM-18R"]'),b=page.locator('[data-reader-open="KMEM-36L"]');
   await a.focus();await page.keyboard.press('Enter');await b.focus();await page.keyboard.press('Space');
