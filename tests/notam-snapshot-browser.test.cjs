@@ -119,6 +119,13 @@ for(const width of [1440,390])test(`NOTAM time, text and SCAN stay in sync at ${
   assert.equal(await page.locator('#airport-notams-KMSN .reader-notice').count(),0);
   assert.match(await airport.innerText(),/STALE/);
   assert.match(await airport.innerText(),/4 shown/);
+  assert.equal(await airport.evaluate(element=>{
+   const summary=element.closest('.notam-summary');
+   const box=selector=>summary.querySelector(selector).getBoundingClientRect();
+   const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+   const meta=box('.notam-meta');
+   return overlaps(meta,box('.notam-reload'))||overlaps(meta,box('.notam-count'));
+  }),false);
   assert.equal(await runway.textContent(),'NOTAMs (3)');
   assert.equal(await panel.locator('.reader-notice').count(),3);
   assert.equal(await panel.locator('.reader-raw').filter({hasText:'FALLBACK_TOKEN'}).count(),1);
