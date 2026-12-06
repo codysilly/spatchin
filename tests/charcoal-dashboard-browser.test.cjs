@@ -541,7 +541,8 @@ for(const width of [1440,390])test('ATL split ATIS runway lists render on the pr
   await page.waitForFunction(()=>document.querySelector('[data-airport="ATL"] .atis-value')?.textContent==='26R · 27L · 28');
   assert.deepEqual(await panel.locator('.atis-label').allTextContents(),['LANDING','DEPARTING']);
   assert.deepEqual(await panel.locator('.atis-value').allTextContents(),['26R · 27L · 28','26L · 27R']);
-  const geometry=await panel.evaluate(el=>{
+  const geometry=await page.evaluate(()=>{
+   const el=document.querySelector('[data-airport="ATL"] .atis');
    const issue=el.querySelector('.atis-issue strong'),info=el.querySelector('.atis-info'),value=el.querySelector('.atis-value');
    const reload=el.querySelector('.weather-reload').getBoundingClientRect(),grid=el.querySelector('.atis-runways').getBoundingClientRect();
    const summary=el.querySelector('.atis-full summary');
