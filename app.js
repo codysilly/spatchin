@@ -200,82 +200,128 @@ function runwayRow(code,id,wind,notamView){
 }
 // Conservative extraction: only explicit approach/departure clauses, never generic runway mentions.
 function advertised(text,kind,qualified=false){
- const id=String.raw`(?:3[0-6]|[12][0-9]|0?[1-9])[LRC]?(?![A-Z0-9])`;
- const marker=String.raw`(?:RWYS?|R\s?YS?|RUNWAYS?)\s*,?\s*`;
- const apch=String.raw`(?:APCHS?|APPCHS?|APRS?|APPROACH(?:ES)?)`;
- const type=String.raw`(?:ILS(?:\s+PRM)?(?:\s+[YZ])?|VISUAL|VIS|VISA|VA|LOC(?:ALIZER)?|VOR|RNAV(?:\s+[YZ])?(?:\s+(?:GPS|VISUAL|RNP))?|GPS|RNP|CHARTED\s+VISUAL|FAIRGROUNDS\s+VISUAL|QUIET\s+BRIDGE\s+VISUAL)`;
- const types=String.raw`${type}(?:(?:\s+(?:OR|AND)\s+|\s*/\s*|\s*,\s*(?:AND\s+)?)${type})*`;
- const qualifier=String.raw`(?:(?:SIMUL(?:TANEOUS)?|PARL(?:ALLEL)?)\s*,?\s+)?`;
- const sep=String.raw`(?:\s*,\s*(?:(?:AND|OR)\s+)?|\s+(?:AND|OR)\s+|\s*&\s*|\s+)`;
- const arrivalWord=String.raw`(?:LANDING|LNDG|LDG|ARVNG|ARRIVING)`;
- const departureWord=String.raw`(?:DEPG|DEPTG|DEPARTING|DEP)`;
- const expect=String.raw`(?:EXP|EXPECT|XPECT|EXPC)`;
- const aPrefix=String.raw`(?:${qualifier}${types}\s*,?\s+(?:${apch}\s*,?\s+)?(?:TO\s+)?(?:${marker})?|${apch}\s+(?:TO\s+)?(?:${marker})?|${marker})`;
- const aItem=String.raw`(?:${aPrefix})?(${id})(?:\s+${apch})?`;
- const aFirst=String.raw`${aPrefix}(${id})(?:\s+${apch})?`;
- const intersection=String.raw`(?:\s+FROM\s+INT\s+[A-Z]+\s+\d{1,2},\d{3}\s+FEET\s+TODA|\s+FROM\s+(?:INT\s+)?[A-Z]+(?:\s+[A-Z]+){0,2}(?:\s+\d{1,2})?(?:\s+\d{4,5}\s+FT\s+AV(?:L|AIL))?|\s+FULL\s+LENGTH|\s+AT\s+[A-Z]+)?`;
- const dItem=String.raw`(?:${marker})?(${id})${intersection}`;
- const plainItem=String.raw`(?:${marker})?(${id})`;
- const list=item=>String.raw`${item}(?:${sep}${item})*`;
- const typedList=String.raw`${aFirst}(?:${sep}${aItem})*`;
- const aList=list(aItem),dList=list(dItem),plainList=list(plainItem);
- const plainNoCapture=plainList.replace(/\((?!\?)/g,'(?:');
- // Shared wording buckets: no airport identifier is used to select a rule.
- const bucket=[];
- const add=(direction,pattern,item)=>bucket.push({direction,pattern:new RegExp('^'+pattern+'$'),item:new RegExp(item,'g')});
- add('both',String.raw`${arrivalWord}\s+AND\s+${departureWord}\s+(${plainList})`,plainItem);
- add('arr',String.raw`${arrivalWord}\s+(${plainList})(?:\s+${types}\s+${apch}\s+IN\s+USE)?`,plainItem);
- add('arr',String.raw`(?:ARR(?:IVALS?)?)\s+(?:ACFT\s+)?${expect}\s+(?:VECTORS\s+)?(${aList})`,aItem);
- add('arr',String.raw`${expect}\s+(?:VECTORS\s+)?(${typedList})`,aItem);
- add('arr',String.raw`${qualifier}(?:${types}\s+)?${apch}\s+IN\s+USE\s*,?\s+(${aList})`,aItem);
- add('arr',String.raw`${qualifier}(?:${types}\s+)?${apch}\s+(?:TO\s+)?(${aList})\s+IN\s+USE`,aItem);
- add('arr',String.raw`${qualifier}${types}\s+${apch}\s+(?:TO\s+)?(${aList})`,aItem);
- add('arr',String.raw`${qualifier}${types}\s*,?\s+(${aList})\s*(?:,\s*)?(?:${apch}\s+)?IN\s+USE`,aItem);
- add('arr',String.raw`${qualifier}${types}\s*,?\s+(${marker}${id}(?:${sep}${aItem})*)`,aItem);
- add('dep',String.raw`(?:DEPS?|DEPARTURES?)\s+${expect}\s+(${dList})`,dItem);
- add('dep',String.raw`(?:SIMUL(?:TANEOUS)?\s+(?:DEPS?\s*,\s*|PARL(?:ALLEL)?\s+TRAFFIC\s+))?${departureWord}\s+(${dList})(?:\s*,\s*TWR\s+FREQ\s+\d{3}\.\d{1,3})?`,dItem);
- add('dep',String.raw`SIMUL(?:TANEOUS)?\s+(?:DEPS?|DEPARTURES?)\s+IN\s+USE(?:\s*,\s*${expect})?\s+(${dList})`,dItem);
- add('arr',String.raw`${qualifier}${types}\s+(${plainList})\s+USE\s+[YZ]\s+LOC\s+FREQ\s+\d{3}\.\d{1,3}\s+${apch}\s+IN\s+USE`,plainItem);
- const jetRule=new RegExp('^JETS\\s+DEPART\\s+('+marker+id+'(?:'+sep+plainItem.replace(/\((?!\?)/g,'(?:')+')*)\\s+FOR\\s+NOISE\\s+ABATEMENT$');
- const joint=new RegExp(String.raw`^SIMUL(?:TANEOUS)?\s+ARRIVALS?\s+TO\s+(${plainNoCapture})\s+AND\s+DEPARTURES?\s+TO\s+(${plainNoCapture})\s+ARE\s+IN\s+USE$`);
- const preambleRule=new RegExp(String.raw`^(?:(?:SIMUL(?:TANEOUS)?\s+)?${apch}(?:\s+TO\s+(?:INT|PARL)\s+RWYS)?(?:\s+IN\s+USE)?|${qualifier}${types}\s+${apch}\s+IN\s+USE|${marker}${plainNoCapture}\s+IN\s+USE)\s*,\s*(.+)$`);
- // Consume complete lists; intersection/distance/frequency values are not runway IDs.
- function values(fragment,re){return [...fragment.matchAll(re)].map(m=>m[1].padStart(/[LRC]$/.test(m[1])?3:2,'0'));}
- function single(clause){
-  const parts=joint.exec(clause);
-  if(parts){const re=new RegExp(plainItem,'g');return {arr:values(parts[1],re),dep:values(parts[2],re)};}
-  for(const rule of bucket){const m=rule.pattern.exec(clause);if(m){const ids=values(m[1],rule.item);return {arr:rule.direction==='dep'?[]:ids,dep:rule.direction==='arr'?[]:ids};}}
-  return null;
+ // Deterministic token parser: one linear pass per sentence, no recursion, no list-shaped regex.
+ // A sentence is accepted only if EVERY token is understood; otherwise it yields nothing.
+ const S=s=>new Set(s.split(' '));
+ const ARR=S('LANDING LNDG LDG ARVNG ARRIVING ARR ARRIVAL ARRIVALS'),DEP=S('DEPG DEPTG DEPARTING DEP DEPS DEPARTURE DEPARTURES');
+ const MARK=S('RWY RWYS RY RYS RUNWAY RUNWAYS'),APCH=S('APCH APCHS APPCH APPCHS APR APRS APPROACH APPROACHES');
+ const TYPE=S('ILS PRM VISUAL VIS VISA VA LOC LOCALIZER VOR RNAV GPS RNP CHARTED FAIRGROUNDS QUIET BRIDGE');
+ const DESIGNATOR_TYPE=S('ILS PRM LOC LOCALIZER VOR RNAV GPS RNP');
+ const EXPECT=S('EXP EXPECT XPECT EXPC'),QUAL=S('SIMUL SIMULTANEOUS PARL PARALLEL'),NEUTRAL=S('EXP EXPECT XPECT EXPC SIMUL SIMULTANEOUS PARL PARALLEL ARE TO');
+ const CONN=S(', & / AND OR');
+ const reserved=w=>ARR.has(w)||DEP.has(w)||MARK.has(w)||APCH.has(w)||TYPE.has(w)||NEUTRAL.has(w)||CONN.has(w)||/^(?:IN|USE|TWR|FREQ|FROM|AT|FULL|LENGTH)$/.test(w);
+ const isWord=w=>/^[A-Z]+$/.test(w||'')&&!reserved(w);
+ const ID=/^(?:3[0-6]|[12][0-9]|0?[1-9])[LRC]?$/;
+ const TOK=/\d{1,3}(?:,\d{3})+|\d+\.\d+|[A-Z0-9]+|[,&\/]|\S/g;
+ const NEG=/\b(?:NO|NOT|UNAVAILABLE|UNUSABLE|CLOSED|CLSD|OTS|U\/S|IF|UNLESS|EXCEPT|ONLY|CAUTION|RESTRICTED|MAY)\b/;
+ const pad=w=>w.padStart(/[LRC]$/.test(w)?3:2,'0');
+ // Optional departure-only tail after a runway: FROM [INT] words [day] [n FT AVL] | FULL LENGTH | AT word. Returns last consumed index.
+ function tail(t,j){
+  if(t[j]==='FULL'&&t[j+1]==='LENGTH')return j+1;
+  if(t[j]==='AT'&&isWord(t[j+1]))return j+1;
+  if(t[j]!=='FROM')return j-1;
+  let k=j+1;
+  if(t[k]==='INT'&&isWord(t[k+1])&&/^\d{1,2},\d{3}$/.test(t[k+2]||'')&&t[k+3]==='FEET'&&t[k+4]==='TODA')return k+4;
+  if(t[k]==='INT')k++;
+  let n=0;while(n<3&&isWord(t[k])){k++;n++;}
+  if(!n)return j-1;
+  if(/^\d{1,2}$/.test(t[k]||''))k++;
+  if(/^\d{4,5}$/.test(t[k]||'')&&t[k+1]==='FT'&&/^AV(?:L|AIL)$/.test(t[k+2]||''))k+=3;
+  return k-1;
  }
- let attempts=0;
- function parse(clause,depth=0){
-  if(++attempts>128||/\b(?:NO|NOT|UNAVAILABLE|UNUSABLE|CLOSED|CLSD|OTS|U\/S|IF|UNLESS|EXCEPT|ONLY|CAUTION|RESTRICTED|MAY)\b/.test(clause))return null;
-  if(qualified){const match=jetRule.exec(clause);return match?{arr:[],dep:values(match[1],new RegExp(plainItem,'g'))}:null;}
-  const direct=single(clause);
-  if(direct)return direct;
-  if(depth>=4)return null;
-  const preamble=preambleRule.exec(clause);
-  if(preamble)return parse(preamble[1],depth+1);
-  // Do not split a list into arbitrary fragments. Both compound clauses must match.
-  const commas=[...clause.matchAll(/,\s*/g)];
-  if(commas.length>8)return null;
-  for(const comma of commas){
-   const left=parse(clause.slice(0,comma.index).trim(),depth+1);
-   const right=left&&parse(clause.slice(comma.index+comma[0].length).trim(),depth+1);
-   if(left&&right)return {arr:[...left.arr,...right.arr],dep:[...left.dep,...right.dep]};
+ // Cue groups: direction/approach cues accumulate until a runway ID resolves the group's direction.
+ // Runway IDs, markers, connectors and fillers then continue that group; a new cue after an ID starts a new group.
+ function parse(clause){
+  const t=clause.match(TOK)||[];
+  const last=t[t.length-1];
+  // A sentence may not end on a connector, marker or filler: that is a truncated/ambiguous list.
+  if(!t.length||t.length>90||CONN.has(last)||MARK.has(last)||NEUTRAL.has(last))return null;
+  const out={arr:[],dep:[]};
+  const fresh=(intro,after)=>({a:0,d:0,w:0,ty:0,ap:0,intro,after,dirs:null,inUse:0,endedList:false,designator:false});
+  let g=fresh('',false),conn='';
+  // Open group at end/switch: neutral list needs "IN USE"; a trailing cue-only group must be a plain approach-type tail not introduced by AND/OR.
+  const ok=()=>g.dirs===null?(!g.after||(!g.a&&!g.d&&g.ty>0&&g.ap>0&&g.intro!=='AND'&&g.intro!=='OR')):(g.dirs!=='none'||g.inUse>0);
+  for(let i=0;i<t.length;i++){
+   const w=t[i],p=t[i-1]||'';
+   if(CONN.has(w)){if((conn==='AND'||conn==='OR')&&(w==='AND'||w==='OR'))return null;conn=w;continue;}
+   const isA=ARR.has(w),isD=DEP.has(w),isT=TYPE.has(w);
+   if(isA||isD||isT){
+    if(g.dirs!==null){
+     // A separate approach may follow a departure list only at an explicit comma boundary.
+     if(isT&&g.dirs==='dep'&&conn!==',')return null;
+     if(!ok())return null;
+     g=fresh(conn,true);
+    }
+    if(isA){if(g.d)return null;g.a=1;}
+    else if(isD){if(g.a&&conn!=='AND')return null;g.d=1;}
+    else{if(conn)g.designator=false;g.w=1;g.ty++;}
+   }else if(APCH.has(w)){
+    // An approach word must not extend a departure group. Bare APCH alone is not a new explicit approach type.
+    if(g.dirs==='dep'||g.dirs==='both')return null;
+    if(g.dirs===null){g.w=1;g.ap++;}
+   }
+   else if(MARK.has(w)||QUAL.has(w)){}
+   // Fillers are position-bound: EXPECT only before a group's runway (or after "IN USE"), TO only after a cue, ARE only before "IN USE".
+   else if(EXPECT.has(w)){let q=i-1;while(q>=0&&CONN.has(t[q]))q--;if(g.dirs!==null&&t[q]!=='USE')return null;}
+   else if(w==='TO'){if(!(ARR.has(p)||DEP.has(p)||APCH.has(p)||TYPE.has(p)))return null;}
+   else if(w==='ARE'){if(t[i+1]!=='IN')return null;}
+   else if(w==='IN'){if(t[i+1]!=='USE')return null;g.inUse=1;if(g.dirs!==null)g.endedList=true;i++;}
+   else if(w==='ACFT'&&ARR.has(p)){}
+   else if(w==='VECTORS'&&EXPECT.has(p)){}
+   else if(w==='TRAFFIC'&&(p==='PARL'||p==='PARALLEL')){}
+   else if(w==='INT'&&p==='TO'){}
+   else if(/^[A-Z]$/.test(w)&&DESIGNATOR_TYPE.has(p)&&g.dirs===null&&!g.designator){g.designator=true;}
+   else if(w==='TWR'){if(!(g.dirs==='dep'&&t[i+1]==='FREQ'&&/^\d{3}\.\d{1,3}$/.test(t[i+2]||'')&&i+3===t.length))return null;i+=2;}
+   else if(ID.test(w)){
+    if(g.endedList)return null;
+    if(g.dirs===null){
+     g.dirs=g.a&&g.d?'both':g.d&&g.w?null:g.d?'dep':(g.a||g.w)?'arr':'none';
+     if(g.dirs===null)return null; // departure cue mixed with approach cue: ambiguous
+    }
+    const v=pad(w);
+    if(g.dirs==='arr'||g.dirs==='both')out.arr.push(v);
+    if(g.dirs==='dep'||g.dirs==='both')out.dep.push(v);
+    if(g.dirs==='dep'){
+     const end=tail(t,i+1);
+     // A bare runway-like token after an intersection/length tail is ambiguous.
+     if(end>i&&ID.test(t[end+1]||''))return null;
+     i=end;
+    }
+   }else return null;
+   conn='';
   }
-  return null;
+  return ok()?out:null;
  }
+ // Aircraft-specific path (qualified=true): unchanged semantics; only the marker may now repeat (RWYS RWY).
+ const id=String.raw`(?:3[0-6]|[12][0-9]|0?[1-9])[LRC]?(?![A-Z0-9])`;
+ const marker=String.raw`(?:(?:RWYS?|R\s?YS?|RUNWAYS?)\s*,?\s*)+`;
+ const sep=String.raw`(?:\s*,\s*(?:(?:AND|OR)\s+)?|\s+(?:AND|OR)\s+|\s*&\s*|\s+)`;
+ const plainItem=String.raw`(?:${marker})?(${id})`;
+ const jetRule=new RegExp('^JETS\\s+DEPART\\s+('+marker+id+'(?:'+sep+plainItem.replace(/\((?!\?)/g,'(?:')+')*)\\s+FOR\\s+NOISE\\s+ABATEMENT$');
  const normalized=String(text||'').toUpperCase().replace(/\s+/g,' ').trim();
+ // Fail closed (never truncate) on pathological input, so a dropped tail cannot hide a restriction.
+ if(normalized.length>50000)return [];
  // Stop at a marked notice section; preserve the full original report in the reader.
- const notice=normalized.search(/(?:^|[.!?;]\s*)(?:NOTAMS?|NOTICES?\s+TO\s+AIR\s*MEN)\b/);
+ const notice=normalized.search(/(?:^|[.!?;,]\s*)(?:NOTAMS?|NOTICES?\s+TO\s+AIR\s*MEN)\b/);
  const before=notice<0?normalized:normalized.slice(0,notice);
  const found=new Set();
- for(const sentence of before.split(/[.!?;](?:\s+|$)/)){
-  // Normalize only explicitly marked, spoken two-digit runway identifiers.
-  const clause=sentence.trim().replace(/[.;]+$/,'').trim().replace(/\b(RWYS?|RYS?|RUNWAYS?)\s+([0-3])\s+([0-9])\s+(LEFT|RIGHT|CENTER)\b/g,(_m,mark,tens,ones,side)=>`${mark} ${tens}${ones}${side[0]}`);
-  if(!clause||clause.length>400)continue;
-  attempts=0;
+ const sentences=before.split(/[.!?;](?:\s+|$)/);
+ if(sentences.length>400)return [];
+ for(const sentence of sentences){
+  const clause=sentence.trim().replace(/[.;]+$/,'').trim()
+   .replace(/\b(RWYS?|RYS?|RUNWAYS?)\s+([0-3])\s+([0-9])\s+(LEFT|RIGHT|CENTER)\b/g,(_m,mark,tens,ones,side)=>`${mark} ${tens}${ones}${side[0]}`)
+   .replace(/\bR\s+Y(S?)\b/g,'RY$1')
+   .replace(/\bRNAV\s+\((GPS|RNP)\)/g,'RNAV $1')
+   .replace(/^(SIMUL(?:TANEOUS)?)\s+(?:CLSLY\s+SPCD\s+DPNDNT|CLOSELY\s+SPACED\s+DEPENDENT)(?=\s+ILS\b)/,'$1')
+   .replace(/\b(RWYS?|RYS?|RUNWAYS?)(?=\d)/g,'$1 ')
+   .replace(/\s+USE\s+[YZ]\s+LOC\s+FREQ\s+\d{3}\.\d{1,3}(?=\s+APCHS?\b)/,'')
+   .trim();
+  if(!clause||clause.length>400||NEG.test(clause))continue;
+  if(qualified){
+   const m=jetRule.exec(clause);
+   if(m&&kind==='dep')for(const x of m[1].matchAll(new RegExp(plainItem,'g')))found.add(pad(x[1]));
+   continue;
+  }
   const result=parse(clause);
   if(result)for(const runway of result[kind]||[])found.add(runway);
  }
