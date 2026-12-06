@@ -9,6 +9,7 @@ Tests and validation use synthetic inputs and isolated stores.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 
 from import_nms_history import HistoryImportError, strict_json
@@ -20,6 +21,7 @@ from nms_baseline_candidate import (
     reconcile_delta,
 )
 from nms_publication import PublicationError
+from nms_refresh import payload_features
 from nms_refresh_contract import (
     RefreshError,
     Request,
@@ -68,7 +70,10 @@ def accepted_candidate(state):
         or state.get("baseline") is not True
         or candidate.get("baseline_established") is not True
         or state.get("watermark") != candidate.get("watermark")
+        or not isinstance(candidate.get("catalog"), dict)
         or state.get("catalog") != candidate.get("catalog")
+        or not isinstance(candidate.get("revision_quarantine", {}), dict)
+        or candidate["catalog"].keys() & candidate.get("revision_quarantine", {}).keys()
     ):
         raise CandidateError("STORE_STATE_INVALID")
     return candidate
@@ -77,6 +82,46 @@ def accepted_candidate(state):
 def _accepted_candidate(store):
     with store.review_connect() as db:
         return accepted_candidate(store.load(db))
+
+
+def delta_provenance(db, body, received):
+    """Bind quarantined originals to their exact retained response bytes."""
+    current_sha = hashlib.sha256(body).hexdigest()
+    prior_responses = {}
+
+    def resolve(record):
+        at = record["received_utc"]
+        if at == received:
+            return current_sha
+        if at not in prior_responses:
+            digests = {}
+            responses = db.execute("SELECT body FROM responses WHERE stage='delta' AND at=?", (at,))
+            for (raw,) in responses:
+                digests[hashlib.sha256(raw).hexdigest()] = raw
+            # Replacement deltas use the capture receipt's completion time.
+            for attempt, receipt_body in db.execute(
+                "SELECT attempt,body FROM responses WHERE stage='delta-probe-receipt'"
+            ):
+                receipt = strict_json(receipt_body)
+                if receipt.get("capture_completed_utc") != at:
+                    continue
+                row = db.execute(
+                    "SELECT body FROM responses WHERE attempt=? AND stage='delta'", (attempt,)
+                ).fetchone()
+                if row is None or hashlib.sha256(row[0]).hexdigest() != receipt.get("sha256"):
+                    raise CandidateError("CONFLICTING_UPDATE")
+                digests[receipt["sha256"]] = row[0]
+            prior_responses[at] = {
+                digest: payload_features(strict_json(raw)) for digest, raw in digests.items()
+            }
+        matches = [
+            digest
+            for digest, features in prior_responses[at].items()
+            if record["original_feature"] in features
+        ]
+        return matches[0] if len(matches) == 1 else None
+
+    return resolve
 
 
 def execute_offline_cycle(
@@ -154,6 +199,7 @@ def collect_engine(
     validate_reservation=None,
     validate_candidate=None,
     preserve_non_c070_conflicts=False,
+    isolate_revision_conflicts=False,
     progress=lambda _message: None,
 ):
     """Run one ledger-accounted acquisition with injected, single-call transport.
@@ -275,7 +321,8 @@ def collect_engine(
             else:
                 request = delta_request(prior["watermark"], started)
                 try:
-                    payload = strict_json(send(request, token))
+                    body = send(request, token)
+                    payload = strict_json(body)
                 except HistoryImportError:
                     raise RefreshError("INVALID_RESPONSE") from None
                 progress("Delta response accounted. Reconciling private state.")
@@ -286,6 +333,10 @@ def collect_engine(
                     received_utc=stamp(received_at),
                     request_started_utc=stamp(started),
                     preserve_non_c070_conflicts=preserve_non_c070_conflicts,
+                    isolate_revision_conflicts=isolate_revision_conflicts,
+                    response_provenance=delta_provenance(db, body, stamp(received_at))
+                    if isolate_revision_conflicts or prior.get("revision_quarantine")
+                    else None,
                 )
 
             if validate_candidate is not None:

@@ -14,6 +14,7 @@ from pathlib import Path
 import tempfile
 
 from c070_notam_partition import load_registry
+from nms_baseline_candidate import INCOMPLETE_WARNING, incomplete_airports
 from nms_refresh_contract import RefreshError
 
 
@@ -113,6 +114,10 @@ def project(candidate, registry, *, generated_utc, stale_after_hours=None):
         }
         for code in codes
     }
+    for code in incomplete_airports(candidate):
+        if code not in airports:
+            raise PublicationError("INVALID_PRIVATE_RECORD")
+        airports[code].update(completeness="INCOMPLETE", warning=INCOMPLETE_WARNING)
     for identity, entry in candidate.get("catalog", {}).items():
         current = entry.get("current", {})
         record = current.get("notam", {})

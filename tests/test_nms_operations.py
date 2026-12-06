@@ -455,6 +455,110 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(s.delivery.pushes, 3)
         self.assertEqual(s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED")
 
+    def test_c070_conflicts_are_quarantined_atomically_and_remain_withheld(self):
+        s = self.scenario
+        s.first_publish()
+        strict = s.operations.standing(1, 2, RELEASE)
+        policy = s.operations.standing(1, 2, RELEASE, isolate_revision_conflicts=True)
+        self.assertNotEqual(policy["approval_sha256"], strict["approval_sha256"])
+        previous = notice("SYNTHETIC-KLIT")
+        previous["properties"]["coreNOTAMData"]["notam"].update(
+            location="LIT", icaoLocation="KLIT", coordinates="SYNTHETIC-A",
+            effectiveStart="2026-01-02T12:00:00Z", effectiveEnd="2026-01-03T12:00:00Z",
+            issued="2026-01-02T11:30:00Z", purpose="N", radius="1",
+        )
+        incoming = json.loads(json.dumps(previous))
+        incoming["properties"]["coreNOTAMData"]["notam"].update(
+            coordinates="SYNTHETIC-B", effectiveStart="2026-01-02T12:01:00Z",
+            effectiveEnd="2026-01-03T12:01:00Z", issued="2026-01-02T11:31:00Z",
+            lastUpdated="2026-01-02T11:59:00+00:00", purpose="NB", radius="2",
+        )
+        second = notice("SYNTHETIC-SECOND")
+        alternate = json.loads(json.dumps(second))
+        alternate["properties"]["coreNOTAMData"]["notam"].update(location="ORD", icaoLocation="KLIT")
+        s.now += timedelta(hours=1)
+        prior_transport = s.transport(previous)
+        s.cycle(strict, prior_transport)
+        s.now += timedelta(hours=1)
+        failed = s.transport(incoming, second, alternate, notice("SYNTHETIC-UNAFFECTED"))
+        with self.assertRaisesRegex(RefreshError, "^CONFLICT$"):
+            s.cycle(strict, failed)
+
+        def read():
+            with s.store.review_connect() as db:
+                return s.store.load(db), tuple(
+                    db.execute(f"SELECT * FROM {table} ORDER BY 1, 2").fetchall()
+                    for table in ("attempts", "calls", "responses")
+                )
+
+        prior, history = read()
+        attempt = next(row[0] for row in history[0] if row[-2:] == ("FAILED_ACCOUNTED", "CONFLICT"))
+        args = (attempt, sha256(encode(failed.payload)), prior["watermark"], None)
+        review = s.operations.review_retained_delta(*args, isolate=True)
+        self.assertEqual(review["incomplete_airports"], ["KLIT", "KMEM", "KORD"])
+        self.assertEqual(review["audit"]["quarantined_identities_added"], 2)
+
+        save = s.store.save
+
+        def interrupted(db, state):
+            save(db, state)
+            raise SystemExit("SYNTHETIC INTERRUPTION")
+
+        with patch.object(s.store, "save", side_effect=interrupted):
+            with self.assertRaisesRegex(SystemExit, "SYNTHETIC INTERRUPTION"):
+                s.operations.recover_retained_delta(*args, review["approval_sha256"], isolate=True)
+        self.assertEqual(read(), (prior, history))
+        s.reopen()
+        original_now = s.now
+        s.now = instant(review["lookback_expires_utc"])
+        with self.assertRaisesRegex(PublicationError, "DELTA_GAP"):
+            s.operations.recover_retained_delta(*args, review["approval_sha256"], isolate=True)
+        self.assertEqual(read(), (prior, history))
+        s.now = original_now
+        recovery = s.operations.recover_retained_delta(*args, review["approval_sha256"], isolate=True)
+        state, after = read()
+        candidate = accepted_candidate(state)
+        quarantine = candidate["revision_quarantine"]
+        self.assertEqual(after, history)
+        self.assertEqual(state["watermark"], recovery["watermark"])
+        self.assertIn("SYNTHETIC-UNAFFECTED", candidate["catalog"])
+        self.assertEqual(
+            [item["record"]["original_feature"] for item in quarantine["SYNTHETIC-KLIT"]["observations"]],
+            [previous, incoming],
+        )
+        self.assertEqual(
+            [item["response_sha256"] for item in quarantine["SYNTHETIC-KLIT"]["observations"]],
+            [sha256(encode(prior_transport.payload)), args[1]],
+        )
+        s.reopen()
+        repeated = s.operations.recover_retained_delta(*args, review["approval_sha256"], isolate=True)
+        self.assertEqual(repeated["status"], "ALREADY_RECOVERED")
+        with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
+            s.operations.recover_publication(strict["approval_sha256"])
+        s.operations.recover_publication(review["publication_approval_sha256"])
+        snapshot = json.loads(s.delivery.deployed())
+        self.assertEqual(len(snapshot["airports"]), 130)
+        self.assertEqual(snapshot["airports"]["KLIT"]["notices"], [])
+        self.assertEqual(snapshot["airports"]["KLIT"]["warning"], "Incomplete — conflicting FAA record withheld.")
+        self.assertEqual(snapshot["airports"]["KJFK"]["completeness"], "UNKNOWN")
+        self.assertNotIn("SYNTHETIC-SECOND", s.delivery.deployed().decode())
+
+        s.now += timedelta(hours=1)
+        s.cycle(policy, s.transport(previous, incoming, alternate, second))
+        self.assertEqual(accepted_candidate(read()[0])["revision_quarantine"], quarantine)
+        s.reopen()
+        s.now += timedelta(hours=1)
+        latest = notice("SYNTHETIC-KLIT", updated="2026-01-02T14:59:00Z")
+        latest["properties"]["coreNOTAMData"]["notam"].update(location="JFK", icaoLocation="KJFK")
+        fresh_a = notice("SYNTHETIC-THIRD")
+        fresh_b = notice("SYNTHETIC-THIRD", text="SYNTHETIC ALTERNATE")
+        s.cycle(policy, s.transport(latest, fresh_a, fresh_b))
+        state, _ = read()
+        candidate = accepted_candidate(state)
+        self.assertNotIn("SYNTHETIC-KLIT", candidate["catalog"])
+        self.assertIn("SYNTHETIC-THIRD", candidate["revision_quarantine"])
+        self.assertEqual(json.loads(s.delivery.deployed())["airports"]["KJFK"]["completeness"], "INCOMPLETE")
+
     def test_recurring_legacy_hold_recovers_with_private_preservation_enabled(self):
         s = self.scenario
         s.first_publish()

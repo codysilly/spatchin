@@ -24,7 +24,7 @@ from capture_global_delta import MAX_RESPONSE_BYTES, STORAGE_REQUIRED_BYTES, TIM
 from capture_storage import StorageError
 from import_nms_history import HistoryImportError, strict_json
 from nms_baseline_candidate import CandidateError, production_state_values, reconcile_delta
-from nms_engine import accepted_candidate, collect_engine
+from nms_engine import accepted_candidate, collect_engine, delta_provenance
 from nms_http import HTTPAdapter
 from nms_pages_delivery import MAX_PUBLIC_BYTES, PUBLIC_URL, REMOTE, PagesDelivery, sha256, verify
 from nms_publication import PublicationError, build_candidate, retrieval_evidence
@@ -259,7 +259,14 @@ class Operations:
         return snapshot, manifest, body
 
     def _collect(
-        self, *, credentials, transport, guard, freshness=None, preserve_non_c070_conflicts=False
+        self,
+        *,
+        credentials,
+        transport,
+        guard,
+        freshness=None,
+        preserve_non_c070_conflicts=False,
+        isolate_revision_conflicts=False,
     ):
         auth_request(credentials)
         free = shutil.disk_usage(self.store.root).free
@@ -278,6 +285,7 @@ class Operations:
             validate_reservation=guard,
             validate_candidate=lambda candidate: self._project(candidate, freshness),
             preserve_non_c070_conflicts=preserve_non_c070_conflicts,
+            isolate_revision_conflicts=isolate_revision_conflicts,
             progress=self.progress,
         )
 
@@ -408,6 +416,7 @@ class Operations:
             policy["freshness_hours"],
             policy["release_commit"],
             preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
+            isolate_revision_conflicts=policy.get("isolate_revision_conflicts") is True,
         )
         enforce(
             policy == expected
@@ -420,7 +429,10 @@ class Operations:
             "publication_freshness_hours": policy["freshness_hours"],
         }
 
-    def _review_retained_delta(self, attempt, response_sha, watermark, preserve_pair):
+    def _review_retained_delta(
+        self, attempt, response_sha, watermark, preserve_pair, *, isolate=False
+    ):
+        enforce(not (isolate and preserve_pair), "INVALID_RECOVERY_POLICY")
         with self.store.review_connect() as db:
             db.execute("BEGIN")
             state = self.store.load(db)
@@ -436,6 +448,10 @@ class Operations:
         if body is None:
             enforce(
                 evidence["preserve_unresolved_pair_sha256"] == preserve_pair,
+                "RECOVERY_EVIDENCE_CHANGED",
+            )
+            enforce(
+                evidence.get("isolate_revision_conflicts", False) == isolate,
                 "RECOVERY_EVIDENCE_CHANGED",
             )
             return {**evidence, "status": "ALREADY_RECOVERED"}, None
@@ -455,24 +471,33 @@ class Operations:
             payload = strict_json(body)
         except HistoryImportError:
             raise PublicationError("RECOVERY_RESPONSE_MISMATCH") from None
-        try:
-            candidate = reconcile_delta(
-                prior,
-                payload,
-                requested_since_utc=evidence["requested_since_utc"],
-                received_utc=evidence["received_utc"],
-                request_started_utc=evidence["delta_reserved_utc"],
-                preserve_unresolved_pair=preserve_pair,
-            )
-        except CandidateError as error:
-            if preserve_pair is None and error.unresolved_pair_sha256 is not None:
+        with self.store.review_connect() as db:
+            try:
+                candidate = reconcile_delta(
+                    prior,
+                    payload,
+                    requested_since_utc=evidence["requested_since_utc"],
+                    received_utc=evidence["received_utc"],
+                    request_started_utc=evidence["delta_reserved_utc"],
+                    preserve_unresolved_pair=preserve_pair,
+                    isolate_revision_conflicts=isolate,
+                    response_provenance=delta_provenance(db, body, evidence["received_utc"])
+                    if isolate or prior.get("revision_quarantine")
+                    else None,
+                )
+            except CandidateError as error:
+                conflict = error
+            else:
+                conflict = None
+        if conflict is not None:
+            if preserve_pair is None and conflict.unresolved_pair_sha256 is not None:
                 return {
                     **evidence,
                     "status": "OWNER_DECISION_REQUIRED",
-                    "error": str(error),
-                    "unresolved_pair_sha256": error.unresolved_pair_sha256,
+                    "error": str(conflict),
+                    "unresolved_pair_sha256": conflict.unresolved_pair_sha256,
                 }, None
-            raise
+            raise conflict
         enforce(instant(candidate["watermark"]) > instant(watermark), "RECOVERY_CURSOR_INVALID")
         snapshot, manifest, _ = self._project(
             candidate, publication.get("publication_freshness_hours")
@@ -492,16 +517,43 @@ class Operations:
             "audit": candidate["delta_candidate"]["audit"],
             "manifest": manifest,
         }
-        return {**binding, "approval_sha256": digest(binding), "status": "REVIEW_ONLY"}, values
+        if isolate:
+            binding.update(
+                isolate_revision_conflicts=True,
+                incomplete_airports=sorted(
+                    code
+                    for code, entry in snapshot["airports"].items()
+                    if entry["completeness"] == "INCOMPLETE"
+                ),
+            )
+        review = {**binding, "approval_sha256": digest(binding), "status": "REVIEW_ONLY"}
+        if isolate and publication:
+            review["publication_approval_sha256"] = digest(
+                [
+                    "PUBLISH_ISOLATED_NMS_RECOVERY_V1",
+                    review["approval_sha256"],
+                    DESTINATION,
+                    manifest,
+                ]
+            )
+        return review, values
 
-    def review_retained_delta(self, attempt, response_sha, watermark, preserve_pair=None):
-        review, _ = self._review_retained_delta(attempt, response_sha, watermark, preserve_pair)
+    def review_retained_delta(
+        self, attempt, response_sha, watermark, preserve_pair=None, *, isolate=False
+    ):
+        options = {"isolate": True} if isolate else {}
+        review, _ = self._review_retained_delta(
+            attempt, response_sha, watermark, preserve_pair, **options
+        )
         return review
 
-    def recover_retained_delta(self, attempt, response_sha, watermark, preserve_pair, approval):
+    def recover_retained_delta(
+        self, attempt, response_sha, watermark, preserve_pair, approval, *, isolate=False
+    ):
         self._require_no_replacement()
+        options = {"isolate": True} if isolate else {}
         review, values = self._review_retained_delta(
-            attempt, response_sha, watermark, preserve_pair
+            attempt, response_sha, watermark, preserve_pair, **options
         )
         enforce(review["status"] != "OWNER_DECISION_REQUIRED", "OWNER_DECISION_REQUIRED")
         approved(approval, review["approval_sha256"])
@@ -526,6 +578,10 @@ class Operations:
                         and publication == review.get("recurring_publication", {}),
                         "RECOVERY_EVIDENCE_CHANGED",
                     )
+                    if isolate:
+                        enforce(
+                            self.clock() < instant(receipt["lookback_expires_utc"]), "DELTA_GAP"
+                        )
                     state.update(values)
                     state["recovery"] = None
                     state["retained_delta_recovery"] = receipt
@@ -661,6 +717,7 @@ class Operations:
         anchor=None,
         *,
         preserve_non_c070_conflicts=False,
+        isolate_revision_conflicts=False,
     ):
         self._require_no_replacement()
         return self._standing(
@@ -670,6 +727,7 @@ class Operations:
             release,
             anchor,
             preserve_non_c070_conflicts=preserve_non_c070_conflicts,
+            isolate_revision_conflicts=isolate_revision_conflicts,
         )
 
     def _standing(
@@ -681,11 +739,13 @@ class Operations:
         anchor=None,
         *,
         preserve_non_c070_conflicts=False,
+        isolate_revision_conflicts=False,
     ):
         enforce(
             1 <= interval_hours <= 12
             and interval_hours < freshness_hours <= 24
-            and re.fullmatch("[0-9a-f]{40}", release),
+            and re.fullmatch("[0-9a-f]{40}", release)
+            and not (preserve_non_c070_conflicts and isolate_revision_conflicts),
             "INVALID_STANDING_CONFIGURATION",
         )
         enforce(ops["verified"] is not None, "INITIAL_PUBLICATION_REQUIRED")
@@ -705,6 +765,8 @@ class Operations:
         }
         if preserve_non_c070_conflicts:
             policy["preserve_non_c070_conflicts"] = True
+        if isolate_revision_conflicts:
+            policy["isolate_revision_conflicts"] = True
         return {**policy, "approval_sha256": digest(policy)}
 
     def recurring(self, policy, approval, *, attest, credentials, transport):
@@ -756,6 +818,7 @@ class Operations:
                 guard=guard,
                 freshness=policy["freshness_hours"],
                 preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
+                isolate_revision_conflicts=policy.get("isolate_revision_conflicts") is True,
             )
             return self._resume_recurring(ops)
 
@@ -792,7 +855,16 @@ class Operations:
                 pending is not None and pending["kind"] == "recurring",
                 "NO_PENDING_RECURRING_PUBLICATION",
             )
-            approved(approval, pending["approval"])
+            state, _ = self._ledger()
+            receipt = state.get("retained_delta_recovery")
+            if (
+                receipt
+                and receipt["watermark"] == state["watermark"]
+                and receipt.get("isolate_revision_conflicts")
+            ):
+                approved(approval, receipt["publication_approval_sha256"])
+            else:
+                approved(approval, pending["approval"])
             return self._resume_recurring(ops)
 
     def _reset_binding(self, state, rows, ops):
@@ -933,6 +1005,8 @@ def task_configuration(store, policy):
     conflict_args = (
         ["--preserve-non-c070-conflicts"] if policy.get("preserve_non_c070_conflicts") else []
     )
+    if policy.get("isolate_revision_conflicts"):
+        conflict_args.append("--isolate-revision-conflicts")
     return {
         "task_name": "Spatchin-NMS-Production",
         "working_directory": str(ROOT),
@@ -1000,7 +1074,9 @@ def main():
     for name in ("review-retained-delta", "recover-retained-delta"):
         sub[name].add_argument("--attempt", required=True)
         sub[name].add_argument("--response-sha256", required=True)
-        sub[name].add_argument("--preserve-unresolved-pair")
+        conflict = sub[name].add_mutually_exclusive_group()
+        conflict.add_argument("--preserve-unresolved-pair")
+        conflict.add_argument("--isolate-revision-conflicts", action="store_true")
     for name in (
         "catch-up",
         "recover-retained-delta",
@@ -1019,7 +1095,9 @@ def main():
         sub[name].add_argument("--interval-hours", type=int, default=6)
         sub[name].add_argument("--freshness-hours", type=int, default=12)
         sub[name].add_argument("--release-commit", required=True)
-        sub[name].add_argument("--preserve-non-c070-conflicts", action="store_true")
+        conflict = sub[name].add_mutually_exclusive_group()
+        conflict.add_argument("--preserve-non-c070-conflicts", action="store_true")
+        conflict.add_argument("--isolate-revision-conflicts", action="store_true")
     sub["cycle"].add_argument("--initial-sha256", required=True)
     sub["recover-journal"].add_argument(
         "--confirm-sqlite-recovery", action="store_true", required=True
@@ -1043,6 +1121,7 @@ def main():
                     args.release_commit,
                     args.initial_sha256,
                     preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
+                    isolate_revision_conflicts=args.isolate_revision_conflicts,
                 )
             approved(args.approve, review["approval_sha256"])
             connection = {
@@ -1065,6 +1144,7 @@ def main():
                 args.freshness_hours,
                 args.release_commit,
                 preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
+                isolate_revision_conflicts=args.isolate_revision_conflicts,
             )
             if command == "task_config":
                 approved(args.approve, result["approval_sha256"])
@@ -1094,9 +1174,13 @@ def main():
                 args.preserve_unresolved_pair,
             )
             if command == "review_retained_delta":
-                result = operations.review_retained_delta(*evidence)
+                result = operations.review_retained_delta(
+                    *evidence, isolate=args.isolate_revision_conflicts
+                )
             else:
-                result = operations.recover_retained_delta(*evidence, args.approve)
+                result = operations.recover_retained_delta(
+                    *evidence, args.approve, isolate=args.isolate_revision_conflicts
+                )
         elif command == "stage_review":
             result = operations.stage_review(args.sha256)
         elif command == "serve_review":
