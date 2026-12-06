@@ -23,6 +23,11 @@ for(const width of [1440,390])test(`same-origin snapshot flow, retained failures
  await context.route('**/data/notams.json',route=>{
   requests++;if(mode==='error')return route.fulfill({status:503,body:'private error body'});
   const data=fixture();if(mode==='bad')data.airports.KMEM.notices={};if(mode==='synthetic')data.synthetic=true;
+  if(mode==='incomplete-stale'||mode==='incomplete-fresh'){
+   data.retrieved_utc=new Date(Date.now()-(mode==='incomplete-stale'?3:1)*3600000).toISOString();
+   data.publication={freshness_policy:'AGE_LIMIT',stale_after_hours:2};
+   data.airports.KMEM.completeness='INCOMPLETE';
+  }
   return route.fulfill({json:data});
  });
  await context.route('**/data/metars.json?*',route=>route.fulfill({json:{updated_utc:new Date().toISOString(),metars:[]}}));
@@ -48,6 +53,24 @@ for(const width of [1440,390])test(`same-origin snapshot flow, retained failures
   for(const bad of ['bad','synthetic']){mode=bad;await page.evaluate(()=>notamSnapshots.refresh());assert.match(await page.locator('.notam-summary').innerText(),/retained snapshot/);}
   mode='good';await page.locator('[data-notam-reload]').click();await page.waitForFunction(()=>notamTransport&&!notamTransport.refreshing&&!notamTransport.error);
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.notamReload),'MEM');
+  const warning='Incomplete — conflicting FAA record withheld.';
+  mode='incomplete-stale';await page.evaluate(()=>notamSnapshots.refresh());
+  assert.match(await page.locator('.notam-summary').innerText(),/STALE/);
+  assert.equal(await page.locator('.notam-summary summary [data-scan-ignore]').textContent(),warning);
+  assert.match(await panel.innerText(),/lighting report/);
+  assert.ok((await panel.innerText()).includes(warning));
+  assert.equal(await page.locator('#toggle-KMEM-18L').textContent(),'NOTAMs (1 shown)');
+  const emptyRunway=page.locator('#toggle-KMEM-36R');
+  assert.equal(await emptyRunway.textContent(),'NOTAMs');
+  await emptyRunway.click();
+  assert.ok((await page.locator('#reader-KMEM-36R').innerText()).includes(warning));
+  assert.doesNotMatch(await page.locator('#reader-KMEM-36R').innerText(),/no literal references|verified zero/i);
+  await page.locator('#scan-terms').fill('missing synthetic keyword');
+  await page.waitForFunction(()=>document.querySelector('#scan-count').textContent==='0 / 0 matches · Incomplete NOTAM coverage');
+  assert.equal(await page.locator('#scan-count').getAttribute('title'),'Incomplete NOTAM coverage at KMEM');
+  mode='incomplete-fresh';await page.evaluate(()=>notamSnapshots.refresh());
+  assert.doesNotMatch(await page.locator('.notam-summary').innerText(),/STALE/);
+  assert.ok((await page.locator('.notam-summary').innerText()).includes(warning));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   const output=join(tmpdir(),'spatchin-snapshot-review');mkdirSync(output,{recursive:true});await page.screenshot({path:join(output,`${width}.png`),fullPage:true});
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

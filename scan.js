@@ -135,7 +135,12 @@ function startScan() {
     apply();
   });
   function status() {
-    ui.count.textContent = !settings.enabled ? 'Highlighting off' : `${active < 0 ? 0 : active + 1} / ${matches.length} matches`;
+    const incomplete = [...document.querySelectorAll('[data-scan-incomplete]')]
+      .map(element => element.dataset.scanIncomplete);
+    const count = !settings.enabled ? 'Highlighting off' : `${active < 0 ? 0 : active + 1} / ${matches.length} matches`;
+    ui.count.textContent = settings.enabled && incomplete.length ? `${count} · Incomplete NOTAM coverage` : count;
+    if (settings.enabled && incomplete.length) ui.count.title = `Incomplete NOTAM coverage at ${incomplete.join(', ')}`;
+    else ui.count.removeAttribute('title');
     ui.prev.disabled = ui.next.disabled = !matches.length;
   }
   function apply() {

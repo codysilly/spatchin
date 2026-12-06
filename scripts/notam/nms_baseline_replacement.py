@@ -248,6 +248,10 @@ class Replacement:
         )
         require(now > instant(state["watermark"]) + LOOKBACK, "REPLACEMENT_NOT_ELIGIBLE")
         require(
+            not accepted_candidate(state).get("revision_quarantine"),
+            "UNRESOLVED_REVISION_QUARANTINE",
+        )
+        require(
             state["active"] == active
             and state["recovery"] in (None, "CONFLICT")
             and state.get("production_active_attempt") is None

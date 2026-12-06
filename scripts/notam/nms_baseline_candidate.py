@@ -15,6 +15,7 @@ import copy
 from datetime import timedelta
 import hashlib
 import json
+import re
 
 from c070_notam_partition import load_registry, load_versioned_registry
 from nms_refresh import encode, payload_features, source_record
@@ -24,6 +25,7 @@ from nms_refresh_contract import RefreshError, instant, resource_exhausted, stam
 MAX_RECORDS = 100_000
 MAX_CANDIDATE_BYTES = 512 * 1024 * 1024
 DISPLAY_LIMIT = 30
+INCOMPLETE_WARNING = "Incomplete — conflicting FAA record withheld."
 
 
 class CandidateError(Exception):
@@ -276,6 +278,108 @@ def _delta_airports(record, codes):
     if len(matches) > 1:
         return [], "conflicting"
     return sorted(matches), "associated" if matches else "unresolved"
+
+
+def _quarantine_delta(result, features, codes, received, provenance, *, isolate):
+    """Hold the whole identity when distinct GeoJSON originals share one revision."""
+    quarantine = result.get("revision_quarantine", {})
+    if not quarantine and not isolate:
+        return set(), 0
+    incoming = {}
+    for index, feature in enumerate(features):
+        record = source_record(feature)
+        incoming.setdefault(record["id"], []).append((index, feature, record))
+    catalog = result["catalog"]
+    unresolved = {}
+    for current in result["unresolved_records"]:
+        identity = current.get("source_identity")
+        if identity in incoming:
+            unresolved[identity] = current
+    skipped = set()
+    created = 0
+    for identity, rows in incoming.items():
+        held = quarantine.get(identity)
+        prior_entry = catalog.get(identity)
+        prior = prior_entry["current"] if prior_entry else unresolved.get(identity)
+        if held is None:
+            if not isolate:
+                continue
+            revisions = {}
+            if prior and prior["format"] == "NMS_GEOJSON_DELTA":
+                key = instant(_one(prior["last_updated"]))
+                revisions[key] = prior["original_feature"]
+            conflicts = set()
+            for _, feature, record in rows:
+                key = instant(record["lastUpdated"])
+                if revisions.setdefault(key, feature) != feature:
+                    conflicts.add(key)
+            if not conflicts:
+                continue
+            if prior and prior["format"] != "NMS_GEOJSON_DELTA":
+                # Keep the existing cross-format validation and cutover safeguards.
+                raise CandidateError("CONFLICTING_UPDATE")
+            held = {
+                "conflicting_revisions_utc": [stamp(key) for key in sorted(conflicts)],
+                "airport_associations": [],
+                "observations": [],
+            }
+            quarantine[identity] = held
+            created += 1
+            if prior_entry:
+                held["prior_catalog_entry"] = catalog.pop(identity)
+        elif prior_entry:
+            raise CandidateError("INVALID_CANDIDATE")
+
+        observations = held["observations"]
+        known = {_feature_key(item["record"]["original_feature"]) for item in observations}
+        airports = set(held["airport_associations"])
+        currents = [
+            _delta_current(feature, record, *_delta_airports(record, codes), received)
+            for _, feature, record in rows
+        ]
+        if prior is not None and not observations:
+            currents.insert(0, prior)
+        for current in currents:
+            feature = current["original_feature"]
+            record = source_record(feature)
+            if current["association_status"] == "invalid" or feature.get("type") != "Feature":
+                raise CandidateError("INVALID_RECORD")
+            # Each literal location contributes its own warning, even if the
+            # two source fields disagree and ordinary association is withheld.
+            literal_airports = set(current["airport_associations"])
+            for field in ("location", "icaoLocation"):
+                value = record.get(field)
+                if isinstance(value, str) and value.strip().upper() in codes:
+                    literal_airports.add(codes[value.strip().upper()])
+            airports.update(literal_airports)
+            key = _feature_key(feature)
+            if key not in known:
+                if provenance is None:
+                    raise CandidateError("CONFLICTING_UPDATE")
+                digest = provenance(current)
+                if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+                    raise CandidateError("CONFLICTING_UPDATE")
+                observations.append(
+                    {
+                        "record": current,
+                        "response_sha256": digest,
+                        "literal_airports": sorted(literal_airports),
+                    }
+                )
+                known.add(key)
+        held["airport_associations"] = sorted(airports)
+        skipped.update(index for index, _, _ in rows)
+    if quarantine:
+        result["revision_quarantine"] = quarantine
+    return skipped, created
+
+
+def incomplete_airports(candidate):
+    return {
+        code
+        for held in candidate.get("revision_quarantine", {}).values()
+        for code in held["airport_associations"]
+    }
 
 
 def _logical_initial_value(current, name):
@@ -531,6 +635,8 @@ def reconcile_delta(
     preserve_unresolved_pair=None,
     preserve_non_c070_conflicts=False,
     preserve_unresolved_pairs=None,
+    isolate_revision_conflicts=False,
+    response_provenance=None,
 ):
     """Reconcile a global GeoJSON delta without deleting absent records."""
     if (
@@ -552,6 +658,7 @@ def reconcile_delta(
                 bool(preserve_non_c070_conflicts),
                 preserve_unresolved_pair is not None,
                 preserve_unresolved_pairs is not None,
+                bool(isolate_revision_conflicts),
             )
         )
         > 1
@@ -570,6 +677,17 @@ def reconcile_delta(
         raise CandidateError("RECORD_LIMIT")
     result = copy.deepcopy(candidate)
     catalog = result["catalog"]
+    try:
+        quarantined, newly_quarantined = _quarantine_delta(
+            result,
+            features,
+            codes,
+            received,
+            response_provenance,
+            isolate=isolate_revision_conflicts,
+        )
+    except RefreshError:
+        raise CandidateError("INVALID_RECORD") from None
     plan_private_conflicts = preserve_non_c070_conflicts or preserve_unresolved_pairs is not None
     skips, privately_preserved = (
         _private_conflict_skips(
@@ -608,6 +726,8 @@ def reconcile_delta(
         current = _delta_current(feature, record, airports, association_status, received)
         if record.get("type") in ("C", "NOTAMC") or "cancelationDate" in record:
             audit["cancellation_signals_preserved"] += 1
+        if index in quarantined:
+            continue
         if index in skips:
             audit["replayed"] += int(skips[index])
             continue
@@ -702,6 +822,9 @@ def reconcile_delta(
         audit["unresolved_revision_conflicts_preserved"] = 1
     if plan_private_conflicts:
         audit["unresolved_revision_conflicts_preserved"] = privately_preserved
+    if isolate_revision_conflicts or quarantined:
+        audit["quarantined_identities_added"] = newly_quarantined
+        audit["quarantined_records_withheld"] = len(quarantined)
     audit["missing_prior_records_preserved"] = len(set(catalog) - touched)
     result["delta_candidate"] = {
         "requested_since_utc": stamp(requested),
@@ -817,6 +940,8 @@ def publication_snapshot(candidate, *, generated_utc, registry=None):
         }
         for code in sorted(by_icao)
     }
+    for code in incomplete_airports(candidate):
+        airports[code].update(completeness="INCOMPLETE", warning=INCOMPLETE_WARNING)
     for entry in candidate["catalog"].values():
         current = entry["current"]
         for code in current.get("airport_associations", []):
@@ -957,6 +1082,8 @@ def dashboard_projection(candidate, selected_airports, *, generated_utc, registr
         }
         for code in selected_airports
     }
+    for code in incomplete_airports(candidate) & airports.keys():
+        airports[code].update(completeness="INCOMPLETE", warning=INCOMPLETE_WARNING)
     for entry in candidate.get("catalog", {}).values():
         current = entry["current"]
         for code in set(current.get("airport_associations", [])) & set(selected_airports):
