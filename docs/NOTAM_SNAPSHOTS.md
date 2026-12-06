@@ -40,6 +40,13 @@ Reader disclosures, summary focus and reload-button focus survive rerenders;
 SCAN observes inserted notice text normally. Reload controls describe only local
 published-file loading and do not expose provider-refresh actions.
 
+The dashboard retains DOM and FDC notices and excludes records whose supplied
+classifications are all explicitly INTL or MIL. Records with no classification,
+an unknown classification, or a mixture that includes DOM or FDC remain
+eligible. This rule runs before grouping, validity checks, text selection and
+runway matching. Excluded records contribute no missing-text warning. The
+airport header shows the number of displayed groups as `NOTAM (n)`.
+
 The dashboard filters verified fixed validity ends at the current UTC instant,
 including when it renders a stale or retained snapshot. The airport count, runway
 counts and SCAN use the same display records. An open dashboard updates at the
@@ -52,7 +59,7 @@ The reader prefers original LOCAL_FORMAT text and can display a complete
 provider ICAO formatted message when local text is unavailable. It counts each
 displayable notice once per list. Missing complete text produces an incomplete
 data status alongside the airport's NOTAM summary. The FAA NOTAM Search link
-remains in Sources. Expiration and text selection affect only the rendered view.
+remains in Sources. Filtering and text selection affect only the rendered view.
 
 ## MEM runway inventory
 

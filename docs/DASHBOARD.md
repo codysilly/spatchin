@@ -12,21 +12,17 @@ All approved aviation snapshots remain unchanged.
 
 ## Notice presentation
 
-Each runway has an independent `NOTAMs (n)` toggle and a following detail row
-spanning the four runway-table columns. The bounded region contains a simple,
-single-column list of complete **LOCAL_FORMAT** strings, visually separated by
-source record. No identifier column, reconstructed headings, raw condition text,
-ICAO/other representations or technical metadata is rendered, even in hidden DOM.
-Source records with duplicate IDs remain distinct. Multiple LOCAL_FORMAT strings
-keep source order and render once each within a record; CR, LF, CRLF, Unicode,
-whitespace and markup-like text are preserved exactly with safe escaping.
+The `NOTAM (n)` airport disclosure counts distinct displayable notices. Each
+runway has its own `NOTAMs (n)` toggle and a following detail row spanning the
+four runway-table columns. Airport lists, runway counts and SCAN share the
+[snapshot display rules](NOTAM_SNAPSHOTS.md#accepted-input-and-failure-behavior),
+including classification and fixed expiration.
 
-Matching still indexes the original source fields and all provider representations.
-Counts are associated **source-record counts**, not displayed string counts. Missing
-LOCAL_FORMAT does not erase an association: show `LOCAL_FORMAT text unavailable.`
-when no string entry exists. A supplied empty string renders as an empty string,
-never as another representation or reconstructed notice. The normalizer's mapping
-is unchanged; `formatted_texts` entries retain provider type and source field.
+The reader matches literal runway references in the eligible source fields and
+provider representations. It displays complete original LOCAL_FORMAT text
+where supplied and can use a verified complete provider ICAO message. The
+reader escapes source text while preserving whitespace and line endings.
+Missing complete text in an eligible group produces an incomplete-data status.
 
 Named, keyboard-focusable, viewport-bounded scroll regions retain sticky runway
 captions. Routine rerenders

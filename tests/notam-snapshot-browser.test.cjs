@@ -85,10 +85,17 @@ test('first-load 404 is unavailable; absent MEM inventory does not fabricate run
  await context.route('**/data/runways.json?*',route=>route.fulfill({json:legacy}));
  try{await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.error);assert.match(await page.locator('.notam-summary').innerText(),/NOTAM data unavailable/i);assert.equal(await page.locator('.rw-table > tbody > tr.runway-row').count(),0);await page.locator('#runway-toggle-MEM').click();assert.match(await page.locator('#cards').innerText(),/Runway data pending/);}finally{await context.close();}
 });
-for(const width of [1440,390])test(`NOTAM time, text and SCAN stay in sync at ${width}px`,async()=>{
+for(const width of [1440,390])test(`NOTAM classification, time, text and SCAN stay in sync at ${width}px`,async()=>{
  const context=await browser.newContext({viewport:{width,height:1000}});
  const page=await context.newPage(), external=[], errors=[];
  const snapshot=displaySnapshot(), end=Date.parse(fntEnd);
+ const notices=snapshot.airports.KFNT.notices;
+ notices[0].classification='DOM';
+ notices[1].classifications=['FDC','INTL'];
+ notices[2].classifications=['FDC'];
+ notices.find(n=>n.id==='synthetic-missing').classifications=['MIL'];
+ notices.push({id:'synthetic-intl',classifications:['INTL'],
+  formatted_texts:[{type:'LOCAL_FORMAT',text:'SYNTHETIC RWY 36 EXCLUDED_TOKEN'}]});
  let requests=0,fail=false;
  await context.route('**/*',route=>{
   const url=route.request().url();
@@ -118,24 +125,28 @@ for(const width of [1440,390])test(`NOTAM time, text and SCAN stay in sync at ${
   const airport=page.locator('#airport-notams-KFNT'), panel=page.locator('#reader-KFNT-18');
   assert.equal(await page.locator('#airport-notams-KMSN .reader-notice').count(),0);
   assert.match(await airport.innerText(),/STALE/);
-  assert.match(await airport.innerText(),/4 shown/);
+  assert.equal(await airport.locator('.notam-title').textContent(),'NOTAM (4)');
   assert.equal(await airport.evaluate(element=>{
    const summary=element.closest('.notam-summary');
    const box=selector=>summary.querySelector(selector).getBoundingClientRect();
    const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
    const meta=box('.notam-meta');
-   return overlaps(meta,box('.notam-reload'))||overlaps(meta,box('.notam-count'));
+   return overlaps(meta,box('.notam-reload'))||overlaps(meta,box('.notam-title'));
   }),false);
   assert.equal(await runway.textContent(),'NOTAMs (3)');
+  assert.equal(await page.locator('#toggle-KFNT-36').textContent(),'NOTAMs (0)');
   assert.equal(await panel.locator('.reader-notice').count(),3);
   assert.equal(await panel.locator('.reader-raw').filter({hasText:'FALLBACK_TOKEN'}).count(),1);
   assert.match(await airport.innerText(),/Effective 2026-12-01 00:00 UTC/);
-  assert.match(await airport.innerText(),/NOTAM data incomplete/);
+  assert.doesNotMatch(await airport.innerText(),/NOTAM data incomplete|EXCLUDED_TOKEN/);
   assert.equal(await page.getByRole('link',{name:'FAA NOTAM Search',includeHidden:true}).getAttribute('href'),
    'https://notams.aim.faa.gov/notamSearch/');
   assert.doesNotMatch(await page.locator('#cards').textContent(),/LOCAL_FORMAT|HIDDEN_CONDITION/);
 
   await page.locator('#scan-toggle').click({force:true});
+  await page.locator('#scan-terms').fill('EXCLUDED_TOKEN');
+  assert.equal(await page.locator('#cards mark').count(),0);
+  assert.equal(await page.locator('#scan-count').textContent(),'0 / 0 matches');
   await page.locator('#scan-terms').fill('11/144');
   assert.equal(await page.locator('#cards mark').count(),2);
   await page.clock.runFor(4999);
@@ -143,15 +154,16 @@ for(const width of [1440,390])test(`NOTAM time, text and SCAN stay in sync at ${
   await page.clock.runFor(1);
   assert.equal(await page.evaluate(()=>Date.now()),end);
   assert.equal(await runway.textContent(),'NOTAMs (2)');
+  assert.equal(await airport.locator('.notam-title').textContent(),'NOTAM (3)');
   assert.equal(await panel.isVisible(),true);
   await page.clock.runFor(100);
   assert.equal(await page.locator('#cards mark').count(),0);
-  assert.match(await page.locator('#scan-count').textContent(),/0 \/ 0 matches · Incomplete NOTAM coverage/);
+  assert.equal(await page.locator('#scan-count').textContent(),'0 / 0 matches');
   assert.equal(requests,1);
   await page.locator('#scan-terms').fill('FALLBACK_TOKEN');
   assert.equal(await page.locator('#cards mark').count(),2);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  const output=join(tmpdir(),'spatchin-spa-146-147');
+  const output=join(tmpdir(),'spatchin-spa-165');
   mkdirSync(output,{recursive:true});
   await page.screenshot({path:join(output,`notam-${width}.png`),fullPage:true});
 
@@ -164,7 +176,7 @@ for(const width of [1440,390])test(`NOTAM time, text and SCAN stay in sync at ${
   await page.evaluate(()=>notamSnapshots.refresh());
   assert.match(await page.locator('#coverage-KFNT').innerText(),/Showing retained snapshot/);
   assert.equal(await panel.locator('.reader-notice').count(),1);
-  assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KFNT.notices.length),6);
+  assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KFNT.notices.length),7);
   fail=false;
   await page.evaluate(()=>notamSnapshots.refresh());
   assert.equal(await panel.locator('.reader-notice').count(),1);

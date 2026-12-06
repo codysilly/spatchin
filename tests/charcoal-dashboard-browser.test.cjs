@@ -83,13 +83,13 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   await panel.locator('.notam-title').waitFor();
   await page.waitForFunction(()=>document.querySelector('#airport-notams-KMEM'));
   assert.equal(await panel.locator('[data-notam-reload]').count(),1);
-  assert.equal(await panel.locator('.notam-title').textContent(),'NOTAM');
+  assert.equal(await panel.locator('.notam-title').textContent(),'NOTAM (1)');
   assert.equal(await panel.locator('.notam-metadata').isVisible(),false);
   assert.equal(await panel.locator('details').getAttribute('open'),null);
   const headerGeometry=await panel.evaluate(el=>{
-   const selectors=['.notam-title','.notam-count','.notam-meta','.notam-reload'];
-   const [title,count,meta,reload]=selectors.map(s=>el.querySelector(s).getBoundingClientRect());
-   const boxes=[title,count,meta,reload];
+   const selectors=['.notam-title','.notam-meta','.notam-reload'];
+   const boxes=selectors.map(s=>el.querySelector(s).getBoundingClientRect());
+   const reload=boxes.at(-1);
    const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
    const overlap=boxes.some((box,i)=>boxes.slice(i+1).some(other=>overlaps(box,other)));
    return {titleSize:getComputedStyle(el.querySelector('.notam-title')).fontSize,metaSize:getComputedStyle(el.querySelector('.notam-meta')).fontSize,overlap,button:reload.width};

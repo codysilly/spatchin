@@ -17,7 +17,7 @@ test('duplicates, raw times, missing text, explicit scope and unmatched notices 
  const records=reader.records('KMEM',['18L','36R']);assert.equal(records.length,4);assert.notEqual(records[0].key,records[1].key);
  assert.equal(reader.airportRecords('KMEM').length,4);
  const html=render('KMEM',['18L','36R']);
- assert.equal(records.find(n=>n.effectiveEnd).effectiveEnd,'PERM');assert.match(html,/NOTAM data incomplete/);assert.doesNotMatch(html,/class="reader-notice"|class="local-unavailable"/);assert.match(html,/<span class="notam-title">NOTAM<\/span>/);assert.match(html,/Retrieved: Unavailable/);assert.doesNotMatch(html,/Completeness:|Historical snapshot/);
+ assert.equal(records.find(n=>n.effectiveEnd).effectiveEnd,'PERM');assert.match(html,/NOTAM data incomplete/);assert.doesNotMatch(html,/class="reader-notice"|class="local-unavailable"/);assert.match(html,/<span class="notam-title">NOTAM<span data-scan-ignore> \(0\)/);assert.match(html,/Retrieved: Unavailable/);assert.doesNotMatch(html,/Completeness:|Historical snapshot/);
  assert.equal(records.filter(n=>!n.references.length&&n.scope!=='airport-wide').length,2);assert.equal(records.filter(n=>n.scope==='airport-wide').length,1);assert.doesNotMatch(html,/Unmatched \/ scope|airport-wide/);assert.doesNotMatch(html,/All airport snapshot notices|Literal matches/);
  assert.match(reader.cell('KMEM','36R',['18L','36R']),/incomplete/i);
 });
@@ -180,7 +180,7 @@ test('fallback text stays verbatim, duplicate notices count once and missing dif
  reader.set(snapshot);
  const now=Date.parse(fntEnd), view=reader.view('KFNT',['18','36'],now);
  assert.equal(view.items.length,4);
- assert.match(reader.summary('KFNT',now,'',view),/4 shown/);
+ assert.match(reader.summary('KFNT',now,'',view),/class="notam-title">NOTAM<span data-scan-ignore> \(4\)/);
  assert.match(reader.cell('KFNT','18',['18','36'],view),/NOTAMs \(2\)/);
  const row=reader.row('KFNT','18',['18','36'],view);
  assert.equal((row.match(/PREFERRED/g)||[]).length,1);
@@ -188,10 +188,44 @@ test('fallback text stays verbatim, duplicate notices count once and missing dif
  assert.equal(view.items.find(n=>n.texts.includes(cancellation.text)).texts[0],cancellation.text);
  assert.match(reader.summary('KFNT',now),/NOTAM data incomplete/);
  reader.set({airports:{KFNT:{notices:[{formatted_texts:[{...cancellation,field:'simpleText'}]}]}}});
- assert.match(reader.summary('KFNT',now),/0 shown/);
+ assert.match(reader.summary('KFNT',now),/class="notam-title">NOTAM<span data-scan-ignore> \(0\)/);
  assert.match(reader.summary('KFNT',now),/NOTAM data incomplete/);
  assert.doesNotMatch(reader.summary('KFNT',now),/Verified zero|No notices to show|CANCELLATION/);
  reader.set({airports:{KFNT:{notices:[],completeness:'VERIFIED',zero_verified:true,verification_reference:'SYNTHETIC'}}});
  assert.match(reader.summary('KFNT',now),/Verified zero notices/);
  assert.doesNotMatch(reader.summary('KFNT',now),/NOTAM data incomplete/);
+});
+
+test('classification gates grouping, expiration, text, runway references and missing-text status',()=>{
+ const now=Date.parse('2026-12-06T19:53:00Z'), runwayIds=['18','36'];
+ const described=(id,fields,text)=>({id,...fields,formatted_texts:[local(text)]});
+ const dates={effectiveStart:'202612060000',effectiveEnd:'202612060700'};
+ const notices=[
+  described('joint',{classifications:['MIL']},'SYNTHETIC RWY 36 EXCLUDED PREFERRED TEXT'),
+  described('joint',{classification:'DOM'},'SYNTHETIC RWY 18 DOM_TEXT'),
+  described('mixed',{classification:'INTL',classifications:['MIL','FDC']},'SYNTHETIC RWY 18 FDC_TEXT'),
+  described('unknown',{classification:'INTL',classifications:['UNRECOGNIZED']},'SYNTHETIC RWY 18 UNKNOWN_TEXT'),
+  described('unclassified',{classifications:[]},'SYNTHETIC RWY 18 UNCLASSIFIED_TEXT'),
+  described('invalid',{classification:'MIL',classifications:'INTL'},'SYNTHETIC RWY 18 AMBIGUOUS_TEXT'),
+  described('expired',{classification:'DOM',...dates},'SYNTHETIC RWY 18 EXPIRED_TEXT'),
+  described('expired',{classification:'MIL',...dates,effectiveEnd:'202612070000'},'SYNTHETIC RWY 36 EXCLUDED_TIME'),
+  {id:'missing-excluded',classification:'INTL',classifications:['INTL','MIL'],formatted_texts:[local(' ')]},
+  {id:'missing-military',classification:'MIL'}
+ ];
+ const snapshot={retrieved_utc:'2026-12-06T15:00:00Z',publication:{freshness_policy:'AGE_LIMIT',stale_after_hours:2},
+  airports:{KFNT:{notices},KLIT:{notices:[notices.at(-1)],completeness:'INCOMPLETE'}}};
+ const original=structuredClone(snapshot);
+ reader.set(snapshot);
+ const view=reader.view('KFNT',runwayIds,now);
+ assert.deepEqual(view.items.map(n=>n.id),['invalid','joint','mixed','unclassified','unknown']);
+ assert.equal(view.nextChange,Infinity);
+ assert.equal(view.missing,false);
+ assert.match(reader.summary('KFNT',now,'',view),/class="notam-title">NOTAM<span data-scan-ignore> \(5\)/);
+ assert.match(reader.summary('KFNT',now,'',view),/STALE/);
+ assert.match(reader.cell('KFNT','18',runwayIds,view),/NOTAMs \(5\)/);
+ assert.match(reader.cell('KFNT','36',runwayIds,view),/NOTAMs \(0\)/);
+ assert.doesNotMatch(reader.row('KFNT','18',runwayIds,view)+reader.row('KFNT','36',runwayIds,view),/EXCLUDED|EXPIRED|NOTAM data incomplete/);
+ assert.match(reader.summary('KLIT',now),/conflicting FAA record withheld/);
+ assert.match(reader.summary('KMSN',now),/NOTAM DATA UNAVAILABLE/);
+ assert.deepEqual(snapshot,original);
 });

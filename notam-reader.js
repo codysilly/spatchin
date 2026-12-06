@@ -100,10 +100,19 @@ export const NotamReader = (() => {
   const time=group[0][field];
   return group.every(n=>n[field]===time)?time:null;
  }
+ function excludedClassification({classification,classifications}){
+  // Snapshots can carry a scalar, a list, or both. Exclude only when all
+  // supplied classifications are known to be outside the display scope.
+  if(classifications!=null&&!Array.isArray(classifications))return false;
+  const supplied=[...(classifications??[])];
+  if(classification!=null)supplied.push(classification);
+  return supplied.length>0&&supplied.every(value=>value==='INTL'||value==='MIL');
+ }
  function view(code,inventory=[],now=Date.now()){
   const groups=new Map(), items=[];
   let missing=false,nextChange=Infinity;
   for(const n of airportRecords(code)){
+   if(excludedClassification(n))continue;
    const local=localTexts(n), texts=local.length?local:icaoTexts(n);
    // A provider ID is scoped to this airport and notice number/year. Without
    // identity fields, collapse only identical display and validity evidence.
@@ -148,7 +157,7 @@ export const NotamReader = (() => {
   const liveEntry=entry&&!snapshot?.synthetic;
   const warnings=liveEntry&&age==='UNKNOWN'?['Freshness UNKNOWN']:[];
   const stale=liveEntry&&age==='STALE'?'<span class="notam-stale">STALE</span> ':'';
-  const header=`<span class="notam-title">NOTAM</span>${entry?`<span class="notam-count" data-scan-ignore>${items.length} shown</span>`:''}<span class="notam-meta">${stale}RETRIEVED ${esc(short)}</span>`;
+  const header=`<span class="notam-title">NOTAM${entry?`<span data-scan-ignore> (${items.length})</span>`:''}</span><span class="notam-meta">${stale}RETRIEVED ${esc(short)}</span>`;
   const metadata=`<div class="notam-metadata"><p>Retrieved: ${esc(retrieved)}</p></div>`;
   return `<section id="coverage-${esc(code)}" class="notam-summary${reload?' has-reload':''}" aria-label="${esc(code)} NOTAM coverage"${limited?` data-scan-incomplete="${esc(code)}"`:''}>${entry?`<details class="airport-notam-list" id="airport-notams-${esc(code)}"><summary id="airport-notam-toggle-${esc(code)}"><span class="notam-heading">${header}</span>${limited?`<span class="notam-warning" data-scan-ignore>${incomplete(code)?incompleteWarning:missingWarning}</span>`:''}${warnings.length?`<span class="notam-warning">${esc(warnings.join(' · '))}</span>`:''}</summary>${metadata}${items.length?list(items):limited?'':verifiedZero(code)?'<p>Verified zero notices in this airport snapshot.</p>':'<p>No notices to show from this airport snapshot.</p>'}</details>`:`<div class="notam-heading">${header}</div><p class="notam-warning">NOTAM DATA UNAVAILABLE</p>`}${reload}${snapshot?.synthetic?'<p class="notam-warning">SYNTHETIC — NO LIVE DATA</p>':''}${error?`<p class="notam-warning" role="status">${esc(error)}</p>${entry?'<p>Showing retained snapshot after reader error.</p>':''}`:''}</section>`;
  }
