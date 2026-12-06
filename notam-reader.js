@@ -30,40 +30,144 @@ export const NotamReader = (() => {
  function compare(a,b){const x=sortKey(a),y=sortKey(b);for(let i=0;i<x.length;i++){const c=i<3?x[i]-y[i]:natural(x[i],y[i]);if(c)return c;}return 0;}
  function records(code,inventory){return (snapshot?.airports?.[code]?.notices||[]).map((n,i)=>({...n,key:`${code}-${i}`,references:[...references(n.text,inventory),...(Array.isArray(n.formatted_texts)?n.formatted_texts:[]).flatMap((t,i)=>typeof t?.text==='string'?references(t.text,inventory).map(r=>({...r,representation:`formatted_texts[${i}].text` })):[])]})).sort(compare);}
  function airportRecords(code){return (snapshot?.airports?.[code]?.notices||[]).map((n,i)=>({...n,key:`${code}-${i}`})).sort(compare);}
+ // Accept the two structured UTC forms observed in retained NMS snapshots.
+ // Round-trip the calendar components because Date.parse repairs some invalid dates.
+ function utc(value){
+  if(typeof value!=='string')return null;
+  const parts=value.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/)||
+   value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?(?:Z|\+00:00)$/);
+  if(!parts)return null;
+  const [,year,month,day,hour,minute,second='00',fraction='']=parts;
+  const iso=`${year}-${month}-${day}T${hour}:${minute}:${second}`;
+  const time=Date.parse(iso+fraction+'Z');
+  return Number.isFinite(time)&&new Date(time).toISOString().startsWith(iso)?time:null;
+ }
+ const representations=n=>Array.isArray(n.formatted_texts)?n.formatted_texts:[];
+ const localTexts=n=>[...new Set(representations(n).filter(t=>t?.type==='LOCAL_FORMAT'&&typeof t.text==='string'&&t.text.trim()).map(t=>t.text))];
+ const icaoHeader=/^\s*\(?[A-Z0-9]+\/\d{2,4}[ \t]+NOTAM([NRC])\b/;
+ function icaoFields(text){
+  if(typeof text!=='string')return null;
+  const header=text.match(icaoHeader);
+  if(!header)return null;
+  const fields=new Map();
+  for(const match of text.matchAll(/(?:^|\n)[ \t]*([QABCDEFG])\)[ \t]*([^\r\n]*)/g)){
+   if(fields.has(match[1]))return null;
+   fields.set(match[1],match[2].trim());
+  }
+  return {kind:header[1],fields};
+ }
+ function icaoTexts(n){
+  return [...new Set(representations(n).filter(t=>{
+   if(t?.type!=='ICAO'||t.field!=='formattedText')return false;
+   const decoded=icaoFields(t.text);
+   if(!decoded)return false;
+   const {kind,fields}=decoded;
+   return [...(kind==='C'?'QABE':'QABCE')].every(field=>fields.get(field));
+  }).map(t=>t.text))];
+ }
+ function agrees(time,source){
+  return /^\d{10}$/.test(source)&&new Date(time).toISOString().slice(2,16).replace(/\D/g,'')===source;
+ }
+ function validity(n){
+  const start=utc(n.effectiveStart),end=utc(n.effectiveEnd);
+  let startVerified=start!==null, endVerified=end!==null;
+  const relationship=[n.type,n.provider_lifecycle?.type,n.reported_relationships?.type];
+  if(relationship.some(type=>/^(?:NOTAM)?[CR]$/.test(type)))endVerified=false;
+  for(const {type,text} of representations(n)){
+   if(type==='LOCAL_FORMAT'){
+    const range=text.match(/\b(\d{10})\s*-\s*(\d{10}(?:\s*EST)?|PERM)\s*\)?\s*$/i);
+    if(range){
+     startVerified&&=agrees(start,range[1]);
+     endVerified&&=agrees(end,range[2]);
+    }
+   }
+   if(type==='ICAO'){
+    const decoded=icaoFields(text);
+    if(!decoded){
+     if(icaoHeader.test(text))endVerified=false;
+     continue;
+    }
+    const {kind,fields}=decoded;
+    if(fields.has('B'))startVerified&&=agrees(start,fields.get('B'));
+    if(fields.has('C'))endVerified&&=agrees(end,fields.get('C'));
+    if(kind!=='N')endVerified=false;
+   }
+  }
+  if(start!==null&&end!==null&&end<=start)return {start:null,end:null};
+  return {start:startVerified?start:null,end:startVerified&&endVerified?end:null};
+ }
+ function sharedTime(group,field){
+  const time=group[0][field];
+  return group.every(n=>n[field]===time)?time:null;
+ }
+ function view(code,inventory=[],now=Date.now()){
+  const groups=new Map(), items=[];
+  let missing=false,nextChange=Infinity;
+  for(const n of airportRecords(code)){
+   const local=localTexts(n), texts=local.length?local:icaoTexts(n);
+   // A provider ID is scoped to this airport and notice number/year. Without
+   // identity fields, collapse only identical display and validity evidence.
+   const identity=n.id?['id',n.id,n.number,n.year]:n.number&&n.year?['number',n.number,n.year]:
+    texts.length?['text',n.number,texts,n.effectiveStart,n.effectiveEnd]:['record',n.key];
+   const key=JSON.stringify(identity);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push({...n,...validity(n),texts,local:local.length>0});
+  }
+  for(const group of groups.values()){
+   const start=sharedTime(group,'start');
+   const end=start===null?null:sharedTime(group,'end');
+   if(end!==null&&end<=now)continue;
+   const future=start!==null&&start>now;
+   if(end!==null)nextChange=Math.min(nextChange,end);
+   if(future)nextChange=Math.min(nextChange,start);
+   const selected=group.find(n=>n.local)||group.find(n=>n.texts.length);
+   if(!selected){missing=true;continue;}
+   const runwayIds=new Set(inventory.length?group.flatMap(n=>[n.text,...representations(n).map(t=>t.text)]
+    .flatMap(text=>references(text,inventory).map(ref=>ref.id))):[]);
+   items.push({...selected,future,runwayIds});
+  }
+  return {items,missing,nextChange};
+ }
  function verifiedZero(code){const e=snapshot?.airports?.[code];return Boolean(e&&e.notices.length===0&&e.completeness==='VERIFIED'&&e.zero_verified===true&&typeof e.verification_reference==='string'&&e.verification_reference.trim());}
  const incompleteWarning='Incomplete — conflicting FAA record withheld.';
+ const missingWarning='NOTAM data incomplete. See FAA NOTAM Search.';
  const incomplete=code=>snapshot?.airports?.[code]?.completeness==='INCOMPLETE';
- function availability(code){const e=snapshot?.airports?.[code];return !e?'Unavailable — no accepted airport snapshot':incomplete(code)?incompleteWarning:verifiedZero(code)?'Explicitly verified zero airport notices; not an operational status':'Coverage UNKNOWN — snapshot references only';}
+ function availability(code){const e=snapshot?.airports?.[code];return !e?'Unavailable — no accepted airport snapshot':incomplete(code)?incompleteWarning:view(code).missing?missingWarning:verifiedZero(code)?'Explicitly verified zero airport notices; not an operational status':'Coverage UNKNOWN — snapshot references only';}
  function freshness(retrieved,now){
   const policy=snapshot?.publication,limit=policy?.stale_after_hours;
   if(policy?.freshness_policy!=='AGE_LIMIT'||!Number.isInteger(limit)||!Number.isFinite(retrieved)||retrieved>now)return 'UNKNOWN';
   return now-retrieved>limit*3600000?'STALE':'Within snapshot age limit';
  }
- function summary(code,now=Date.now(),reload=''){
+ function summary(code,now=Date.now(),reload='',display=view(code,[],now)){
   const entry=snapshot?.airports?.[code],stamp=Date.parse(snapshot?.retrieved_utc);
   const date=Number.isFinite(stamp)?new Date(stamp).toISOString():null;
   const retrieved=date?date.slice(0,16).replace('T',' ')+' UTC':'Unavailable';
   const short=date?date.slice(11,16).replace(':','')+'Z':'UNAVAILABLE';
-  const all=entry?airportRecords(code):[];
+  const {items,missing}=display, limited=incomplete(code)||missing;
   const age=freshness(stamp,now);
   const liveEntry=entry&&!snapshot?.synthetic;
   const warnings=liveEntry&&age==='UNKNOWN'?['Freshness UNKNOWN']:[];
   const stale=liveEntry&&age==='STALE'?'<span class="notam-stale">STALE</span> ':'';
-  const header=`<span class="notam-title">NOTAM</span><span class="notam-meta">${stale}RETRIEVED ${esc(short)}</span>`;
+  const header=`<span class="notam-title">NOTAM</span>${entry?`<span class="notam-count" data-scan-ignore>${items.length} shown</span>`:''}<span class="notam-meta">${stale}RETRIEVED ${esc(short)}</span>`;
   const metadata=`<div class="notam-metadata"><p>Retrieved: ${esc(retrieved)}</p></div>`;
-  return `<section id="coverage-${esc(code)}" class="notam-summary${reload?' has-reload':''}" aria-label="${esc(code)} NOTAM coverage"${incomplete(code)?` data-scan-incomplete="${esc(code)}"`:''}>${entry?`<details class="airport-notam-list" id="airport-notams-${esc(code)}"><summary id="airport-notam-toggle-${esc(code)}"><span class="notam-heading">${header}</span>${incomplete(code)?`<span class="notam-warning" data-scan-ignore>${incompleteWarning}</span>`:''}${warnings.length?`<span class="notam-warning">${esc(warnings.join(' · '))}</span>`:''}</summary>${metadata}${all.length?list(all,false):incomplete(code)?'':verifiedZero(code)?'<p>Verified zero notices in this airport snapshot.</p>':'<p>No notices in this airport snapshot.</p>'}</details>`:`<div class="notam-heading">${header}</div><p class="notam-warning">NOTAM DATA UNAVAILABLE</p>`}${reload}${snapshot?.synthetic?'<p class="notam-warning">SYNTHETIC — NO LIVE DATA</p>':''}${error?`<p class="notam-warning" role="status">${esc(error)}</p>${entry?'<p>Showing retained snapshot after reader error.</p>':''}`:''}</section>`;
+  return `<section id="coverage-${esc(code)}" class="notam-summary${reload?' has-reload':''}" aria-label="${esc(code)} NOTAM coverage"${limited?` data-scan-incomplete="${esc(code)}"`:''}>${entry?`<details class="airport-notam-list" id="airport-notams-${esc(code)}"><summary id="airport-notam-toggle-${esc(code)}"><span class="notam-heading">${header}</span>${limited?`<span class="notam-warning" data-scan-ignore>${incomplete(code)?incompleteWarning:missingWarning}</span>`:''}${warnings.length?`<span class="notam-warning">${esc(warnings.join(' · '))}</span>`:''}</summary>${metadata}${items.length?list(items):limited?'':verifiedZero(code)?'<p>Verified zero notices in this airport snapshot.</p>':'<p>No notices to show from this airport snapshot.</p>'}</details>`:`<div class="notam-heading">${header}</div><p class="notam-warning">NOTAM DATA UNAVAILABLE</p>`}${reload}${snapshot?.synthetic?'<p class="notam-warning">SYNTHETIC — NO LIVE DATA</p>':''}${error?`<p class="notam-warning" role="status">${esc(error)}</p>${entry?'<p>Showing retained snapshot after reader error.</p>':''}`:''}</section>`;
  }
- function cell(code,id,inventory){const n=records(code,inventory).filter(n=>n.references.some(r=>r.id===id)).length;const limited=incomplete(code);const label=limited?(n?`NOTAMs (${n} shown)`:'NOTAMs'):`NOTAMs (${n})`;const note=limited?'Incomplete':!snapshot?.airports?.[code]?'Unavailable':n?'':verifiedZero(code)?'Verified zero':'';return `<td class="unknown"><button id="toggle-${esc(code)}-${esc(id)}" type="button" data-reader-open="${esc(code)}-${esc(id)}" aria-label="${label} for runway ${esc(id)} at ${esc(code)}${limited?', incomplete':''}" aria-describedby="coverage-${esc(code)}" aria-expanded="false" aria-controls="reader-${esc(code)}-${esc(id)}">${label}</button>${note?`<small class="reader-note">${esc(note)}</small>`:''}</td>`;}
- function localTexts(n){return (Array.isArray(n.formatted_texts)?n.formatted_texts:[]).filter(t=>t?.type==='LOCAL_FORMAT'&&typeof t.text==='string').map(t=>t.text);}
- function list(items,showOmitted=true){
-  let omitted=0;
-  const content=items.map(n=>{const texts=localTexts(n).filter(t=>t.trim());
-   if(!texts.length){omitted++;return '';}
-   return `<article class="reader-notice" data-reader-key="${esc(n.key)}">${texts.map(text=>`<p class="reader-raw">${esc(text)}</p>`).join('')}</article>`;
+ const runwayItems=(display,id)=>display.items.filter(n=>n.runwayIds.has(id));
+ function cell(code,id,inventory,display=view(code,inventory)){
+  const count=runwayItems(display,id).length;
+  const withheld=incomplete(code), limited=withheld||display.missing;
+  const label=limited&&!count?'NOTAMs':`NOTAMs (${count}${withheld?' shown':''})`;
+  const note=withheld?'Incomplete':!snapshot?.airports?.[code]?'Unavailable':verifiedZero(code)?'Verified zero':'';
+  return `<td class="unknown"><button id="toggle-${esc(code)}-${esc(id)}" type="button" data-reader-open="${esc(code)}-${esc(id)}" aria-label="${label} for runway ${esc(id)} at ${esc(code)}${limited?', incomplete':''}" aria-describedby="coverage-${esc(code)}" aria-expanded="false" aria-controls="reader-${esc(code)}-${esc(id)}">${label}</button>${note?`<small class="reader-note">${esc(note)}</small>`:''}</td>`;
+ }
+ function list(items){
+  const content=items.map(n=>{
+   const future=n.future?`<p class="notam-effective" data-scan-ignore>Effective ${new Date(n.start).toISOString().slice(0,16).replace('T',' ')} UTC</p>`:'';
+   return `<article class="reader-notice" data-reader-key="${esc(n.key)}">${future}${n.texts.map(text=>`<p class="reader-raw">${esc(text)}</p>`).join('')}</article>`;
   }).join('');
-  return `<div class="notice-list">${omitted&&showOmitted?`<p class="notam-format-note" data-scan-ignore>${omitted} of ${items.length} notices lack displayable LOCAL_FORMAT text. Counts include these notices.</p>`:omitted===items.length?'<p class="notam-warning" data-scan-ignore>NO DISPLAYABLE NOTAM TEXT</p>':''}${content}</div>`;
+  return `<div class="notice-list">${content}</div>`;
  }
- function row(code,id,inventory){const items=records(code,inventory).filter(n=>n.references.some(r=>r.id===id));return `<tr id="reader-${esc(code)}-${esc(id)}" class="notam-detail-row" data-reader-inline hidden><td colspan="4"><section id="scroll-${esc(code)}-${esc(id)}" class="inline-reader" data-reader-scroll tabindex="0" role="region" aria-label="${esc(code)} runway ${esc(id)} source notices" aria-describedby="coverage-${esc(code)}"><div class="reader-scroll-title" data-scan-ignore>${esc(code)} / Runway ${esc(id)} source notices</div>${incomplete(code)?`<p class="notam-warning" data-scan-ignore>${incompleteWarning}</p>`:''}${items.length?list(items):incomplete(code)?'':`<p>${!snapshot?.airports?.[code]?'NOTAM data unavailable.':verifiedZero(code)?'Verified zero notices in this airport snapshot.':'No literal references in this snapshot.'}</p>`}</section></td></tr>`;}
+ function row(code,id,inventory,display=view(code,inventory)){const items=runwayItems(display,id);return `<tr id="reader-${esc(code)}-${esc(id)}" class="notam-detail-row" data-reader-inline hidden><td colspan="4"><section id="scroll-${esc(code)}-${esc(id)}" class="inline-reader" data-reader-scroll tabindex="0" role="region" aria-label="${esc(code)} runway ${esc(id)} source notices" aria-describedby="coverage-${esc(code)}"><div class="reader-scroll-title" data-scan-ignore>${esc(code)} / Runway ${esc(id)} source notices</div>${incomplete(code)?`<p class="notam-warning" data-scan-ignore>${incompleteWarning}</p>`:''}${items.length?list(items):incomplete(code)?'':display.missing?`<p class="notam-warning" data-scan-ignore>${missingWarning}</p>`:`<p>${!snapshot?.airports?.[code]?'NOTAM data unavailable.':verifiedZero(code)?'Verified zero notices in this airport snapshot.':'No literal references in the notices shown.'}</p>`}</section></td></tr>`;}
  function before(){
   if(typeof document==='undefined'||!document.querySelectorAll)return;
   opened.clear();openedAirports.clear();
@@ -89,5 +193,5 @@ export const NotamReader = (() => {
   if(focus){const target=focus.scroll?document.getElementById(focus.scroll):focus.button?[...document.querySelectorAll('[data-reader-open]')].find(el=>el.dataset.readerOpen===focus.button):null;target?.focus({preventScroll:true});}
  }
  function set(data,problem=null){snapshot=data;error=problem;}
- return {references,records,airportRecords,compare,availability,summary,cell,row,localTexts,before,after,set};
+ return {references,records,airportRecords,compare,availability,summary,cell,row,localTexts,view,before,after,set};
 })();

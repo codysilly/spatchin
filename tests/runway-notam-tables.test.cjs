@@ -15,7 +15,7 @@ test('supplied literal examples, separators, boundaries and repeated references'
  assert.deepEqual(match('!MEM 11/214 MEM TWY M BTN TWY M7 AND TWY M9, TWY M8 BTN RWY 18R/36L AND TWY N CLSD 2611141300-2611142300'),['18R','36L']);
  assert.deepEqual(match('rwys 18r, 36l AND 18L'),['18R','36L','18L']);
  for(const t of ['RWY 018R','RWY 36LX','RWY 36L_foo','XRWY 36L','RWY 99','118R RWY END'])assert.deepEqual(match(t),[],t);
- reader.set({airports:{KMEM:{notices:[{number:'11/9',text:'RWY 18R; RWY 18R'},{number:'11/9',text:'RWY 18R'}]}}});
+ reader.set({airports:{KMEM:{notices:[{number:'11/9',formatted_texts:[{type:'LOCAL_FORMAT',text:'RWY 18R; RWY 18R'}]},{number:'11/9',formatted_texts:[{type:'LOCAL_FORMAT',text:'RWY 18R'}]}]}}});
  assert.match(reader.cell('KMEM','18R',ends),/NOTAMs \(2\)/);
  assert.doesNotMatch(reader.cell('KMEM','36L',ends),/No literal matches/);
  assert.match(reader.cell('KMEM','36L',ends),/NOTAMs \(0\)/);
@@ -38,13 +38,13 @@ test('zero verification requires explicit evidence; empty/missing/unknown are di
  entry.verification_reference='SYNTHETIC review evidence';assert.match(reader.availability('KMEM'),/Explicitly verified zero/);
  assert.match(reader.cell('KMEM','18R',['18R']),/Verified zero/);
  assert.doesNotMatch(reader.summary('KMEM',[]),/Completeness unknown|coverage has not been established/);
- entry.notices.push({text:'record'});assert.match(reader.availability('KMEM'),/UNKNOWN/);
+ entry.notices.push({text:'record'});assert.match(reader.availability('KMEM'),/incomplete/);
 });
-test('empty supplied LOCAL_FORMAT with usable alternate is omitted without fallback',()=>{
+test('empty supplied LOCAL_FORMAT and an incomplete alternate are omitted',()=>{
  reader.set({airports:{KMEM:{notices:[{text:'RWY 18R HIDDEN_CONDITION',formatted_texts:[{type:'LOCAL_FORMAT',text:''},{type:'ICAO',text:'HIDDEN_ICAO'}]}]}}});
- assert.deepEqual(reader.localTexts(reader.records('KMEM',['18R'])[0]),['']);
+ assert.deepEqual(reader.localTexts(reader.records('KMEM',['18R'])[0]),[]);
  assert.doesNotMatch(reader.row('KMEM','18R',['18R']),/<p class="reader-raw">/);
- assert.match(reader.row('KMEM','18R',['18R']),/Counts include these notices/);
- assert.match(reader.cell('KMEM','18R',['18R']),/NOTAMs \(1\)/);
+ assert.match(reader.row('KMEM','18R',['18R']),/NOTAM data incomplete/);
+ assert.match(reader.cell('KMEM','18R',['18R']),/incomplete/i);
  assert.doesNotMatch(reader.row('KMEM','18R',['18R']),/unavailable|HIDDEN_CONDITION|HIDDEN_ICAO/);
 });

@@ -25,7 +25,7 @@ test('dashboard startup requests one local NOTAM snapshot; ordinary rerenders ne
  app.run('render();render();render()');assert.equal(app.calls.filter(u=>u.includes('notams.json')).length,1);
  assert.ok(app.calls.every(u=>new URL(u,'http://local.test').hostname==='local.test'));
  assert.match(app.elements.get('cards').innerHTML,/Retrieved: 2020-01-01 00:00 UTC/);
- assert.match(app.elements.get('cards').innerHTML,/NO DISPLAYABLE NOTAM TEXT/);
+ assert.match(app.elements.get('cards').innerHTML,/NOTAM data incomplete/);
 });
 test('dashboard first-load failure is explicit and synthetic production data is refused',async()=>{
  for(const notams of [{ok:false,status:404},{ok:true,json:async()=>({...valid(),synthetic:true})}]){

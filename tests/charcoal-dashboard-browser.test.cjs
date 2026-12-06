@@ -87,9 +87,12 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   assert.equal(await panel.locator('.notam-metadata').isVisible(),false);
   assert.equal(await panel.locator('details').getAttribute('open'),null);
   const headerGeometry=await panel.evaluate(el=>{
-   const r=s=>el.querySelector(s).getBoundingClientRect();
-   const title=r('.notam-title'),meta=r('.notam-meta'),reload=r('.notam-reload');
-   return {titleSize:getComputedStyle(el.querySelector('.notam-title')).fontSize,metaSize:getComputedStyle(el.querySelector('.notam-meta')).fontSize,overlap:title.right>meta.left||meta.right>reload.left,button:reload.width};
+   const selectors=['.notam-title','.notam-count','.notam-meta','.notam-reload'];
+   const [title,count,meta,reload]=selectors.map(s=>el.querySelector(s).getBoundingClientRect());
+   const boxes=[title,count,meta,reload];
+   const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+   const overlap=boxes.some((box,i)=>boxes.slice(i+1).some(other=>overlaps(box,other)));
+   return {titleSize:getComputedStyle(el.querySelector('.notam-title')).fontSize,metaSize:getComputedStyle(el.querySelector('.notam-meta')).fontSize,overlap,button:reload.width};
   });
   assert.deepEqual(headerGeometry,{titleSize:'15px',metaSize:'15px',overlap:false,button:44});
   assert.equal(await panel.locator('summary').evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
@@ -161,12 +164,12 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   await mem.locator('.notam-summary').screenshot({path:'screenshots/pass8-notam-reload-'+width+'.png'});
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass7-runway-compact-'+width+'.png'});
   const rw27=mem.locator('[data-reader-open="KMEM-27"]');
-  assert.equal(await rw27.innerText(),'NOTAMs (6)');
+  assert.equal(await rw27.innerText(),'NOTAMs (1)');
   await rw27.focus();await page.keyboard.press('Enter');
   const list=mem.locator('#reader-KMEM-27');
   assert.equal(await list.locator('.reader-notice').count(),1);
-  assert.equal(await list.locator('.notam-format-note').count(),1);
-  assert.match(await list.locator('.notam-format-note').innerText(),/5 of 6 notices lack displayable LOCAL_FORMAT text/);
+  assert.equal(await list.locator('.notam-format-note').count(),0);
+  assert.match(await mem.locator('.notam-summary').innerText(),/NOTAM data incomplete/);
   assert.equal(await list.locator('.local-unavailable').count(),0);
   assert.equal(await mem.locator('.inline-reader .reader-raw').first().evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass5-runway-expanded-'+width+'.png'});

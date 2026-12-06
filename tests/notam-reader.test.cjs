@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const reader=require('../notam-reader.js').NotamReader;
 const snapshots=require('../notam-snapshots.js').NotamSnapshots;
+const {local,icao,msnEnd,fntEnd,displaySnapshot}=require('./fixtures/notam-display.cjs');
 const render=(code,inventory)=>reader.summary(code)+reader.row(code,inventory[0]||'09',inventory);
 test('explicit text references retain exact offsets and never infer reciprocals',()=>{
  const text='🙂 RWY 18L and 36R; TWY A near RWY 9.';
@@ -16,9 +17,9 @@ test('duplicates, raw times, missing text, explicit scope and unmatched notices 
  const records=reader.records('KMEM',['18L','36R']);assert.equal(records.length,4);assert.notEqual(records[0].key,records[1].key);
  assert.equal(reader.airportRecords('KMEM').length,4);
  const html=render('KMEM',['18L','36R']);
- assert.equal(records.find(n=>n.effectiveEnd).effectiveEnd,'PERM');assert.match(html,/NO DISPLAYABLE NOTAM TEXT/);assert.doesNotMatch(html,/class="reader-notice"|class="local-unavailable"/);assert.match(html,/<span class="notam-title">NOTAM<\/span>/);assert.match(html,/Retrieved: Unavailable/);assert.doesNotMatch(html,/Completeness:|Historical snapshot/);
+ assert.equal(records.find(n=>n.effectiveEnd).effectiveEnd,'PERM');assert.match(html,/NOTAM data incomplete/);assert.doesNotMatch(html,/class="reader-notice"|class="local-unavailable"/);assert.match(html,/<span class="notam-title">NOTAM<\/span>/);assert.match(html,/Retrieved: Unavailable/);assert.doesNotMatch(html,/Completeness:|Historical snapshot/);
  assert.equal(records.filter(n=>!n.references.length&&n.scope!=='airport-wide').length,2);assert.equal(records.filter(n=>n.scope==='airport-wide').length,1);assert.doesNotMatch(html,/Unmatched \/ scope|airport-wide/);assert.doesNotMatch(html,/All airport snapshot notices|Literal matches/);
- assert.match(reader.cell('KMEM','36R',['18L','36R']),/NOTAMs \(0\)/);
+ assert.match(reader.cell('KMEM','36R',['18L','36R']),/incomplete/i);
 });
 test('source strings are escaped; unavailable and retained-error states are explicit',()=>{
  reader.set({airports:{KMEM:{notices:[{text:'RWY 18L <img src=x onerror=alert(1)>',source:'<script>',formatted_texts:[{type:'LOCAL_FORMAT',text:'RWY 18L <img src=x onerror=alert(1)>'}]}]}}},'Refresh failed');
@@ -79,7 +80,7 @@ test('loader failure and recovery preserve collection warning and original snaps
  assert.ok(!states.at(-1).html.includes('Showing retained snapshot'));
 });
 
-test('aggregate every missing local-text case without changing source records or counts',()=>{
+test('omit unverifiable text from display counts while retaining the original records',()=>{
  reader.set({retrieved_utc:'2026-11-27T22:44:00Z',airports:{KMEM:{completeness:'UNKNOWN',notices:[
   {text:'RWY 18L',formatted_texts:[{type:'ICAO',text:'RWY 18L HIDDEN'}]},
   {text:'RWY 18L',formatted_texts:[{type:'LOCAL_FORMAT',text:'RWY 18L LOCAL'}]},
@@ -97,11 +98,11 @@ test('aggregate every missing local-text case without changing source records or
  assert.equal((html.match(/class="reader-notice"/g)||[]).length,1);
  assert.doesNotMatch(html,/local-unavailable|LOCAL_FORMAT text unavailable/);
  const row=reader.row('KMEM','18L',['18L']);
- assert.match(row,/5 of 6 notices lack displayable LOCAL_FORMAT text/);
+ assert.doesNotMatch(row,/lack displayable LOCAL_FORMAT text|Counts include these notices/);
  assert.equal((row.match(/class="reader-notice"/g)||[]).length,1);
- assert.match(row,/Counts include these notices/);
+ assert.match(html,/NOTAM data incomplete/);
  assert.equal(reader.records('KMEM',['18L']).length,6);
- assert.match(reader.cell('KMEM','18L',['18L']),/NOTAMs \(6\)/);
+ assert.match(reader.cell('KMEM','18L',['18L']),/NOTAMs \(1\)/);
  assert.doesNotMatch(reader.cell('KMEM','18L',['18L']),/Literal matches/);
 });
 
@@ -130,3 +131,67 @@ test('NOTAM header displays only an over-two-hour stale tag beside retrieval tim
  assert.match(summary(stamp+7200001),/Showing retained snapshot/);
  assert.match(summary(stamp+7200001),/class="notam-stale"/);
  });
+
+test('MSN 11/138 and FNT 11/144 cross their exact UTC boundaries even in a stale retained snapshot',()=>{
+ const snapshot=displaySnapshot(),original=structuredClone(snapshot), inventory=['18','36'];
+ reader.set(snapshot,'Refresh failed');
+ for(const [code,number,end] of [['KMSN','11/138',msnEnd],['KFNT','11/144',fntEnd]]){
+  const expiration=Date.parse(end);
+  for(const [now,visible] of [[expiration-1,true],[expiration,false],[expiration+1,false],[Date.parse('2026-12-01T04:48:00Z'),false]]){
+   const view=reader.view(code,inventory,now);
+   assert.equal(reader.summary(code,now,'',view).includes(number),visible);
+   assert.equal(reader.row(code,'18',inventory,view).includes(number),visible);
+   assert.ok(!reader.row(code,'36',inventory,view).includes(number));
+   assert.match(reader.summary(code,now),/STALE.*RETRIEVED/);
+  }
+ }
+ assert.deepEqual(snapshot,original);
+});
+
+test('future, estimated, permanent, conflicting, and ambiguous validity are preserved',()=>{
+ const start='202611280000', end='202611290000';
+ const cases=[
+  {id:'future',effectiveStart:'202612010000',effectiveEnd:'202612020000'},
+  {id:'est',effectiveEnd:end+'EST'}, {id:'perm',effectiveEnd:'PERM'},
+  {id:'missing',effectiveEnd:null}, {id:'invalid',effectiveEnd:'2026-02-30T00:00:00Z'},
+  {id:'timezone',effectiveEnd:'2026-11-29T00:00:00'},
+  {id:'reversed',effectiveEnd:'202611270000'}, {id:'missing start',effectiveStart:null},
+  {id:'raw EST overrides incongruent fixed metadata',formatted_texts:[local('SYNTHETIC RWY 18 2611280000-2611290000EST')]},
+  {id:'ICAO discrepancy',formatted_texts:[local('SYNTHETIC RWY 18'),icao('A0003/26','KFNT','SYNTHETIC')]},
+  {id:'cancel',type:'C'}, {id:'replace',provider_lifecycle:{type:'R'}},
+  {id:'duplicate conflict',effectiveEnd:end},{id:'duplicate conflict',effectiveEnd:'202612310000'},
+  {id:'compact fixed'}
+ ];
+ const notices=cases.map(n=>({effectiveStart:start,effectiveEnd:end,formatted_texts:[local('SYNTHETIC RWY 18')],...n}));
+ reader.set({airports:{KFNT:{notices}}});
+ const now=Date.parse('2026-11-30T00:00:00Z'), view=reader.view('KFNT',['18'],now);
+ assert.deepEqual(view.items.map(n=>n.id),[...new Set(cases.slice(0,-1).map(n=>n.id))].sort((a,b)=>reader.compare({id:a},{id:b})));
+ assert.equal(view.items.filter(n=>n.future).length,1);
+ assert.match(reader.row('KFNT','18',['18'],view),/Effective 2026-12-01 00:00 UTC/);
+ assert.doesNotMatch(reader.summary('KFNT',Date.parse('2026-12-01T00:00:00Z')),/Effective 2026-12-01/);
+});
+
+test('fallback text stays verbatim, duplicate notices count once and missing differs from verified zero',()=>{
+ const snapshot=displaySnapshot();
+ const duplicate=snapshot.airports.KFNT.notices[2];
+ duplicate.formatted_texts.push(local('SYNTHETIC RWY 18 PREFERRED'),local('SYNTHETIC RWY 18 PREFERRED'));
+ const cancellation=icao('A0004/26','KFNT','SYNTHETIC AIRPORT CANCELLATION','C');
+ snapshot.airports.KFNT.notices.push({formatted_texts:[cancellation]});
+ reader.set(snapshot);
+ const now=Date.parse(fntEnd), view=reader.view('KFNT',['18','36'],now);
+ assert.equal(view.items.length,4);
+ assert.match(reader.summary('KFNT',now,'',view),/4 shown/);
+ assert.match(reader.cell('KFNT','18',['18','36'],view),/NOTAMs \(2\)/);
+ const row=reader.row('KFNT','18',['18','36'],view);
+ assert.equal((row.match(/PREFERRED/g)||[]).length,1);
+ assert.doesNotMatch(row,/FALLBACK_TOKEN|HIDDEN_CONDITION|LOCAL_FORMAT/);
+ assert.equal(view.items.find(n=>n.texts.includes(cancellation.text)).texts[0],cancellation.text);
+ assert.match(reader.summary('KFNT',now),/NOTAM data incomplete/);
+ reader.set({airports:{KFNT:{notices:[{formatted_texts:[{...cancellation,field:'simpleText'}]}]}}});
+ assert.match(reader.summary('KFNT',now),/0 shown/);
+ assert.match(reader.summary('KFNT',now),/NOTAM data incomplete/);
+ assert.doesNotMatch(reader.summary('KFNT',now),/Verified zero|No notices to show|CANCELLATION/);
+ reader.set({airports:{KFNT:{notices:[],completeness:'VERIFIED',zero_verified:true,verification_reference:'SYNTHETIC'}}});
+ assert.match(reader.summary('KFNT',now),/Verified zero notices/);
+ assert.doesNotMatch(reader.summary('KFNT',now),/NOTAM data incomplete/);
+});

@@ -57,7 +57,7 @@ test('accepted and deployed synthetic NMS bytes reach the root dashboard and SCA
         assert.equal(await header.locator('.notam-stale').innerText(),'STALE');
         assert.equal(await header.locator('.notam-meta').innerText(),'STALE RETRIEVED 1303Z');
         assert.doesNotMatch(await header.innerText(),/Coverage UNKNOWN|CURRENT|ACQUISITION INTERRUPTED/);
-        assert.equal(await header.locator('.notam-warning').count(),0);
+        assert.match(await header.locator('.notam-warning').innerText(),/NOTAM data incomplete/);
         assert.equal(await summary.locator('.notam-metadata').isVisible(), false);
         const staleBox=await header.locator('.notam-stale').boundingBox();
         const metaBox=await header.locator('.notam-meta').boundingBox();

@@ -41,6 +41,9 @@ beforeEach(async () => {
     airports:{KORD:[{airport:'KORD',type:'combined',code:'A',time:'1200',updatedAt:stamp,
       datis:'SYNTHETIC ORD ATIS. ARR EXP RWY 04L. DEPS EXP RWYS 04R.'}]}
   }}));
+  await context.route('**/data/notams.json',route=>route.fulfill({json:{
+    retrieved_utc:stamp,airports:Object.fromEntries(stations.map(code=>[code,{completeness:'UNKNOWN',notices:[]}]))
+  }}));
   // Forecast behavior has its own browser suite; keep this suite independent of live forecast ages.
   await context.route('**/data/tafs.json?*',route=>route.fulfill({json:{updated_utc:stamp,tafs:[]}}));
   await installDashboardProbe(page,url);await page.goto(url+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');
