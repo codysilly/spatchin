@@ -10,5 +10,5 @@ module.exports=()=>Array.from({length:32},(_,i)=>({
   '\rStandalone CR\nStandalone LF'+(i===30?'\nLOWER_MATCH_A':i===31?'\nLOWER_MATCH_B':'')},
   {type:'ICAO',field:'formattedText',text:'SYNTHETIC ICAO_HIDDEN_ONLY RWY 36L; never displayed or searched.'}],
  warnings:i===0?['SYNTHETIC supplied warning — retain this text exactly.']:[],
- effectiveStart:'2026-11-01T00:00:00Z',effectiveEnd:'2026-11-30T23:59:00Z'
+ effectiveStart:'2020-01-01T00:00:00Z',effectiveEnd:'PERM'
 }));

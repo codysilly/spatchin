@@ -48,8 +48,10 @@ test('current published snapshot retains every MEM record and reference without 
   assert.deepEqual(record.formatted_texts,original.formatted_texts);
   assert.equal(record.text,original.text);
  }
+ const view=reader.view('KMEM',inventory,Date.parse(data.retrieved_utc));
  for(const id of inventory){
-  const count=records.filter(n=>n.references.some(r=>r.id===id)).length;
-  assert.ok(reader.cell('KMEM',id,inventory).includes('NOTAMs ('+count+')'));
+  const visible=(reader.row('KMEM',id,inventory,view).match(/class="reader-notice"/g)||[]).length;
+  const label=reader.cell('KMEM',id,inventory,view).match(/>NOTAMs(?: \((\d+)(?: shown)?\))?<\/button>/);
+  assert.equal(Number(label[1]||0),visible);
  }
 });

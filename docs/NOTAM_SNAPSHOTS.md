@@ -40,6 +40,20 @@ Reader disclosures, summary focus and reload-button focus survive rerenders;
 SCAN observes inserted notice text normally. Reload controls describe only local
 published-file loading and do not expose provider-refresh actions.
 
+The dashboard filters verified fixed validity ends at the current UTC instant,
+including when it renders a stale or retained snapshot. The airport count, runway
+counts and SCAN use the same display records. An open dashboard updates at the
+validity boundary and when it resumes. Future-effective notices show their start
+time. Estimated, permanent and uncertain validity remain visible when complete
+text is available. Cancellation and replacement messages retain their original
+text and relationships.
+
+The reader prefers original LOCAL_FORMAT text and can display a complete
+provider ICAO formatted message when local text is unavailable. It counts each
+displayable notice once per list. Missing complete text produces an incomplete
+data status alongside the airport's NOTAM summary. The FAA NOTAM Search link
+remains in Sources. Expiration and text selection affect only the rendered view.
+
 ## MEM runway inventory
 
 The current `data/runways.json` contains eight MEM runway ends, added through PR #13 from the supplied airport chart. The headings are chart-derived approximate true bearings, not newly verified NASR runway survey measurements. This documentation does not run the updater or change runway data. Malformed incoming MEM data still requires rejection with retention of the previous valid snapshot.

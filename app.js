@@ -25,7 +25,7 @@ function diagramHeader(code){
 }
 let runwayData=null;
 const reader=typeof NotamReader==='undefined'?null:NotamReader;
-let notamTransport=null;
+let notamTransport=null, notamDisplayTimer;
 const syntheticNotamTransport=typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&Boolean(SPATCHIN_SYNTHETIC_PREVIEW.useTransport);
 const notamSnapshots=typeof NotamSnapshots==='undefined'||(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined'&&!syntheticNotamTransport)?null:NotamSnapshots.create({
  fetchFn:(...args)=>syntheticNotamTransport?SPATCHIN_SYNTHETIC_PREVIEW.fetchSnapshot(...args):fetch(...args),baseURL:document.baseURI,allowSynthetic:syntheticNotamTransport,
@@ -191,8 +191,8 @@ function runwayBearingLabel(code){
  if(runwayData?.airport_metadata?.[code]?.heading_method==='chart-derived-approximate')return 'Chart-derived approximate true bearing';
  return runwayData?.airports?.[code]?'FAA NASR true alignment':'Approximate runway-number heading';
 }
-function runwayRow(code,id,wind){
- const readerStatus=reader?.cell(icao(code),id,ends(code))||'<td class="unknown">—</td>';
+function runwayRow(code,id,wind,notamView){
+ const readerStatus=reader?.cell(icao(code),id,ends(code),notamView)||'<td class="unknown">—</td>';
  const bearing=runwayHeading(code,id);
  const displayedBearing=runwayData?.heading_reference==='MAGNETIC'?runwayData.airports?.[code]?.find(x=>x.id===id)?.magnetic_heading:bearing;
  const primary=RunwayWind.values(wind,bearing);
@@ -443,13 +443,13 @@ function updateForecastSelection(selector){
  });
 }
 // Build one airport card from explicit inputs and existing section renderers.
-function airportCardMarkup(code,{airportCount,airportInfo,metars,ends,forecastModel,metarFeedError,categoryMarkup,esc,diagramHeader,metarBadge,metarStatus,tafBlock,atisBlock,reader,icao,timeControl,runwayRow,notamTransportBlock,runwayBasis=()=>'',weatherReload=()=>'',atisFeedError=false}){
+function airportCardMarkup(code,{airportCount,airportInfo,metars,ends,forecastModel,metarFeedError,categoryMarkup,esc,diagramHeader,metarBadge,metarStatus,tafBlock,atisBlock,reader,icao,timeControl,runwayRow,notamTransportBlock,runwayBasis=()=>'',weatherReload=()=>'',atisFeedError=false,notamView,now}){
  const a=airportInfo[code],m=metars[code],r=ends(code),model=forecastModel(code,m),w=model.forecast?model.state?.wind:m?.wind;
 
  const observation=m?.raw||m?.error||'Observation unavailable';
  const retained=metarFeedError&&m?.raw?'<span class="metar-retained">Feed refresh failed; showing retained observation.</span>':'';
  const category=categoryMarkup(m),report=metarBadge(code,observation,Boolean(m?.raw));
- return `<article class="airport" data-airport="${code}"><span class="airport-category-rail rail-${category.className}" aria-hidden="true" data-scan-ignore>${esc(category.label)}</span><div class="airport-head ${category.className}" data-airport-drag="${esc(code)}" tabindex="0" role="group" aria-label="${esc(code)} airport header${airportCount>1?'; use arrow keys to reorder':''}"><button type="button" class="airport-collapse" data-airport-collapse="${esc(code)}" id="airport-collapse-${esc(code)}" aria-label="Toggle ${esc(code)} airport card" aria-controls="airport-content-${esc(code)}" aria-expanded="true" data-scan-ignore><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 1 L10 6 L2 11 Z"/></svg></button><div class="airport-top-row"><div class="icao" id="airport-code-${esc(code)}" tabindex="0" aria-describedby="airport-category-${esc(code)}">${esc(code)}</div><span class="airport-category-tooltip" role="tooltip" id="airport-category-${esc(code)}" data-scan-ignore>${esc(category.label)}</span></div><div class="airport-actions"><button type="button" class="airport-remove" data-remove="${esc(code)}" aria-label="Remove ${esc(code)} airport" title="Remove airport"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2 2 L14 14 M14 2 L2 14" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt"/></svg></button></div><div class="airport-name-row"><span class="name" title="${esc(a?.name||'Airport not yet configured')}">${esc(a?.name||'Airport not yet configured')}</span>${diagramHeader(code)}</div>${collapsedWeatherMarkup(m,metarFeedError,report)}</div><div class="airport-content" id="airport-content-${esc(code)}"><section class="weather-row metar-panel" aria-label="${esc(code)} METAR"><div class="weather-copy">${weatherReload(code,'metar')}${metarStatus(m)}<div class="metar-raw" data-scan-flow>${report.raw}</div>${retained}${report.fallback?`<div class="report-fallback">${report.fallback}</div>`:''}</div></section>${tafBlock(code,weatherReload(code,'taf'))}${atisBlock(code,weatherReload(code,'atis'),atisFeedError)}${reader?.summary(icao(code),Date.now(),notamTransportBlock(code))||''}<details class="runway-panel" data-runway-panel="${esc(code)}"><summary id="runway-toggle-${esc(code)}"><span>RUNWAY WIND COMPONENTS</span></summary><div class="runway-content">${timeControl(code,m,model)}<div class="runways">${runwayBasis(code).startsWith('Wind components unavailable')?`<div class="forecast-range">${esc(runwayBasis(code))}</div>`:''}${r.length?`<table class="rw-table${model.forecast?' forecast-table':''}"><thead><tr><th>RWY</th><th>Head/Tail</th><th>Cross</th><th>NOTAMs</th></tr></thead><tbody>${r.map(id=>runwayRow(code,id,w)+(reader?.row(icao(code),id,r)||'')).join('')}</tbody></table>`:'<div class="empty">Runway data pending.</div>'}</div></div></details></div></article>`;
+ return `<article class="airport" data-airport="${code}"><span class="airport-category-rail rail-${category.className}" aria-hidden="true" data-scan-ignore>${esc(category.label)}</span><div class="airport-head ${category.className}" data-airport-drag="${esc(code)}" tabindex="0" role="group" aria-label="${esc(code)} airport header${airportCount>1?'; use arrow keys to reorder':''}"><button type="button" class="airport-collapse" data-airport-collapse="${esc(code)}" id="airport-collapse-${esc(code)}" aria-label="Toggle ${esc(code)} airport card" aria-controls="airport-content-${esc(code)}" aria-expanded="true" data-scan-ignore><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 1 L10 6 L2 11 Z"/></svg></button><div class="airport-top-row"><div class="icao" id="airport-code-${esc(code)}" tabindex="0" aria-describedby="airport-category-${esc(code)}">${esc(code)}</div><span class="airport-category-tooltip" role="tooltip" id="airport-category-${esc(code)}" data-scan-ignore>${esc(category.label)}</span></div><div class="airport-actions"><button type="button" class="airport-remove" data-remove="${esc(code)}" aria-label="Remove ${esc(code)} airport" title="Remove airport"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2 2 L14 14 M14 2 L2 14" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="butt"/></svg></button></div><div class="airport-name-row"><span class="name" title="${esc(a?.name||'Airport not yet configured')}">${esc(a?.name||'Airport not yet configured')}</span>${diagramHeader(code)}</div>${collapsedWeatherMarkup(m,metarFeedError,report)}</div><div class="airport-content" id="airport-content-${esc(code)}"><section class="weather-row metar-panel" aria-label="${esc(code)} METAR"><div class="weather-copy">${weatherReload(code,'metar')}${metarStatus(m)}<div class="metar-raw" data-scan-flow>${report.raw}</div>${retained}${report.fallback?`<div class="report-fallback">${report.fallback}</div>`:''}</div></section>${tafBlock(code,weatherReload(code,'taf'))}${atisBlock(code,weatherReload(code,'atis'),atisFeedError)}${reader?.summary(icao(code),now,notamTransportBlock(code),notamView)||''}<details class="runway-panel" data-runway-panel="${esc(code)}"><summary id="runway-toggle-${esc(code)}"><span>RUNWAY WIND COMPONENTS</span></summary><div class="runway-content">${timeControl(code,m,model)}<div class="runways">${runwayBasis(code).startsWith('Wind components unavailable')?`<div class="forecast-range">${esc(runwayBasis(code))}</div>`:''}${r.length?`<table class="rw-table${model.forecast?' forecast-table':''}"><thead><tr><th>RWY</th><th>Head/Tail</th><th>Cross</th><th>NOTAMs</th></tr></thead><tbody>${r.map(id=>runwayRow(code,id,w)+(reader?.row(icao(code),id,r,notamView)||'')).join('')}</tbody></table>`:'<div class="empty">Runway data pending.</div>'}</div></div></details></div></article>`;
 }
 // Keep the DOM and saved order intact. CSS owns responsive grid tracks.
 let airportMasonry=null;
@@ -516,7 +516,17 @@ function render(){cancelAirportDrag?.();const reloadFocus=document.activeElement
  const cardContext={airportCount:airports.length,airportInfo,metars,ends,forecastModel,metarFeedError,categoryMarkup,esc,diagramHeader,metarBadge,metarStatus,tafBlock,atisBlock,reader,icao,timeControl,runwayRow,notamTransportBlock,runwayBasis,weatherReload,atisFeedError};
  airportMasonry?.reset();
  metarFitObserver?.disconnect();
- document.getElementById('cards').innerHTML=airports.map(code=>airportCardMarkup(code,cardContext)).join('');
+ const now=Date.now();
+ let nextNotamChange=Infinity;
+ document.getElementById('cards').innerHTML=airports.map(code=>{
+  const notamView=reader?.view?.(icao(code),ends(code),now);
+  if(notamView)nextNotamChange=Math.min(nextNotamChange,notamView.nextChange);
+  return airportCardMarkup(code,{...cardContext,notamView,now,runwayRow:(airport,id,wind)=>runwayRow(airport,id,wind,notamView)});
+ }).join('');
+ // The normal dashboard tick covers distant boundaries and clock changes.
+ // Schedule a local render for a boundary that arrives before the next tick.
+ if(notamDisplayTimer!==undefined)clearTimeout(notamDisplayTimer);
+ notamDisplayTimer=nextNotamChange-now<=30000?setTimeout(render,Math.max(0,nextNotamChange-Date.now())):undefined;
  document.querySelectorAll('[data-airport]').forEach(el=>{const details=el.querySelector('.atis-full');if(details)details.open=atisOpen.has(el.dataset.airport);});
  document.querySelectorAll('[data-runway-panel]').forEach(el=>{el.open=runwaysOpen.has(el.dataset.runwayPanel);});
  document.querySelectorAll('[data-airport-collapse]').forEach(el=>{
@@ -612,7 +622,14 @@ if(typeof window!=='undefined'){
  window.addEventListener('blur',()=>cancelAirportDrag?.());
  window.addEventListener('resize',()=>cancelAirportDrag?.());
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAirportDrag?.();});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)cancelAirportDrag?.();
+ else if(reader)render();
+});
+if(reader){
+ globalThis.addEventListener?.('pageshow',render);
+ globalThis.addEventListener?.('focus',render);
+}
 function attachAirportReordering(){
  // Pointer events support mouse, pen and touch without native HTML5 DnD's touch gaps.
  document.querySelectorAll('#cards [data-airport-drag]').forEach(handle=>{

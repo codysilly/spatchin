@@ -161,12 +161,12 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   await mem.locator('.notam-summary').screenshot({path:'screenshots/pass8-notam-reload-'+width+'.png'});
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass7-runway-compact-'+width+'.png'});
   const rw27=mem.locator('[data-reader-open="KMEM-27"]');
-  assert.equal(await rw27.innerText(),'NOTAMs (6)');
+  assert.equal(await rw27.innerText(),'NOTAMs (1)');
   await rw27.focus();await page.keyboard.press('Enter');
   const list=mem.locator('#reader-KMEM-27');
   assert.equal(await list.locator('.reader-notice').count(),1);
-  assert.equal(await list.locator('.notam-format-note').count(),1);
-  assert.match(await list.locator('.notam-format-note').innerText(),/5 of 6 notices lack displayable LOCAL_FORMAT text/);
+  assert.equal(await list.locator('.notam-format-note').count(),0);
+  assert.match(await mem.locator('.notam-summary').innerText(),/NOTAM data incomplete/);
   assert.equal(await list.locator('.local-unavailable').count(),0);
   assert.equal(await mem.locator('.inline-reader .reader-raw').first().evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
   await mem.locator('.rw-table').screenshot({path:'screenshots/pass5-runway-expanded-'+width+'.png'});

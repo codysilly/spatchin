@@ -34,7 +34,7 @@ for(const width of [1440,390])test(`verified muted AWC source links, footer remo
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
-for(const width of [1440,390])test(`LOCAL_FORMAT-only DOM and SCAN retain all underlying records/counts at ${width}px`,async()=>{
+for(const width of [1440,390])test(`DOM and SCAN show only eligible notice text and retain underlying records at ${width}px`,async()=>{
  const {context,page,external,errors}=await localPage(width);
  const text='  SYNTHETIC VISIBLE_LOCAL\r\n🙂 <b>literal</b>&\rstandalone CR\nstandalone LF  ';
  const data={retrieved_utc:'2020-01-01T00:00:00Z',airports:{KMEM:{completeness:'UNKNOWN',warning:'SYNTHETIC collection/legal warning — unchanged.',notices:[
@@ -49,14 +49,14 @@ for(const width of [1440,390])test(`LOCAL_FORMAT-only DOM and SCAN retain all un
   await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const before=await page.evaluate(()=>JSON.stringify(notamTransport.snapshot));
   await page.locator('#runway-toggle-MEM').click();
-  const a=page.locator('[data-reader-open="KMEM-18R"]'),b=page.locator('[data-reader-open="KMEM-36L"]');assert.equal(await a.innerText(),'NOTAMs (4)');assert.match(await a.getAttribute('aria-label'),/NOTAMs \(4\).*18R.*KMEM/);
-  await a.click();await b.click();assert.equal(await page.locator('#reader-KMEM-18R .reader-notice').count(),2);assert.equal(await page.locator('#reader-KMEM-18R .local-unavailable').count(),0);assert.match(await page.locator('#reader-KMEM-18R .notam-format-note').textContent(),/2 of 4 notices lack displayable LOCAL_FORMAT text/);
+  const a=page.locator('[data-reader-open="KMEM-18R"]'),b=page.locator('[data-reader-open="KMEM-36L"]');assert.equal(await a.innerText(),'NOTAMs (2)');assert.match(await a.getAttribute('aria-label'),/NOTAMs \(2\).*18R.*KMEM/);
+  await a.click();await b.click();assert.equal(await page.locator('#reader-KMEM-18R .reader-notice').count(),2);assert.equal(await page.locator('#reader-KMEM-18R .local-unavailable').count(),0);assert.equal(await page.locator('#reader-KMEM-18R .notam-format-note').count(),0);
   const expected=[text,'SYNTHETIC multi first','SYNTHETIC multi second'];assert.deepEqual(await page.locator('#reader-KMEM-18R .reader-raw').allTextContents(),expected);
   assert.equal(await page.locator('.inline-reader table,.inline-reader details,.inline-reader pre,.inline-reader dl,.inline-reader h4,.notam-reader,.notice-table,.notice-provenance').count(),0);
   const hidden=/RAW_CONDITION_ONLY|ICAO_ONLY|OTHER_ONLY|UNMATCHED_ONLY|HIDDEN_METADATA/;assert.doesNotMatch(await page.locator('body').textContent(),hidden);
   assert.equal(await page.locator('#airport-notams-KMEM .reader-raw').filter({hasText:'AIRPORT_WIDE_LOCAL'}).count(),1);assert.equal(await page.locator('[data-reader-inline] .reader-raw').filter({hasText:'AIRPORT_WIDE_LOCAL'}).count(),0);
   assert.equal(await page.evaluate(()=>[...document.querySelectorAll('[data-reader-inline] *')].some(el=>[...el.attributes].some(a=>a.value.includes('HIDDEN_METADATA')||a.value.startsWith('{')))),false);
-  await page.locator('#scan-toggle').click();await page.locator('#scan-terms').fill('ICAO_ONLY, RAW_CONDITION_ONLY, HIDDEN_METADATA');assert.equal(await page.locator('#scan-count').textContent(),'0 / 0 matches');
+  await page.locator('#scan-toggle').click();await page.locator('#scan-terms').fill('ICAO_ONLY, RAW_CONDITION_ONLY, HIDDEN_METADATA');assert.equal(await page.locator('#scan-count').textContent(),'0 / 0 matches · Incomplete NOTAM coverage');
   await page.locator('#scan-terms').fill('AIRPORT_WIDE_LOCAL');await page.waitForFunction(()=>document.querySelector('#airport-notams-KMEM mark'));await page.locator('#scan-next').click();assert.equal(await page.locator('#airport-notams-KMEM').evaluate(el=>el.open),true);assert.equal(await page.locator('#airport-notams-KMEM .scan-current').textContent(),'AIRPORT_WIDE_LOCAL');
   await page.locator('#scan-terms').fill('VISIBLE_LOCAL');await page.waitForFunction(()=>document.querySelector('.inline-reader mark'));await page.locator('#scan-next').click();await page.evaluate(()=>render());await page.waitForFunction(()=>document.querySelector('.inline-reader mark'));
   assert.equal(await a.getAttribute('aria-expanded'),'true');assert.equal(await b.getAttribute('aria-expanded'),'true');assert.deepEqual(await page.locator('#reader-KMEM-18R .reader-raw').allTextContents(),expected);assert.equal(await page.locator('mark mark,.inline-reader b').count(),0);

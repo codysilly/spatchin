@@ -61,6 +61,7 @@ for(const width of [1440,390])test(`actual app synthetic visual review and brand
 test('pinned historical public MEM retains all 38 notices and 59 typed representations',async()=>{
  const {context,page,external,errors}=await localPage(1440),data=JSON.parse(execFileSync('git',['show','e8af1958795cba63df5e57673a9746a246ce5a8d:data/notams.json'],{encoding:'utf8'}));
  await context.route('**/data/notams.json',r=>r.fulfill({json:data}));
+ await page.clock.setFixedTime(new Date(data.retrieved_utc));
  try{
   await installDashboardProbe(page,base);await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/dashboard/');await page.waitForFunction(()=>typeof render==='function');await page.waitForFunction(()=>notamTransport?.snapshot&&ends('MEM').length===8);
   const records=await page.evaluate(()=>NotamReader.records('KMEM',ends('MEM')).map(n=>({key:n.key,text:n.text,formatted_texts:n.formatted_texts})));
