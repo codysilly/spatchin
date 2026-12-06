@@ -87,9 +87,12 @@ for(const width of [1440,390])test('approved charcoal layout and interactions at
   assert.equal(await panel.locator('.notam-metadata').isVisible(),false);
   assert.equal(await panel.locator('details').getAttribute('open'),null);
   const headerGeometry=await panel.evaluate(el=>{
-   const r=s=>el.querySelector(s).getBoundingClientRect();
-   const title=r('.notam-title'),meta=r('.notam-meta'),reload=r('.notam-reload');
-   return {titleSize:getComputedStyle(el.querySelector('.notam-title')).fontSize,metaSize:getComputedStyle(el.querySelector('.notam-meta')).fontSize,overlap:title.right>meta.left||meta.right>reload.left,button:reload.width};
+   const selectors=['.notam-title','.notam-count','.notam-meta','.notam-reload'];
+   const [title,count,meta,reload]=selectors.map(s=>el.querySelector(s).getBoundingClientRect());
+   const boxes=[title,count,meta,reload];
+   const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+   const overlap=boxes.some((box,i)=>boxes.slice(i+1).some(other=>overlaps(box,other)));
+   return {titleSize:getComputedStyle(el.querySelector('.notam-title')).fontSize,metaSize:getComputedStyle(el.querySelector('.notam-meta')).fontSize,overlap,button:reload.width};
   });
   assert.deepEqual(headerGeometry,{titleSize:'15px',metaSize:'15px',overlap:false,button:44});
   assert.equal(await panel.locator('summary').evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
