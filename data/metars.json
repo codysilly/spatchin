@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-06T23:30:46.996458Z",
+  "updated_utc": "2026-12-06T23:40:52.998859Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -672,21 +672,19 @@
     },
     {
       "icaoId": "KCHA",
-      "receiptTime": "2026-12-06T22:56:31.979Z",
-      "obsTime": 1796597580,
-      "reportTime": "2026-12-06T23:00:00.000Z",
-      "temp": 18.9,
+      "receiptTime": "2026-12-06T23:34:06.666Z",
+      "obsTime": 1796599860,
+      "reportTime": "2026-12-06T23:31:00.000Z",
+      "temp": 19.4,
       "dewp": 18.3,
-      "wdir": 0,
-      "wspd": 0,
-      "visib": 4,
-      "altim": 1008.2,
-      "slp": 1007.6,
+      "wdir": 180,
+      "wspd": 6,
+      "visib": "10+",
+      "altim": 1007.5,
       "qcField": 12,
-      "wxString": "-RA BR",
-      "precip": 0.01,
-      "metarType": "METAR",
-      "rawOb": "METAR KCHA 062253Z 00000KT 4SM -RA BR BKN007 BKN015 OVC030 19/18 A2977 RMK AO2 RAE05B24 SLP076 P0001 T01890183 $",
+      "precip": 0.02,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCHA 062331Z 18006KT 10SM SCT006 SCT015 OVC030 19/18 A2975 RMK AO2 RAE27 P0002 T01940183 $",
       "lat": 35.0336,
       "lon": -85.2004,
       "elev": 203,
@@ -694,11 +692,11 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 700
+          "cover": "SCT",
+          "base": 600
         },
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 1500
         },
         {
@@ -706,7 +704,7 @@
           "base": 3000
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KCHS",
@@ -3807,34 +3805,38 @@
     },
     {
       "icaoId": "KTLH",
-      "receiptTime": "2026-12-06T23:06:09.375Z",
-      "obsTime": 1796598000,
-      "reportTime": "2026-12-06T23:00:00.000Z",
+      "receiptTime": "2026-12-06T23:32:03.928Z",
+      "obsTime": 1796599680,
+      "reportTime": "2026-12-06T23:28:00.000Z",
       "temp": 23.3,
       "dewp": 22.2,
       "wdir": 160,
-      "wspd": 9,
+      "wspd": 8,
       "visib": "10+",
       "altim": 1014.3,
       "qcField": 4,
       "metarType": "SPECI",
-      "rawOb": "SPECI KTLH 062300Z 16009KT 10SM FEW011 FEW048 23/22 A2995 RMK AO2 T02330222",
+      "rawOb": "SPECI KTLH 062328Z 16008KT 10SM SCT009 SCT016 BKN020 23/22 A2995 RMK AO2 T02330222",
       "lat": 30.3935,
       "lon": -84.3513,
       "elev": 17,
       "name": "Tallahassee Intl, FL, US",
-      "cover": "FEW",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 1100
+          "cover": "SCT",
+          "base": 900
         },
         {
-          "cover": "FEW",
-          "base": 4800
+          "cover": "SCT",
+          "base": 1600
+        },
+        {
+          "cover": "BKN",
+          "base": 2000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KTPA",
