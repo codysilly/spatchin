@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-06T17:58:33.346457Z",
+  "updated_utc": "2026-12-06T18:08:39.882404Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -4008,8 +4008,8 @@
     },
     {
       "icaoId": "KLBB",
-      "rawTAF": "TAF KLBB 061720Z 0618/0718 32020G32KT P6SM FEW050 FM070000 36015KT P6SM SCT050 FM070300 36009KT P6SM SCT250",
-      "issueTime": "2026-12-06T17:20:00.000Z",
+      "rawTAF": "TAF KLBB 061801Z 0618/0718 34020G30KT P6SM SCT020 FM070000 36015KT P6SM SCT050 FM070300 36009KT P6SM SCT250",
+      "issueTime": "2026-12-06T18:01:00.000Z",
       "validTimeFrom": 1796580000,
       "validTimeTo": 1796666400,
       "fcsts": [
@@ -4019,9 +4019,9 @@
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 320,
+          "wdir": 340,
           "wspd": 20,
-          "wgst": 32
+          "wgst": 30
         },
         {
           "timeFrom": 1796601600,
@@ -5966,8 +5966,8 @@
     },
     {
       "icaoId": "KRDU",
-      "rawTAF": "TAF KRDU 061740Z 0618/0718 14007KT P6SM BKN015 BKN070 OVC250 FM062200 16007KT P6SM OVC050 FM070400 19012G22KT 1 1/2SM -SHRA BR OVC004 FM070900 22014G22KT 4SM -RA BR OVC015",
-      "issueTime": "2026-12-06T17:40:00.000Z",
+      "rawTAF": "TAF KRDU 061759Z 0618/0718 16007KT P6SM SCT015 BKN070 OVC250 TEMPO 0618/0622 BKN015 FM062200 16009KT P6SM OVC050 FM070200 19012G22KT 3SM -SHRA BR BKN004 OVC007 FM070800 22012G20KT P6SM OVC015 FM071500 29012G22KT P6SM SCT050",
+      "issueTime": "2026-12-06T17:59:00.000Z",
       "validTimeFrom": 1796580000,
       "validTimeTo": 1796666400,
       "fcsts": [
@@ -5977,23 +5977,33 @@
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 140,
-          "wspd": 7,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1796594400,
-          "timeTo": 1796616000,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
           "wdir": 160,
           "wspd": 7,
           "wgst": null
         },
         {
-          "timeFrom": 1796616000,
-          "timeTo": 1796634000,
+          "timeFrom": 1796580000,
+          "timeTo": 1796594400,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": null,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1796594400,
+          "timeTo": 1796608800,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 160,
+          "wspd": 9,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1796608800,
+          "timeTo": 1796630400,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
@@ -6002,13 +6012,23 @@
           "wgst": 22
         },
         {
-          "timeFrom": 1796634000,
-          "timeTo": 1796666400,
+          "timeFrom": 1796630400,
+          "timeTo": 1796655600,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
           "wdir": 220,
-          "wspd": 14,
+          "wspd": 12,
+          "wgst": 20
+        },
+        {
+          "timeFrom": 1796655600,
+          "timeTo": 1796666400,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 290,
+          "wspd": 12,
           "wgst": 22
         }
       ]
