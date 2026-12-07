@@ -10,19 +10,19 @@ except ImportError as error:
 
 ROOT = Path(__file__).resolve().parents[1]
 BRANDING = ROOT / "assets" / "branding"
-MASTER = BRANDING / "paperplane-outline.webp"
+MASTER = BRANDING / "paperplane-blue-glow.webp"
 
 
 def main():
     with Image.open(MASTER) as source:
         color_profile = source.info.get("icc_profile")
         master = source.convert("RGBA")
-    if master.width != master.height:
-        raise ValueError("The canonical paper plane must be square")
+    if master.size != (974, 984):
+        raise ValueError("The canonical paper plane must be 974 × 984 pixels")
 
     for size in (16, 32, 180):
         icon = master.resize((size, size), Image.Resampling.LANCZOS)
-        output = BRANDING / f"paperplane-outline-{size}.png"
+        output = BRANDING / f"paperplane-blue-glow-{size}.png"
         icon.save(output, optimize=True, icc_profile=color_profile)
         print(f"{output.relative_to(ROOT)} ({size} x {size})")
 

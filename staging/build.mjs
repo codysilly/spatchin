@@ -8,9 +8,9 @@ const dist = join(here, 'dist');
 const paths = [
   'styles.css', 'charcoal-dashboard.css', 'app.js', 'airport-catalog.js',
   'notam-reader.js', 'notam-snapshots.js', 'taf-reader.js', 'taf-timeline.js', 'scan.js',
-  'assets/branding/paperplane-outline.webp',
-  'assets/branding/paperplane-outline-16.png', 'assets/branding/paperplane-outline-32.png',
-  'assets/branding/paperplane-outline-180.png'
+  'assets/branding/paperplane-blue-glow.webp',
+  'assets/branding/paperplane-blue-glow-16.png', 'assets/branding/paperplane-blue-glow-32.png',
+  'assets/branding/paperplane-blue-glow-180.png'
 ];
 const original = await readFile(join(root, 'dashboard/index.html'), 'utf8');
 const tag = '<base href="../">';

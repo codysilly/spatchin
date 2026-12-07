@@ -5,18 +5,20 @@ const { readFileSync, readdirSync } = require('node:fs');
 const { createHash } = require('node:crypto');
 
 const directory = 'assets/branding/';
-const master = 'paperplane-outline.webp';
-const icons = [16, 32, 180].map((size) => ({ size, file: `paperplane-outline-${size}.png` }));
+const master = 'paperplane-blue-glow.webp';
+const icons = [16, 32, 180].map((size) => ({ size, file: `paperplane-blue-glow-${size}.png` }));
 const dashboards = ['index.html', 'dashboard/index.html'];
 const previews = ['preview/index.html', 'preview/snapshot-loader.html'];
 
 test('the canonical artwork and its icon derivatives match the recorded files', () => {
   const fingerprints = {
-    [master]: '2110cd0aadd4cbe95a5703b6a5085b8d2b09e24f6ab641bd55880f2294f50517',
-    'paperplane-outline-16.png': 'beacb75042e5db83db002b75eb7baa551c68b4943ccc7f24646bed4dd936acfd',
-    'paperplane-outline-32.png': 'd208d1a70cd7accd487a1f66b99c55ee6cfd22d813ca926ce7912864f3a48c4c',
-    'paperplane-outline-180.png':
-      '1fbd7c3fa1c4d0a9ddd5e8cc911ff683897c8eb43f3bfeded15294b1a8803d4c',
+    [master]: 'e1e1d04638680ba4a360f7e724d761c3d2f750c0fd7ccc1fca7b2ca808aa85e1',
+    'paperplane-blue-glow-16.png':
+      '5264dbfc51e85f9290b2ba9d64791bd3494252599e021e0d1ba57b856cf01751',
+    'paperplane-blue-glow-32.png':
+      'ffc2469c8efe6cbdabf6e1deb8b94ccc2d3972d705ec6df8af491e64bc85b7d3',
+    'paperplane-blue-glow-180.png':
+      'bbcd1b2fb5da9e6c27b34c3c895991c080c6c32079235d5fb38eba4830afca66',
   };
   for (const [file, expected] of Object.entries(fingerprints)) {
     assert.equal(
