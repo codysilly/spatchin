@@ -7,6 +7,8 @@ const {mkdirSync,readFileSync}=require('node:fs');
 const {chromium}=require('playwright');
 
 const base='http://127.0.0.1:8784';
+const dashboardOrigin='https://www.spatchin.com';
+const liveRefreshUrl='https://api.spatchin.com/api/live-refresh?*';
 let server,browser;
 before(async()=>{
  server=spawn(pythonCommand(),['-B','-m','http.server','8784','--bind','127.0.0.1'],{stdio:'ignore'});
@@ -583,6 +585,7 @@ for(const width of [1440,390])test('ATL split ATIS runway lists render on the pr
 
 for(const width of [1440,390])test('UI9 manual weather refresh and runway disclosure at '+width+'px',async()=>{
  const context=await browser.newContext({viewport:{width,height:1000}});
+ await context.addCookies([{name:'synthetic',value:'not-sent',url:'https://api.spatchin.com'}]);
  const page=await context.newPage(),errors=[],external=[],requests={metar:0,taf:0,atis:0},live={metar:0,taf:0},fail=new Set();
  let older=false;
  const now=Date.now(),epoch=t=>Math.floor(t/1000),stamp=t=>new Date(t).toISOString();
@@ -590,9 +593,9 @@ for(const width of [1440,390])test('UI9 manual weather refresh and runway disclo
  let release=()=>{},holdMetar=false;
  const pending=new Promise(resolve=>{release=resolve;});
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","ORD"]'));
- await context.route('**/*',r=>{
+ await context.route('**/*',async r=>{
   const url=new URL(r.request().url());
-  if(url.origin===base)return r.continue();
+  if(url.origin===dashboardOrigin)return r.fulfill({response:await context.request.get(base+url.pathname+url.search)});
   // Block existing font assets too, but distinguish them from unexpected external requests.
   if(['fonts.googleapis.com','fonts.gstatic.com'].includes(url.hostname))return r.abort();
   external.push(url.href);return r.abort();
@@ -609,23 +612,27 @@ for(const width of [1440,390])test('UI9 manual weather refresh and runway disclo
    return r.fulfill({json:payload});
   });
  }
- await context.route('**/api/live-refresh?*',async r=>{
+ await context.route(liveRefreshUrl,async r=>{
   const query=new URL(r.request().url()).searchParams,kind=query.get('product'),station=query.get('station');
   assert.equal(r.request().method(),'POST');assert.ok(stations.includes(station));assert.ok(kind in live);
+  assert.equal(r.request().headers().origin,dashboardOrigin);
+  assert.equal((await r.request().allHeaders()).cookie,undefined);
+  const headers={'Access-Control-Allow-Origin':dashboardOrigin};
   const n=++live[kind]+1,when=now-600000+(older?1:n)*60000,speed=5+n;
   if(kind==='metar'&&holdMetar)await pending;
-  if(fail.has(kind))return r.fulfill({status:503,body:'offline synthetic failure'});
+  if(fail.has(kind))return r.fulfill({status:503,headers,body:'offline synthetic failure'});
   const report=kind==='metar'?{icaoId:station,obsTime:epoch(when),wdir:90,wspd:speed,fltCat:'VFR',rawOb:'METAR '+station+' SYNTHETIC METAR-'+n+' 090'+String(speed).padStart(2,'0')+'KT 10SM CLR'}:{icaoId:station,issueTime:stamp(when),validTimeFrom:epoch(now-3600000),validTimeTo:epoch(now+12*3600000),rawTAF:'TAF '+station+' SYNTHETIC TAF-'+n+' 090'+String(speed).padStart(2,'0')+'KT P6SM SKC',fcsts:[{timeFrom:epoch(now-3600000),timeTo:epoch(now+12*3600000),fcstChange:null,wdir:90,wspd:speed}]};
-  return r.fulfill({json:{product:kind,station,report}});
+  return r.fulfill({headers,json:{product:kind,station,report}});
  });
  page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(dashboardOrigin+'/');
   const mem=page.locator('[data-airport="MEM"]'),ord=page.locator('[data-airport="ORD"]');
   const reload=kind=>mem.locator('[data-weather-reload="'+kind+'"]');
   const raw=(card,kind)=>card.locator('.'+kind+'-raw');
   for(const kind of ['metar','taf','atis'])await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-1'}).waitFor({state:'attached'});
   assert.deepEqual(requests,{metar:1,taf:1,atis:1});
+  assert.deepEqual(live,{metar:0,taf:0});
   const panel=mem.locator('.runway-panel');
   assert.equal(await panel.getAttribute('open'),null);
   assert.equal(await mem.locator('.forecast-controls').isVisible(),false);
@@ -752,7 +759,7 @@ test('independent airport columns preserve order, disclosure, SCAN and reorderin
  });
  await context.route('**/data/atis.json?*',route=>route.fulfill({json:{retrieved_utc:now.toISOString(),configured_airports:stations,airports:Object.fromEntries(stations.map(s=>[s,[{type:'combined',code:'Q',time:'0254',updatedAt:now.toISOString(),datis:'SYNTHETIC. LANDING RWY 18R. DEP EXP RWYS 36L. '+'SYNTHETIC ATIS TEST '.repeat(40)}]]))}}));
  await context.route('**/data/notams.json*',route=>route.fulfill({json:{retrieved_utc:now.toISOString(),airports:Object.fromEntries(stations.map(s=>[s,{completeness:'UNKNOWN',notices:[{number:'1/1',text:'SYNTHETIC TEST NOTICE',formatted_texts:[{type:'LOCAL_FORMAT',text:'SYNTHETIC TEST NOTICE '.repeat(50)}]}]}]))}}));
- await context.route('**/api/live-refresh?*',route=>route.fulfill({json:{product:'metar',station:'KORD',report:{icaoId:'KORD',obsTime:Math.floor(now.getTime()/1000),wdir:150,wspd:6,fltCat:'VFR',rawOb:'METAR KORD SYNTHETIC UI13-ORD-ONLY 15006KT 10SM CLR'+' UI13-LONG '.repeat(80)}}}));
+ await context.route(liveRefreshUrl,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':base},json:{product:'metar',station:'KORD',report:{icaoId:'KORD',obsTime:Math.floor(now.getTime()/1000),wdir:150,wspd:6,fltCat:'VFR',rawOb:'METAR KORD SYNTHETIC UI13-ORD-ONLY 15006KT 10SM CLR'+' UI13-LONG '.repeat(80)}}}));
  const card=code=>page.locator('[data-airport="'+code+'"]');
  const toggle=code=>card(code).locator('.airport-collapse').click();
  const order=()=>page.locator('#cards > .airport').evaluateAll(els=>els.map(el=>el.dataset.airport));

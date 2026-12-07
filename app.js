@@ -1,6 +1,6 @@
 'use strict';
 import {currentDiagramMarkup,diagramSearchMarkup} from './airport-diagrams.js';
-// Spatchin v0.9. Scheduled weather uses published JSON; manual METAR/TAF uses a controlled same-origin Worker. Not for operational dispatch use.
+// Spatchin v0.9. Scheduled weather uses published JSON; manual METAR/TAF uses a controlled Worker. Not for operational dispatch use.
 // Explicit dependencies keep browser state inside one dashboard instance.
 export function mountDashboard({AirportCatalog,AirportMetadata,NotamReader,NotamSnapshots,preview,enableForecast=false}={}){
 const SPATCHIN_SYNTHETIC_PREVIEW=preview;
@@ -774,7 +774,7 @@ async function refreshLive(code,kind){
  liveBusy.add(key);render();
  try{
   const query=new URLSearchParams({product:kind,station});
-  const response=await fetch('/api/live-refresh?'+query,{method:'POST',cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const response=await fetch('https://api.spatchin.com/api/live-refresh?'+query,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(!response.ok)return;
   const data=await response.json(),item=data?.report;
   if(data?.product!==kind||data?.station!==station||item?.icaoId!==station||!airports.includes(code))return;

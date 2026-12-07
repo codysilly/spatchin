@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGate,selectReport} from '../workers/spatchin-live-refresh/src/index.mjs';
+import worker,{createGate,selectReport} from '../workers/spatchin-live-refresh/src/index.mjs';
 
 const now = Date.parse('2026-12-07T15:08:00Z');
 const report = {icaoId:'KMEM',obsTime:now/1000-840,rawOb:'METAR KMEM 071454Z 34012KT 10SM CLR 07/02 A3023',wspd:12};
@@ -10,6 +10,35 @@ function setup(fetcher) {
   const storage = {get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};
   return {storage,gate:createGate(storage,fetcher,()=>clock),advance:(ms=60000)=>{clock+=ms;}};
 }
+test('only allows www.spatchin.com and forwards only valid POST requests',async()=>{
+  const url='https://api.spatchin.com/api/live-refresh?product=metar&station=KMEM';
+  const origin='https://www.spatchin.com';
+  const request=(method,headers,target=url)=>new Request(target,{method,headers});
+  let forwarded=0;
+  const env={REFRESH_GATE:{idFromName:name=>name,get:()=>({fetch:()=>{
+    forwarded++;
+    return Response.json({report});
+  }})}};
+  for(const denied of [undefined,'null','https://spatchin.com','https://www.spatchin.com.example.invalid']){
+    const result=await worker.fetch(request('POST',denied?{Origin:denied}:{}),env);
+    assert.equal(result.status,403);
+    assert.equal(result.headers.get('Access-Control-Allow-Origin'),null);
+  }
+  assert.equal((await worker.fetch(request('POST',{Origin:origin},url.replace('api.spatchin.com','www.spatchin.com')),env)).status,404);
+  assert.equal((await worker.fetch(request('POST',{Origin:origin},url.replace('KMEM','XXXX')),env)).status,400);
+  assert.equal((await worker.fetch(request('OPTIONS',{Origin:origin,'Access-Control-Request-Method':'GET'}),env)).status,400);
+  const preflight=await worker.fetch(request('OPTIONS',{Origin:origin,'Access-Control-Request-Method':'POST'}),env);
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),origin);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Methods'),'POST');
+  assert.equal(preflight.headers.get('Vary'),'Origin');
+  assert.equal(forwarded,0);
+  const result=await worker.fetch(request('POST',{Origin:origin}),env);
+  assert.equal(result.status,200);
+  assert.equal(result.headers.get('Access-Control-Allow-Origin'),origin);
+  assert.equal(result.headers.get('Access-Control-Allow-Credentials'),null);
+  assert.equal(forwarded,1);
+});
 test('selects newest valid station report only',()=>{
   assert.deepEqual(selectReport('metar','KMEM',[{...report,icaoId:'KORD'},{...report,obsTime:report.obsTime-3600},report],now),report);
   assert.equal(selectReport('metar','KMEM',[{...report,obsTime:now/1000+3600}],now),null);

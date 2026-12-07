@@ -2,7 +2,8 @@ import { AirportMetadata } from '../../../airport-catalog.js';
 
 const stations = new Set(Object.values(AirportMetadata).map(a => a.icao));
 const path = '/api/live-refresh';
-const origin = 'https://www.spatchin.com';
+const endpointOrigin = 'https://api.spatchin.com';
+const dashboardOrigin = 'https://www.spatchin.com';
 const minute = 60_000;
 const cooldown = 10_000;
 const day = 24 * 60 * minute;
@@ -17,10 +18,16 @@ function reply(status, data) {
 function input(request) {
   const url = new URL(request.url);
   const product = url.searchParams.get('product'), station = url.searchParams.get('station');
-  return url.pathname === path && request.method === 'POST' &&
-    request.headers.get('Origin') === origin &&
+  return url.origin === endpointOrigin && url.pathname === path && request.method === 'POST' &&
+    request.headers.get('Origin') === dashboardOrigin &&
     ['metar', 'taf'].includes(product) && stations.has(station) &&
     [...url.searchParams.keys()].length === 2 ? { product, station } : null;
+}
+function withCors(response) {
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', dashboardOrigin);
+  headers.append('Vary', 'Origin');
+  return new Response(response.body, {status: response.status, headers});
 }
 function epoch(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value * 1000 : NaN;
@@ -144,8 +151,20 @@ export class RefreshGate {
 }
 export default {
   async fetch(request, env) {
-    const args = input(request);
-    if (!args) return reply(400,{error:'invalid request'});
-    return env.REFRESH_GATE.get(env.REFRESH_GATE.idFromName('global')).fetch(request);
+    const url = new URL(request.url);
+    if (url.origin !== endpointOrigin || url.pathname !== path) return reply(404,{error:'not found'});
+    if (request.headers.get('Origin') !== dashboardOrigin) return reply(403,{error:'origin denied'});
+    if (request.method === 'OPTIONS') {
+      if (request.headers.get('Access-Control-Request-Method') !== 'POST' ||
+          request.headers.has('Access-Control-Request-Headers')) return withCors(reply(400,{error:'invalid preflight'}));
+      return withCors(new Response(null,{status:204,headers:{'Access-Control-Allow-Methods':'POST','Cache-Control':'no-store'}}));
+    }
+    if (!input(request)) return withCors(reply(400,{error:'invalid request'}));
+    try {
+      const response = await env.REFRESH_GATE.get(env.REFRESH_GATE.idFromName('global')).fetch(request);
+      return withCors(response);
+    } catch {
+      return withCors(reply(502,{error:'refresh unavailable'}));
+    }
   }
 };
