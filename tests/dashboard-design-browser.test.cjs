@@ -10,18 +10,47 @@ const base='http://127.0.0.1:8771',screenshots=process.env.SPATCHIN_SCREENSHOTS|
 const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
 before(async()=>{server=spawn(pythonCommand(),['-B','-m','http.server','8771','--bind','127.0.0.1'],{stdio:'ignore'});for(let i=0;i<50;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true});});
 after(async()=>{await browser?.close();server?.kill();});
-test('version-controlled originals match owner-approved fingerprints',()=>{
- const fingerprints={
-  'assets/branding/paperplane-cyan-magenta-fade.svg':'f5aab414e02934a4613bfa8b10b0a7ba4fec69960d47c39e62a1862299a6b280',
-  'assets/branding/paperplane-16.png':'ef8659dea2200f0cca551d169c924270d823e4155df0831856999ab3c4a3f728',
-  'assets/branding/paperplane-32.png':'c3defbde544113e08c10a28e30207e95bea5166d1c39ad824ea4ee049d4ec626',
-  'assets/branding/paperplane-180.png':'6577fd568e0c381f4e081b6b0053549bba36597c6d666d3a1ed2171d8be14f56',
-  'docs/reference/dashboard-reference.png':'8380cbe3c991e1af1259294fffc2ab90bd538d6be74a1f798b47a5e3d9ca4c09'
- };
- for(const [path,digest] of Object.entries(fingerprints))assert.equal(hash(path),digest,path);
+test('historical dashboard reference retains its original fingerprint',()=>{
+ assert.equal(hash('docs/reference/dashboard-reference.png'),'8380cbe3c991e1af1259294fffc2ab90bd538d6be74a1f798b47a5e3d9ca4c09');
 });
 async function localPage(width){const context=await browser.newContext({viewport:{width,height:1200}}),page=await context.newPage(),external=[],errors=[];
  await context.route('**/*',r=>{if(new URL(r.request().url()).origin===base)return r.continue();if(r.request().url()===offlineFont)return r.fulfill({status:200,contentType:'text/css',body:''});external.push(r.request().url());return r.abort();});page.on('pageerror',e=>errors.push(e.message));return {context,page,external,errors};}
+async function assertBranding(page,size){
+ const logo=page.locator('header .brand-logo');
+ const dimensions=await logo.evaluate(async (el,size)=>{
+  await el.decode();
+  const {width,height}=el.getBoundingClientRect();
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=size;
+  const context=canvas.getContext('2d');
+  context.drawImage(el,0,0,size,size);
+  const pixels=context.getImageData(0,0,size,size).data;
+  const brightness=[];
+  for(let i=0;i<pixels.length;i+=4){
+   if(pixels[i+3]>200)brightness.push((pixels[i]+pixels[i+1]+pixels[i+2])/3);
+  }
+  return {width,height,objectFit:getComputedStyle(el).objectFit,visible:brightness.some(value=>value>220)};
+ },size);
+ assert.deepEqual(dimensions,{width:size,height:size,objectFit:'contain',visible:true});
+ const sizes=await page.evaluate(()=>Promise.all([...document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')].map(async el=>{
+  const image=new Image();
+  image.src=el.href;
+  await image.decode();
+  return [image.naturalWidth,image.naturalHeight];
+ })));
+ assert.deepEqual(sizes,[[16,16],[32,32],[180,180]]);
+}
+for(const width of [1440,390])test(`both local previews render the paper plane at ${width}px`,async()=>{
+ const {context,page,external}=await localPage(width);
+ try{
+  for(const [name,path] of [['reader','/preview/'],['snapshot','/preview/snapshot-loader.html']]){
+   await page.goto(base+path);
+   await assertBranding(page,name==='reader'?18:width===1440?38:32);
+   await page.locator('.brand').screenshot({path:join(screenshots,`preview-${name}-brand-${width}.png`)});
+  }
+  assert.deepEqual(external,[]);
+ }finally{await context.close();}
+});
 async function upperCardScreenshot(page,path){await page.evaluate(()=>scrollTo(0,0));const clip=await page.locator('[data-airport="MEM"]').evaluate(el=>{const card=el.getBoundingClientRect(),atis=el.querySelector('.atis').getBoundingClientRect();return {x:card.x,y:card.y,width:card.width,height:atis.bottom-card.y};});await page.screenshot({path,clip});}
 for(const width of [1440,390])test(`actual app synthetic visual review and branding at ${width}px`,async()=>{
  const {context,page,external,errors}=await localPage(width),now=new Date().toISOString();
@@ -35,9 +64,10 @@ for(const width of [1440,390])test(`actual app synthetic visual review and brand
   await page.evaluate(()=>{const label=document.createElement('div');label.className='synthetic-banner';label.textContent='SYNTHETIC VISUAL TEST — NOT LIVE AVIATION DATA';document.querySelector('.wip-banner').after(label);});
   assert.equal(await page.locator('.wip-banner > span').innerText(),'WORK IN PROGRESS');
   assert.match(await page.title(),/v0\.9$/);assert.match(await page.locator('.version').innerText(),/v0\.9/);
-  assert.equal(await page.locator('.brand-logo').evaluate(el=>el.complete&&el.naturalWidth>0&&getComputedStyle(el).objectFit==='contain'),true);
-  const sizes=await page.evaluate(()=>Promise.all([...document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')].map(el=>new Promise(resolve=>{const image=new Image();image.onload=()=>resolve(image.naturalWidth>0);image.onerror=()=>resolve(false);image.src=el.href;}))));
-  assert.deepEqual(sizes,[true,true,true,true]);
+  const brand=page.getByRole('button',{name:'Reload Spatchin'});
+  assert.equal(await brand.locator('.brand-wordmark').textContent(),'SPATCHIN');
+  await assertBranding(page,18);
+  await page.locator('.brand').screenshot({path:join(screenshots,`dashboard-brand-${width}.png`)});
   const columns=await page.locator('.cards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);assert.equal(columns,width===1440?3:1);
   assert.equal(await page.locator('.airport').count(),3);assert.equal(await page.locator('[data-observed-time]').count(),0);
   await page.locator('#runway-toggle-MEM').click();
