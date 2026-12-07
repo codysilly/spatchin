@@ -13,6 +13,7 @@ function setup(fetcher) {
 test('selects newest valid station report only',()=>{
   assert.deepEqual(selectReport('metar','KMEM',[{...report,icaoId:'KORD'},{...report,obsTime:report.obsTime-3600},report],now),report);
   assert.equal(selectReport('metar','KMEM',[{...report,obsTime:now/1000+3600}],now),null);
+  assert.deepEqual(selectReport('metar','KMEM',[{...report,obsTime:report.obsTime+60,wspd:null},report],now),report);
 });
 test('TAF requires valid issue and validity range',()=>{
   const taf={icaoId:'KMEM',rawTAF:'TAF KMEM 071440Z 0715/0818',issueTime:'2026-12-07T14:40:00Z',validTimeFrom:'2026-12-07T15:00:00Z',validTimeTo:'2026-12-08T18:00:00Z'};
@@ -76,6 +77,44 @@ test('network failure pauses both products for at least one minute',async()=>{
   s.advance(1);
   assert.equal((await s.gate('taf','KMEM')).status,502);
   assert.equal(calls,2);
+});
+test('unexpected successful response shape triggers persistent provider backoff',async()=>{
+  let calls=0;
+  const s=setup(async()=>{calls++;return Response.json({error:'unexpected payload'});});
+  assert.equal((await s.gate('metar','KMEM')).status,502);
+  const restarted=createGate(s.storage,()=>{throw Error('must not fetch');},()=>now+59999);
+  assert.equal((await restarted('taf','KORD')).status,429);
+  assert.equal(calls,1);
+});
+test('backoff stops a concurrent reservation still being written',async()=>{
+  const store=new Map();
+  let finishResponse,finishWrite,notifyFetch,notifyWrite;
+  const firstFetch=new Promise(resolve=>{notifyFetch=resolve;});
+  const reservationWrite=new Promise(resolve=>{notifyWrite=resolve;});
+  let calls=0;
+  const storage={
+    get:async key=>store.get(key),
+    put:async(key,value)=>{
+      if(key==='attempts'&&value.length===2){
+        await new Promise(resolve=>{finishWrite=resolve;notifyWrite();});
+      }
+      store.set(key,structuredClone(value));
+    },
+  };
+  const gate=createGate(storage,()=>{
+    calls++;
+    return new Promise(resolve=>{finishResponse=resolve;notifyFetch();});
+  },()=>now);
+  const first=gate('metar','KMEM');
+  await firstFetch;
+  const second=gate('taf','KORD');
+  await reservationWrite;
+  finishResponse(new Response(null,{status:503}));
+  await new Promise(resolve=>setImmediate(resolve));
+  finishWrite();
+  assert.equal((await second).status,429);
+  assert.equal((await first).status,502);
+  assert.equal(calls,1);
 });
 test('ten-second cooldown does not increase the rolling shared minute limit',async()=>{
   let calls=0;

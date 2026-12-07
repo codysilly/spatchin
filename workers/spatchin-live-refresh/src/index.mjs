@@ -37,7 +37,7 @@ export function selectReport(product, station, records, now) {
     if (typeof raw !== 'string' || !raw.trim() || !Number.isFinite(observed) ||
         observed > now + 5 * minute || observed < now - 7 * day) return false;
     if (product === 'metar') {
-      return item.wspd == null || (typeof item.wspd === 'number' && Number.isFinite(item.wspd) && item.wspd >= 0);
+      return typeof item.wspd === 'number' && Number.isFinite(item.wspd) && item.wspd >= 0;
     }
     const start = epoch(item.validTimeFrom), end = epoch(item.validTimeTo);
     return Number.isFinite(start) && Number.isFinite(end) && end - start >= 60 * minute &&
@@ -95,7 +95,8 @@ export function createGate(storage, fetcher = fetch, clock = Date.now) {
         attempts.some(a => a.key === key && a.at > now - cooldown)) return false;
     attempts.push({key, at:now});
     await storage.put('attempts', attempts);
-    return true;
+    // A concurrent provider response can start backoff while this write is pending.
+    return clock() >= blockedUntil;
   }
   async function retrieve(product, station, key) {
     try {
@@ -112,7 +113,9 @@ export function createGate(storage, fetcher = fetch, clock = Date.now) {
         if (response.status === 429 || response.status >= 500) await backoff(response);
         return {status:502,data:{error:'provider unavailable'}};
       }
-      const report = selectReport(product, station, await readBounded(response), clock());
+      const records = await readBounded(response);
+      if (!Array.isArray(records)) throw new Error('Unexpected provider response');
+      const report = selectReport(product, station, records, clock());
       if (!report) return {status:404,data:{error:'no valid report'}};
       return {status:200,data:{product,station,report}};
     } catch {
