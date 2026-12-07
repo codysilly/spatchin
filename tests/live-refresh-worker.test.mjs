@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGate,selectReport} from '../workers/spatchin-live-refresh/src/index.mjs';
+
+const now = Date.parse('2026-12-07T15:08:00Z');
+const report = {icaoId:'KMEM',obsTime:now/1000-840,rawOb:'METAR KMEM 071454Z 34012KT 10SM CLR 07/02 A3023',wspd:12};
+function setup(fetcher) {
+  const store = new Map();
+  let clock = now;
+  const storage = {get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};
+  return {storage,gate:createGate(storage,fetcher,()=>clock),advance:()=>{clock+=60000;}};
+}
+test('selects newest valid station report only',()=>{
+  assert.deepEqual(selectReport('metar','KMEM',[{...report,icaoId:'KORD'},{...report,obsTime:report.obsTime-3600},report],now),report);
+  assert.equal(selectReport('metar','KMEM',[{...report,obsTime:now/1000+3600}],now),null);
+});
+test('TAF requires valid issue and validity range',()=>{
+  const taf={icaoId:'KMEM',rawTAF:'TAF KMEM 071440Z 0715/0818',issueTime:'2026-12-07T14:40:00Z',validTimeFrom:'2026-12-07T15:00:00Z',validTimeTo:'2026-12-08T18:00:00Z'};
+  assert.deepEqual(selectReport('taf','KMEM',[taf],now),taf);
+  assert.equal(selectReport('taf','KMEM',[{...taf,validTimeTo:taf.validTimeFrom}],now),null);
+});
+test('coalesces concurrent clicks and persists cooldown',async()=>{
+  let calls=0;
+  const s=setup(async url=>{
+    calls++;
+    assert.equal(new URL(url).searchParams.get('ids'),'KMEM');
+    return Response.json([report]);
+  });
+  const results=await Promise.all([s.gate('metar','KMEM'),s.gate('metar','KMEM')]);
+  assert.equal(calls,1);
+  assert.equal(results[0].status,200);
+  assert.deepEqual(results[0],results[1]);
+  assert.equal((await s.gate('metar','KMEM')).status,429);
+  assert.equal((await createGate(s.storage,()=>{throw Error('must not fetch')},()=>now)('metar','KMEM')).status,429);
+  s.advance();
+  assert.equal((await s.gate('metar','KMEM')).status,200);
+  assert.equal(calls,2);
+});
+test('failed attempt counts and unsupported product or station never calls provider',async()=>{
+  let calls=0;
+  const s=setup(async()=>{calls++;return new Response(null,{status:503});});
+  assert.equal((await s.gate('notam','KMEM')).status,400);
+  assert.equal((await s.gate('metar','XXXX')).status,400);
+  assert.equal((await s.gate('metar','KMEM')).status,502);
+  assert.equal((await s.gate('metar','KMEM')).status,429);
+  assert.equal(calls,1);
+});
+test('shared budget limits different station and product requests',async()=>{
+  let calls=0;
+  const s=setup(async()=>{calls++;return new Response(null,{status:204});});
+  for(const station of ['KMEM','KORD','KLAX','KJFK','KATL']) for(const product of ['metar','taf']) assert.equal((await s.gate(product,station)).status,404);
+  assert.equal((await s.gate('metar','KDFW')).status,429);
+  assert.equal(calls,10);
+});

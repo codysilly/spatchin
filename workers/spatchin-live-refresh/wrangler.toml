@@ -1,0 +1,14 @@
+name = "spatchin-live-refresh"
+main = "src/index.mjs"
+compatibility_date = "2026-11-18"
+workers_dev = false
+preview_urls = false
+
+# No route until the existing production zone and Free plan are verified.
+[[durable_objects.bindings]]
+name = "REFRESH_GATE"
+class_name = "RefreshGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RefreshGate"]
