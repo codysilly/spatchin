@@ -86,6 +86,18 @@ test('unexpected successful response shape triggers persistent provider backoff'
   assert.equal((await restarted('taf','KORD')).status,429);
   assert.equal(calls,1);
 });
+test('rejects provider redirects without following them',async()=>{
+  let calls=0,redirect;
+  const s=setup(async(_url,options)=>{
+    calls++;
+    redirect=options.redirect;
+    return new Response(null,{status:302,headers:{Location:'https://example.invalid/'}});
+  });
+  assert.equal((await s.gate('metar','KMEM')).status,502);
+  assert.equal((await s.gate('taf','KORD')).status,429);
+  assert.equal(redirect,'manual');
+  assert.equal(calls,1);
+});
 test('backoff stops a concurrent reservation still being written',async()=>{
   const store=new Map();
   let finishResponse,finishWrite,notifyFetch,notifyWrite;

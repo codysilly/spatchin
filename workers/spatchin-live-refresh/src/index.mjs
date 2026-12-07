@@ -106,11 +106,11 @@ export function createGate(storage, fetcher = fetch, clock = Date.now) {
       url.searchParams.set('format', 'json');
       const response = await fetcher(url.toString(), {
         headers:{Accept:'application/json','User-Agent':'SpatchinDashboard/0.9 (manual refresh)'},
-        redirect:'error', signal:AbortSignal.timeout(10_000),
+        redirect:'manual', signal:AbortSignal.timeout(10_000),
       });
       if (response.status === 204) return {status:404,data:{error:'no report'}};
       if (!response.ok) {
-        if (response.status === 429 || response.status >= 500) await backoff(response);
+        if (response.status < 400 || response.status === 429 || response.status >= 500) await backoff(response);
         return {status:502,data:{error:'provider unavailable'}};
       }
       const records = await readBounded(response);
