@@ -17,8 +17,8 @@ def main():
     with Image.open(MASTER) as source:
         color_profile = source.info.get("icc_profile")
         master = source.convert("RGBA")
-    if master.size != (974, 984):
-        raise ValueError("The canonical paper plane must be 974 × 984 pixels")
+    if master.size != (1254, 1254):
+        raise ValueError("The canonical paper plane must be 1254 × 1254 pixels")
 
     for size in (16, 32, 180):
         icon = master.resize((size, size), Image.Resampling.LANCZOS)

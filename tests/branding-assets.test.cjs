@@ -12,13 +12,13 @@ const previews = ['preview/index.html', 'preview/snapshot-loader.html'];
 
 test('the canonical artwork and its icon derivatives match the recorded files', () => {
   const fingerprints = {
-    [master]: 'e1e1d04638680ba4a360f7e724d761c3d2f750c0fd7ccc1fca7b2ca808aa85e1',
+    [master]: '6117771f432b3edb4436388bf022b0008670c290f55de59aa3354e85192048f4',
     'paperplane-blue-glow-16.png':
-      '5264dbfc51e85f9290b2ba9d64791bd3494252599e021e0d1ba57b856cf01751',
+      'f23e73a35aa398d15f3040562cad2555781b63766104069baa3edf32defd3730',
     'paperplane-blue-glow-32.png':
-      'ffc2469c8efe6cbdabf6e1deb8b94ccc2d3972d705ec6df8af491e64bc85b7d3',
+      'd8aa12f26f569c8f9f777bd67dbf5dd4f349ec52d0a621250de4f9659aeaf6c5',
     'paperplane-blue-glow-180.png':
-      'bbcd1b2fb5da9e6c27b34c3c895991c080c6c32079235d5fb38eba4830afca66',
+      '810955163538718b2319e0db64f7b4e53131b31ec1c0fbaaeac309f74ebf2ffa',
   };
   for (const [file, expected] of Object.entries(fingerprints)) {
     assert.equal(
