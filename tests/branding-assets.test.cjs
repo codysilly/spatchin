@@ -1,34 +1,84 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync, existsSync, readdirSync } = require('node:fs');
-const { inflateSync } = require('node:zlib');
+const { readFileSync, readdirSync } = require('node:fs');
+const { createHash } = require('node:crypto');
 
-const svg = readFileSync('assets/branding/paperplane-cyan-magenta-fade.svg', 'utf8');
-const html = readFileSync('index.html', 'utf8');
-const css = readFileSync('charcoal-dashboard.css', 'utf8');
-const spec = readFileSync('docs/BRANDING.md', 'utf8');
+const directory = 'assets/branding/';
+const master = 'paperplane-outline.webp';
+const icons = [16, 32, 180].map((size) => ({ size, file: `paperplane-outline-${size}.png` }));
+const dashboards = ['index.html', 'dashboard/index.html'];
+const previews = ['preview/index.html', 'preview/snapshot-loader.html'];
 
-test('approved vector and wordmark remain the single canonical brand', () => {
-  assert.match(svg, /id="tailToNose"/);
-  assert.match(svg, /<path fill="url\(#bodyFade\)" fill-rule="evenodd"/);
-  assert.match(svg, /<path fill="url\(#tailToNose\)" fill-rule="evenodd"/);
-  assert.equal((svg.match(/<path /g) || []).length, 2, 'preserve both owner-supplied filled paths');
-  assert.match(svg, /x1="356" y1="1039" x2="1179" y2="154"/);
-  for (const color of ['#04e3ed', '#31bafc', '#8979fe', '#c837f2', '#f312d9'])
-    assert.ok(svg.includes(color), color);
-  assert.match(
-    html,
-    /class="brand-logo" src="assets\/branding\/paperplane-cyan-magenta-fade\.svg" width="18" height="18"/,
+test('the canonical artwork and its icon derivatives match the recorded files', () => {
+  const fingerprints = {
+    [master]: '2110cd0aadd4cbe95a5703b6a5085b8d2b09e24f6ab641bd55880f2294f50517',
+    'paperplane-outline-16.png': 'beacb75042e5db83db002b75eb7baa551c68b4943ccc7f24646bed4dd936acfd',
+    'paperplane-outline-32.png': 'd208d1a70cd7accd487a1f66b99c55ee6cfd22d813ca926ce7912864f3a48c4c',
+    'paperplane-outline-180.png':
+      '1fbd7c3fa1c4d0a9ddd5e8cc911ff683897c8eb43f3bfeded15294b1a8803d4c',
+  };
+  for (const [file, expected] of Object.entries(fingerprints)) {
+    assert.equal(
+      createHash('sha256')
+        .update(readFileSync(directory + file))
+        .digest('hex'),
+      expected,
+      file,
+    );
+  }
+});
+
+test('all dashboard and preview entry points load the canonical branding', () => {
+  for (const page of [...dashboards, ...previews]) {
+    const html = readFileSync(page, 'utf8');
+    const size = page === 'preview/snapshot-loader.html' ? 38 : 18;
+    assert.ok(
+      html.includes(
+        `<img class="brand-logo" src="${directory}${master}" width="${size}" height="${size}" alt="">`,
+      ),
+      page,
+    );
+    const references = [...html.matchAll(/(?:href|src)="assets\/branding\/([^"]+)"/g)].map(
+      ([, file]) => file,
+    );
+    assert.deepEqual(references, [...icons.map(({ file }) => file), master], page);
+    for (const { size, file } of icons) {
+      const rel = size === 180 ? 'apple-touch-icon' : 'icon';
+      const type = size === 180 ? '' : ' type="image/png"';
+      assert.ok(
+        html.includes(
+          `<link rel="${rel}"${type} sizes="${size}x${size}" href="${directory}${file}">`,
+        ),
+        page,
+      );
+    }
+    assert.match(html, /<title>Spatchin v0\.9<\/title>/, page);
+  }
+});
+
+test('branding assets and the existing Pages allowlist agree on the four icon files', () => {
+  const assets = [master, ...icons.map(({ file }) => file)].sort();
+  assert.deepEqual(readdirSync(directory).sort(), assets);
+  const { files } = JSON.parse(readFileSync('config/pages-publication-allowlist.json', 'utf8'));
+  assert.deepEqual(
+    files.filter((file) => file.startsWith(directory)).sort(),
+    assets.map((file) => directory + file),
   );
-  assert.match(
-    html,
-    /rel="icon" type="image\/svg\+xml" href="assets\/branding\/paperplane-cyan-magenta-fade\.svg"/,
-  );
-  assert.match(
-    html,
-    /rel="apple-touch-icon" sizes="180x180" href="assets\/branding\/paperplane-180\.png"/,
-  );
+  const original = readFileSync(directory + master);
+  assert.equal(original.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(original.toString('ascii', 8, 12), 'WEBP');
+  for (const { size, file } of icons) {
+    const png = readFileSync(directory + file);
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file);
+    assert.equal(png.toString('ascii', 12, 16), 'IHDR', file);
+    assert.equal(png.readUInt32BE(16), size, file);
+    assert.equal(png.readUInt32BE(20), size, file);
+  }
+});
+
+test('dashboard wordmark preserves desktop and narrow letter spacing', () => {
+  const css = readFileSync('charcoal-dashboard.css', 'utf8');
   assert.match(
     css,
     /\.brand\s+h1\s*,\s*\.brand-wordmark\s*\{\s*letter-spacing\s*:\s*0?\.0325em\s*;?\s*\}/,
@@ -37,126 +87,4 @@ test('approved vector and wordmark remain the single canonical brand', () => {
     css,
     /\.brand\s+h1\s*,\s*\.brand-wordmark\s*\{\s*letter-spacing\s*:\s*0?\.0175em\s*;?\s*\}/,
   );
-  assert.match(spec, /owner.*original source material/);
-  assert.match(html, /v0\.9/);
-});
-
-function pngPixels(filename, size) {
-  const b = readFileSync(filename);
-  assert.deepEqual([...b.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], filename);
-  const chunks = { IDAT: [] };
-  let pos = 8;
-  while (pos < b.length) {
-    const length = b.readUInt32BE(pos),
-      type = b.toString('ascii', pos + 4, pos + 8);
-    const data = b.subarray(pos + 8, pos + 8 + length);
-    if (type === 'IDAT') chunks.IDAT.push(data);
-    else chunks[type] = data;
-    pos += 12 + length;
-    if (type === 'IEND') break;
-  }
-  assert.ok(chunks.IHDR && chunks.PLTE && chunks.tRNS && chunks.IDAT.length, filename);
-  assert.equal(chunks.IHDR.readUInt32BE(0), size);
-  assert.equal(chunks.IHDR.readUInt32BE(4), size);
-  assert.equal(chunks.IHDR[8], 8, '8-bit color index');
-  assert.equal(chunks.IHDR[9], 3, 'indexed color');
-  const stream = inflateSync(Buffer.concat(chunks.IDAT));
-  const pixels = [],
-    last = new Uint8Array(size);
-  let at = 0;
-  const paeth = (a, b, c) => {
-    const p = a + b - c,
-      da = Math.abs(p - a),
-      db = Math.abs(p - b),
-      dc = Math.abs(p - c);
-    return da <= db && da <= dc ? a : db <= dc ? b : c;
-  };
-  for (let y = 0; y < size; y++) {
-    const filter = stream[at++],
-      row = new Uint8Array(size);
-    for (let x = 0; x < size; x++) {
-      const v = stream[at++],
-        a = x ? row[x - 1] : 0,
-        up = last[x],
-        upleft = x ? last[x - 1] : 0;
-      const delta =
-        filter === 0
-          ? 0
-          : filter === 1
-            ? a
-            : filter === 2
-              ? up
-              : filter === 3
-                ? Math.floor((a + up) / 2)
-                : filter === 4
-                  ? paeth(a, up, upleft)
-                  : NaN;
-      assert.ok(Number.isFinite(delta), 'supported PNG filter');
-      const index = (v + delta) & 255;
-      row[x] = index;
-      pixels.push({
-        x,
-        y,
-        r: chunks.PLTE[index * 3],
-        g: chunks.PLTE[index * 3 + 1],
-        b: chunks.PLTE[index * 3 + 2],
-        a: chunks.tRNS[index] ?? 255,
-      });
-    }
-    last.set(row);
-  }
-  return pixels;
-}
-test('all icon sizes are valid transparent PNGs from the current gradient', () => {
-  for (const size of [16, 32, 180]) {
-    const pixels = pngPixels('assets/branding/paperplane-' + size + '.png', size);
-    assert.ok(
-      pixels.some((x) => x.a === 0),
-      'transparent background ' + size,
-    );
-    assert.ok(
-      pixels.some((x) => x.a > 200),
-      'visible logo ' + size,
-    );
-    if (size === 16) continue; // Single-pixel antialiasing affects tiny favicon colors.
-    const cyan = pixels.filter((x) => x.a > 160 && x.g > 120 && x.b > 170 && x.r < 130);
-    const magenta = pixels.filter((x) => x.a > 160 && x.r > 140 && x.b > 140 && x.g < 115);
-    assert.ok(cyan.length > 0 && magenta.length > 0, 'both ends of gradient ' + size);
-    const avg = (list, key) => list.reduce((sum, x) => sum + x[key], 0) / list.length;
-    assert.ok(
-      avg(cyan, 'x') + size * 0.1 < avg(magenta, 'x'),
-      'cyan to magenta toward nose in x at ' + size,
-    );
-    assert.ok(
-      avg(cyan, 'y') > avg(magenta, 'y') + size * 0.1,
-      'cyan tail below magenta nose at ' + size,
-    );
-  }
-});
-
-test('only the new paperplane files remain in the branding directory', () => {
-  const expected = [
-    'paperplane-cyan-magenta-fade.svg',
-    'paperplane-16.png',
-    'paperplane-32.png',
-    'paperplane-180.png',
-  ];
-  assert.deepEqual(readdirSync('assets/branding').sort(), expected.sort());
-  const legacy = [
-    'logo-cyan-magenta.svg',
-    'spatchin-logo-source.png',
-    ...[16, 32, 64, 128, 180].map((n) => 'logo-' + n + '.png'),
-  ];
-  for (const old of legacy) {
-    assert.equal(
-      existsSync('assets/branding/' + old),
-      false,
-      'legacy asset must be retired: ' + old,
-    );
-  }
-  for (const page of ['index.html', 'dashboard/index.html']) {
-    const markup = readFileSync(page, 'utf8');
-    assert.ok(!markup.includes('assets/branding/logo-'), page);
-    assert.ok(markup.includes('paperplane-cyan-magenta-fade.svg'), page);
-  }
 });
