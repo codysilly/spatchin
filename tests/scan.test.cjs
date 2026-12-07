@@ -66,6 +66,11 @@ async function search(value) {
 }
 async function fixture(html) {await page.evaluate(html=>{const el=document.createElement('section');el.id='fixture';el.innerHTML=html;document.querySelector('main').append(el);},html);}
 async function count(n, selector='#fixture mark') {await page.waitForFunction(([s,n])=>document.querySelectorAll(s).length===n,[selector,n]);}
+const defaultColors = ['rgb(0, 0, 0)', 'rgb(255, 0, 0)'];
+const paintedColors = locator => locator.evaluate(el => [el.style.color, el.style.backgroundColor]);
+const marks = () => page.locator('.scan-color-row');
+const markColor = (index, field) => marks().nth(index).locator(`[data-color-field="${field}"]`);
+const savedScan = () => page.evaluate(() => JSON.parse(localStorage.getItem('spatchin-scan-v1')));
 
 test('fresh storage uses MEM only without writing preferences or changing SCAN',async()=>{
   // Explicit offline fixture: this case has no MEM observation, regardless of published data.
@@ -75,9 +80,12 @@ test('fresh storage uses MEM only without writing preferences or changing SCAN',
   await page.evaluate(()=>{
     localStorage.removeItem('spatchin-airports');
     localStorage.removeItem('niltsi-airports');
-    localStorage.setItem('spatchin-scan-v1',JSON.stringify({keywords:'MEM',enabled:true,caseSensitive:false,expanded:false,colors:{MEM:'#ffd166'}}));
+    const scan = JSON.parse(localStorage.getItem('spatchin-scan-v1'));
+    scan.keywords = 'MEM';
+    scan.marks[0].term = 'MEM';
+    localStorage.setItem('spatchin-scan-v1', JSON.stringify(scan));
   });
-  const scan=await page.evaluate(()=>localStorage.getItem('spatchin-scan-v1'));
+  const scan = await savedScan();
   await page.reload();await page.waitForFunction(()=>typeof render==='function');
   await page.waitForFunction(()=>!loading && metars.MEM?.error==='No valid METAR returned');
   assert.deepEqual(await page.locator('.icao').allTextContents(),['MEM']);
@@ -96,7 +104,8 @@ test('fresh storage uses MEM only without writing preferences or changing SCAN',
   assert.equal(await chart.getAttribute('href'),expected);
   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-airports')),null);
   assert.equal(await page.evaluate(()=>localStorage.getItem('niltsi-airports')),null);
-  assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-scan-v1')),scan);
+  assert.deepEqual(await savedScan(), scan);
+  assert.equal(await page.locator('#scan-panel').isHidden(), true);
 });
 
 test('KMEM observation loads through refresh and renders on the MEM card',async()=>{
@@ -157,12 +166,14 @@ test('literal matching, case toggle, whitespace, duplicates and overlap priority
   await page.locator('#scan-case').check();await count(4);
   assert.deepEqual(await page.locator('#fixture mark').allTextContents(),['Alpha','alpha','a+b','runway']);
 });
-test('distinct stable colors, saved keywords/preferences, master switch',async()=>{
+test('default colors, saved keywords/preferences, master switch',async()=>{
   await fixture('<p>Alpha Bravo</p>');await search('Alpha, Bravo');await count(2);
-  const colors=await page.locator('#fixture mark').evaluateAll(ms=>ms.map(m=>m.style.backgroundColor));assert.notEqual(colors[0],colors[1]);
+  assert.deepEqual(await paintedColors(page.locator('#fixture mark').first()), defaultColors);
+  assert.deepEqual(await paintedColors(page.locator('#fixture mark').last()), defaultColors);
   await page.locator('#scan-case').check();await page.reload();await page.waitForFunction(()=>typeof render==='function');
   assert.equal(await page.locator('#scan-terms').inputValue(),'Alpha, Bravo');assert.equal(await page.locator('#scan-case').isChecked(),true);
-  assert.deepEqual(await page.locator('.scan-chip').evaluateAll(ms=>ms.map(m=>m.style.backgroundColor)),colors);
+  assert.deepEqual(await paintedColors(page.locator('.scan-chip').first()), defaultColors);
+  assert.deepEqual(await paintedColors(page.locator('.scan-chip').last()), defaultColors);
   await page.locator('#scan-enabled').uncheck();await count(0,'mark[data-scan-match]');
   await page.reload();await page.waitForFunction(()=>typeof render==='function');assert.equal(await page.locator('#scan-enabled').isChecked(),false);assert.equal(await page.locator('#scan-terms').inputValue(),'Alpha, Bravo');
   await page.locator('#scan-enabled').check();await fixture('<p>Alpha Bravo</p>');await count(2);
@@ -223,17 +234,24 @@ test('corrupt or denied storage does not prevent operation',async()=>{
   await page.reload();await page.waitForFunction(()=>typeof render==='function');await search('ATIS');assert.ok(await page.locator('mark').count()>0);
 });
 test('dark dashboard screenshots and narrow-screen toolbar',async()=>{
-  await search('METAR, ATIS, 04L');await page.screenshot({path:join(screenshots,'scan-desktop.png'),fullPage:true});
+  await search('METAR, ATIS, 04L, ' + 'LongKeyword'.repeat(8));
+  await page.locator('#scan-colors summary').click();
+  assert.equal(await marks().count(), 20);
+  const columns = () => page.locator('#scan-color-list').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  assert.ok(await columns() > 1);
+  await page.screenshot({path:join(screenshots,'scan-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
-  assert.equal(await page.locator('#scan-toolbar').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  assert.equal(await columns(), 1);
+  for (const selector of ['#scan-toolbar', '#scan-color-list']) {
+    assert.equal(await page.locator(selector).evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  }
   await page.screenshot({path:join(screenshots,'scan-mobile.png'),fullPage:true});
 });
 
-test('zero results, Unicode, punctuation, and more than six keyword colors',async()=>{
+test('zero results, Unicode, punctuation, and more than six keywords',async()=>{
   await fixture('<p>Ångström ångström [x] .* a b c d e f g h</p>');
   await search('ångström, [x], .*, a, b, c, d, e, f, g, h');
   await page.waitForFunction(()=>document.querySelectorAll('.scan-chip').length===11);
-  const colors=await page.locator('.scan-chip').evaluateAll(ms=>ms.map(m=>m.style.backgroundColor));assert.equal(new Set(colors).size,11);
   assert.equal(await page.locator('#fixture mark').filter({hasText:/^ångström$/i}).count(),2);
   await search('NEVER_PRESENT_12345');assert.equal(await page.locator('#scan-count').textContent(),'0 / 0 matches');assert.equal(await page.locator('#scan-next').isDisabled(),true);
 });
@@ -286,26 +304,136 @@ test('saved searches highlight while collapsed and older preferences migrate saf
   assert.equal(await page.locator('#scan-terms').inputValue(),'METAR, ATIS');
 });
 
-test('custom highlight foreground and background persist, apply to matches and reset',async()=>{
-  await fixture('<p>ZXQCOLOR</p>');await search('ZXQCOLOR');await count(1);
-  const chip=page.locator('#scan-legend .scan-chip').first();
-  const original=await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]);
-  await page.locator('#scan-colors summary').click();
-  const row=page.locator('.scan-color-row').filter({hasText:'ZXQCOLOR'});
-  await row.locator('[data-color-field="text"]').fill('#123456');
-  await row.locator('[data-color-field="background"]').fill('#abcdef');
-  const expected=['rgb(18, 52, 86)','rgb(171, 205, 239)'];
-  assert.deepEqual(await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
-  assert.deepEqual(await page.locator('#fixture mark').evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
-  await page.reload();await page.waitForFunction(()=>typeof render==='function');
-  assert.deepEqual(await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
-  await fixture('<p>ZXQCOLOR</p>');await count(1);
-  assert.deepEqual(await page.locator('#fixture mark').evaluate(el=>[el.style.color,el.style.backgroundColor]),expected);
-  await page.locator('#scan-colors summary').click();
-  await page.locator('#scan-color-reset').click();
-  assert.deepEqual(await chip.evaluate(el=>[el.style.color,el.style.backgroundColor]),original);
-  assert.equal(await page.locator('#scan-terms').inputValue(),'ZXQCOLOR');
+test('migrates active legacy color overrides and removes historical assignments', async () => {
+  const historical = Array.from({length: 60}, (_, i) => ['OLD' + i, '#abcabc']);
+  const legacy = {
+    keywords: 'ZXQFIRST, ZXQSECOND, ZXQTHIRD, ZXQFOURTH',
+    enabled: false,
+    caseSensitive: true,
+    expanded: true,
+    colors: Object.fromEntries([...historical, ['ZXQFIRST', '#ffd166'], ['ZXQSECOND', '#111111'], ['ZXQTHIRD', '#70d6ff'], ['ZXQFOURTH', '#654321']]),
+    paletteColors: {
+      '#ffd166': {text: '#123456', background: '#ffd166'},
+      '#111111': {text: '#ffffff', background: '#654321'},
+      '#654321': {text: 'invalid', background: '#abcdef'},
+      '#abcabc': {text: '#fedcba', background: '#cecece'},
+    },
+  };
+  await page.evaluate(value => localStorage.setItem('spatchin-scan-v1', JSON.stringify(value)), legacy);
+  await page.reload();
+  await page.waitForFunction(() => typeof render === 'function');
+  const migrated = await savedScan();
+  assert.equal(migrated.keywords, legacy.keywords);
+  assert.equal(migrated.enabled, false);
+  assert.equal(migrated.caseSensitive, true);
+  assert.equal(migrated.expanded, true);
+  assert.equal(await page.locator('#scan-panel').isVisible(), true);
+  assert.equal(await page.locator('#scan-enabled').isChecked(), false);
+  assert.equal(await page.locator('#scan-case').isChecked(), true);
+  assert.equal(await marks().count(), 20);
+  assert.equal(migrated.marks.length, 20);
+  assert.deepEqual(migrated.marks.slice(0, 4), [
+    {term:'ZXQFIRST', text:'#123456', background:'#ff0000'},
+    {term:'ZXQSECOND', text:'#000000', background:'#654321'},
+    {term:'ZXQTHIRD', text:'#000000', background:'#ff0000'},
+    {term:'ZXQFOURTH', text:'#000000', background:'#abcdef'},
+  ]);
+  assert.deepEqual(migrated.marks.slice(4), Array(16).fill({text:'#000000', background:'#ff0000'}));
+  assert.equal(Object.hasOwn(migrated, 'colors'), false);
+  assert.equal(Object.hasOwn(migrated, 'paletteColors'), false);
+  await page.reload();
+  await page.waitForFunction(() => typeof render === 'function');
+  assert.deepEqual(await savedScan(), migrated);
 });
+
+test('repeated keyword edits keep 20 Marks and discard removed term colors', async () => {
+  await search('KEEPMARK, REMOVEMARK');
+  await page.locator('#scan-colors summary').click();
+  await markColor(0, 'text').fill('#123456');
+  await markColor(1, 'background').fill('#abcdef');
+  await markColor(2, 'background').fill('#654321');
+  await search('REMOVEMARK, keepmark, NEWMARK');
+  assert.equal(await markColor(0, 'background').inputValue(), '#abcdef');
+  assert.equal(await markColor(1, 'text').inputValue(), '#123456');
+  assert.equal(await markColor(2, 'background').inputValue(), '#654321');
+
+  for (let i = 0; i < 65; i++) {
+    await search(`keepmark, REPLACEMENT${i}`);
+    assert.equal(await marks().count(), 20);
+  }
+  await search('REMOVEMARK, keepmark');
+  assert.equal(await markColor(0, 'background').inputValue(), '#ff0000');
+  assert.equal(await markColor(1, 'text').inputValue(), '#123456');
+  const saved = await savedScan();
+  assert.equal(saved.marks.length, 20);
+  assert.deepEqual(saved.marks.flatMap(mark => mark.term ?? []), ['REMOVEMARK', 'keepmark']);
+  await page.reload();
+  await page.waitForFunction(() => typeof render === 'function');
+  assert.equal(await marks().count(), 20);
+  assert.deepEqual(await savedScan(), saved);
+});
+
+test('overflow stays searchable on the public dashboard with default colors and accurate counts', async () => {
+  await page.goto(url + '/');
+  await page.waitForFunction(() => typeof render === 'function');
+  const terms = Array.from({length: 23}, (_, i) => `ZXQ_${String(i + 1).padStart(2, '0')}_MARK`);
+  await fixture(`<p>${[...terms, terms.at(-1)].join(' ')}</p>`);
+  await search(terms.join(', '));
+  await count(24);
+  assert.equal(await marks().count(), 20);
+  assert.deepEqual(await marks().locator('.scan-color-preview').allTextContents(), terms.slice(0, 20));
+  assert.equal(await page.locator('#scan-legend .scan-chip').count(), 23);
+  assert.equal(await page.locator('#scan-color-overflow').isVisible(), true);
+  assert.match(await page.locator('#scan-count').textContent(), /^0 \/ 24 matches/);
+  await page.locator('#scan-terms').press('Shift+Enter');
+  assert.match(await page.locator('#scan-count').textContent(), /^24 \/ 24 matches/);
+  assert.equal(await page.locator('#fixture mark.scan-current').textContent(), terms.at(-1));
+  await page.locator('#scan-colors summary').click();
+  await markColor(19, 'background').fill('#abcdef');
+  assert.deepEqual(await paintedColors(page.locator('#fixture mark').nth(19)), ['rgb(0, 0, 0)', 'rgb(171, 205, 239)']);
+  assert.deepEqual(await paintedColors(page.locator('#fixture mark.scan-current')), defaultColors);
+  await search(terms.slice(0, 20).join(', '));
+  assert.equal(await page.locator('#scan-color-overflow').isHidden(), true);
+  await count(20);
+});
+
+test('custom text and background apply independently, persist and reset for all Marks', async () => {
+  await fixture('<p>ZXQCOLOR ZXQSECOND</p>');
+  await search('ZXQCOLOR, ZXQSECOND');
+  await count(2);
+  const chips = page.locator('#scan-legend .scan-chip');
+  const found = page.locator('#fixture mark');
+  assert.deepEqual(await paintedColors(chips.first()), defaultColors);
+  await page.locator('#scan-colors summary').click();
+  await markColor(0, 'text').fill('#123456');
+  assert.deepEqual(await paintedColors(chips.first()), ['rgb(18, 52, 86)', 'rgb(255, 0, 0)']);
+  assert.equal(await markColor(0, 'background').inputValue(), '#ff0000');
+  await markColor(0, 'background').fill('#abcdef');
+  assert.equal(await markColor(0, 'text').inputValue(), '#123456');
+  await markColor(19, 'text').fill('#123456');
+  const expected = ['rgb(18, 52, 86)', 'rgb(171, 205, 239)'];
+  assert.deepEqual(await paintedColors(chips.first()), expected);
+  assert.deepEqual(await paintedColors(found.first()), expected);
+  assert.deepEqual(await paintedColors(found.last()), defaultColors);
+  await page.reload();
+  await page.waitForFunction(() => typeof render === 'function');
+  assert.deepEqual(await paintedColors(chips.first()), expected);
+  await fixture('<p>ZXQCOLOR ZXQSECOND</p>');
+  await count(2);
+  assert.deepEqual(await paintedColors(found.first()), expected);
+  await page.locator('#scan-colors summary').click();
+  assert.equal(await markColor(19, 'text').inputValue(), '#123456');
+  await page.locator('#scan-color-reset').click();
+  assert.deepEqual(await paintedColors(chips.first()), defaultColors);
+  assert.deepEqual(await paintedColors(found.first()), defaultColors);
+  assert.equal(await page.locator('#scan-terms').inputValue(), 'ZXQCOLOR, ZXQSECOND');
+  await page.reload();
+  await page.waitForFunction(() => typeof render === 'function');
+  const saved = await savedScan();
+  assert.equal(saved.marks.length, 20);
+  assert.ok(saved.marks.every(mark => mark.text === '#000000' && mark.background === '#ff0000'));
+});
+
 test('brand reloads current page and preserves airport preferences',async()=>{
   const before=page.url();
   await Promise.all([page.waitForEvent('load'),page.locator('.brand-reload').press('Enter')]);

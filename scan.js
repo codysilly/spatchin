@@ -6,30 +6,76 @@ export function literalPattern(ordered, caseSensitive) {
 export function matchingKeyword(ordered, text, caseSensitive) {
   return ordered.find(k => new RegExp(`^(?:${k.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})$`, caseSensitive ? 'u' : 'iu').test(text));
 }
+const MARK_LIMIT = 20;
+const DEFAULT_COLORS = {text: '#000000', background: '#ff0000'};
+const COLOR_FIELDS = Object.keys(DEFAULT_COLORS);
+
+function searchTerms({keywords, caseSensitive}) {
+  const seen = new Set();
+  return keywords.split(',').map(s => s.trim()).filter(term => {
+    const key = caseSensitive ? term : term.toLocaleLowerCase();
+    if (!term || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function hexColor(value) {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : undefined;
+}
+
+function legacyText(background) {
+  const rgb = background.slice(1).match(/../g).map(c => parseInt(c, 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+  return luminance > 0.179 ? '#000000' : '#ffffff';
+}
+
+function migrateMarks(saved, terms) {
+  const palette = new Map(Object.entries(saved.paletteColors || {}).map(([key, pair]) => [key.toLowerCase(), pair]));
+  return terms.slice(0, MARK_LIMIT).map(term => {
+    const slot = saved.colors && Object.hasOwn(saved.colors, term) ? hexColor(saved.colors[term]) : undefined;
+    const pair = slot && palette.get(slot);
+    const text = hexColor(pair?.text), background = hexColor(pair?.background);
+    return {
+      term,
+      text: text && text !== legacyText(slot) ? text : DEFAULT_COLORS.text,
+      background: background && background !== slot ? background : DEFAULT_COLORS.background,
+    };
+  });
+}
+
+function assignMarks(previous, terms, caseSensitive) {
+  const assigned = previous.filter(mark => typeof mark?.term === 'string');
+  return Array.from({length: MARK_LIMIT}, (_, index) => {
+    const term = terms[index];
+    // Keep the color with a surviving term when it moves. An unused Mark can
+    // be configured in advance at its position.
+    let colors = previous[index]?.term === undefined ? previous[index] : undefined;
+    if (term !== undefined) {
+      const match = assigned.find(mark => mark.term === term) || (!caseSensitive &&
+        assigned.find(mark => mark.term.toLocaleLowerCase() === term.toLocaleLowerCase()));
+      colors = match || colors;
+    }
+    return {
+      term,
+      text: hexColor(colors?.text) ?? DEFAULT_COLORS.text,
+      background: hexColor(colors?.background) ?? DEFAULT_COLORS.background,
+    };
+  });
+}
+
 function startScan() {
   const KEY = 'spatchin-scan-v1';
-  const palette = ['#ffd166', '#70d6ff', '#c5a3ff', '#95e6a4', '#ffabc7', '#ffb480'];
-  const ui = Object.fromEntries(['terms', 'enabled', 'case', 'prev', 'next', 'count', 'legend', 'toggle', 'panel', 'indicator', 'keyword-count'].map(id => [id, document.getElementById(`scan-${id}`)]));
-  let settings = {keywords: '', enabled: true, caseSensitive: false, expanded: false, colors: {}, paletteColors: {}};
+  const ui = Object.fromEntries(['terms', 'enabled', 'case', 'prev', 'next', 'count', 'legend', 'toggle', 'panel', 'indicator', 'keyword-count', 'color-overflow'].map(id => [id, document.getElementById(`scan-${id}`)]));
+  const settings = {keywords: '', enabled: true, caseSensitive: false, expanded: false, marks: []};
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved && typeof saved === 'object') {
       if (typeof saved.keywords === 'string') settings.keywords = saved.keywords;
       for (const key of ['enabled', 'caseSensitive', 'expanded']) if (typeof saved[key] === 'boolean') settings[key] = saved[key];
-      if (saved.paletteColors && typeof saved.paletteColors === 'object' && !Array.isArray(saved.paletteColors)) {
-        for (const [slot, pair] of Object.entries(saved.paletteColors)) {
-          if (!/^#[0-9a-f]{6}$/i.test(slot) || !pair || typeof pair !== 'object') continue;
-          if (typeof pair.text === 'string' && typeof pair.background === 'string' &&
-              /^#[0-9a-f]{6}$/i.test(pair.text) && /^#[0-9a-f]{6}$/i.test(pair.background)) {
-            settings.paletteColors[slot.toLowerCase()] = {text: pair.text, background: pair.background};
-          }
-        }
-      }
-      if (saved.colors && typeof saved.colors === 'object' && !Array.isArray(saved.colors)) {
-        for (const [term, color] of Object.entries(saved.colors)) {
-          if (/^#[0-9a-f]{6}$/i.test(color)) Object.defineProperty(settings.colors, term, {value: color, enumerable: true, writable: true, configurable: true});
-        }
-      }
+      settings.marks = Array.isArray(saved.marks)
+        ? saved.marks.slice(0, MARK_LIMIT)
+        : migrateMarks(saved, searchTerms(settings));
     }
   } catch { /* Storage unavailable or malformed: use session defaults. */ }
   ui.terms.value = settings.keywords;
@@ -43,9 +89,7 @@ function startScan() {
   const excluded = 'script, style, noscript, input, textarea, select, option, [contenteditable]:not([contenteditable="false"]), [data-scan-ignore], #clock';
   function persist() {
     try {
-      const {paletteColors, ...saved} = settings;
-      if (Object.keys(paletteColors).length) saved.paletteColors = paletteColors;
-      localStorage.setItem(KEY, JSON.stringify(saved));
+      localStorage.setItem(KEY, JSON.stringify(settings));
     } catch { /* SCAN still works without storage. */ }
   }
   function disclosure() {
@@ -53,85 +97,47 @@ function startScan() {
     ui.panel.hidden = !settings.expanded;
     ui.indicator.textContent = settings.expanded ? '▴' : '▾';
   }
-  function terms() {
-    const seen = new Set();
-    return settings.keywords.split(',').map(s => s.trim()).filter(term => {
-      const key = settings.caseSensitive ? term : term.toLocaleLowerCase();
-      if (!term || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }).map((term, index) => {
-      let color = Object.hasOwn(settings.colors, term) ? settings.colors[term] : null;
-      if (!color) {
-        // Retain assigned colors across edits and reloads; extend beyond the palette.
-        const used = new Set(Object.values(settings.colors));
-        color = palette.find(c => !used.has(c));
-        if (!color) {
-          let n = index;
-          do { color = '#' + ((0x87bbed + n++ * 0x394327) & 0xffffff).toString(16).padStart(6, '0'); } while (used.has(color));
-        }
-        Object.defineProperty(settings.colors, term, {value: color, enumerable: true, writable: true, configurable: true});
-      }
-      return {term, color, index};
-    });
-  }
-  function defaultText(color) {
-    const rgb = color.slice(1).match(/../g).map(c => parseInt(c, 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-    const luminance = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-    return luminance > 0.179 ? '#000000' : '#ffffff';
-  }
-  function pairFor(color) {
-    return settings.paletteColors[color.toLowerCase()] || {text: defaultText(color), background: color};
-  }
-  function paint(element, color) {
-    const pair = pairFor(color);
-    element.style.backgroundColor = pair.background;
-    element.style.color = pair.text;
+  function paint(element, colors) {
+    element.style.backgroundColor = colors.background;
+    element.style.color = colors.text;
   }
   const colorList = document.getElementById('scan-color-list');
-  let colorSlots = '';
-  function syncColors(keywords) {
-    if (!colorList) return;
-    const slots = [...new Set([...palette, ...Object.values(settings.colors)].map(color => color.toLowerCase()))];
-    const signature = slots.join(',');
-    if (signature !== colorSlots) {
-      colorSlots = signature;
-      colorList.replaceChildren(...slots.map((slot, index) => {
-        const row = document.createElement('div');
-        row.className = 'scan-color-row';
-        row.dataset.colorSlot = slot;
-        const preview = document.createElement('span');
-        preview.className = 'scan-color-preview';
-        row.append(preview);
-        for (const field of ['text', 'background']) {
-          const label = document.createElement('label');
-          label.textContent = field === 'text' ? 'Text' : 'Background';
-          const input = document.createElement('input');
-          input.type = 'color';
-          input.dataset.colorField = field;
-          input.setAttribute('aria-label', 'Mark ' + (index + 1) + ' ' + field + ' color');
-          input.addEventListener('input', () => {
-            settings.paletteColors[slot] = {...pairFor(slot), [field]: input.value};
-            apply();
-          });
-          label.append(input);
-          row.append(label);
-        }
-        return row;
-      }));
+  const colorRows = colorList ? Array.from({length: MARK_LIMIT}, (_, index) => {
+    const row = document.createElement('div');
+    row.className = 'scan-color-row';
+    const preview = document.createElement('span');
+    preview.className = 'scan-color-preview';
+    row.append(preview);
+    const inputs = {};
+    for (const field of COLOR_FIELDS) {
+      const label = document.createElement('label');
+      label.textContent = field === 'text' ? 'Text' : 'Background';
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.dataset.colorField = field;
+      input.setAttribute('aria-label', `Mark ${index + 1} ${field} color`);
+      input.addEventListener('input', () => {
+        settings.marks[index][field] = input.value;
+        apply();
+      });
+      inputs[field] = input;
+      label.append(input);
+      row.append(label);
     }
-    [...colorList.children].forEach((row, index) => {
-      const slot = row.dataset.colorSlot, pair = pairFor(slot);
-      const preview = row.querySelector('.scan-color-preview');
-      const term = keywords.find(keyword => keyword.color.toLowerCase() === slot)?.term;
-      preview.textContent = term || 'Mark ' + (index + 1);
-      paint(preview, slot);
-      row.querySelector('[data-color-field="text"]').value = pair.text;
-      row.querySelector('[data-color-field="background"]').value = pair.background;
+    colorList.append(row);
+    return {preview, inputs};
+  }) : [];
+  function syncColors() {
+    colorRows.forEach(({preview, inputs}, index) => {
+      const mark = settings.marks[index];
+      preview.textContent = mark.term ?? `Mark ${index + 1}`;
+      preview.title = preview.textContent;
+      paint(preview, mark);
+      for (const field of COLOR_FIELDS) inputs[field].value = mark[field];
     });
   }
   document.getElementById('scan-color-reset')?.addEventListener('click', () => {
-    settings.paletteColors = {};
+    settings.marks = [];
     apply();
   });
   function status() {
@@ -154,20 +160,23 @@ function startScan() {
       });
       parents.forEach(parent => parent.normalize());
       matches = [];
-      const keywords = terms();
+      const terms = searchTerms(settings);
+      settings.marks = assignMarks(settings.marks, terms, settings.caseSensitive);
+      const keywords = terms.map((term, index) => ({term, index, colors: settings.marks[index] ?? DEFAULT_COLORS}));
+      if (ui['color-overflow']) ui['color-overflow'].hidden = keywords.length <= MARK_LIMIT;
       const activeKeywords = settings.enabled ? keywords.length : 0;
       const suffix = document.createElement('span');
       suffix.className = 'scan-keyword-label';
       suffix.textContent = ` active keyword${activeKeywords === 1 ? '' : 's'}`;
       ui['keyword-count'].replaceChildren(document.createTextNode(String(activeKeywords)), suffix);
       ui['keyword-count'].title = ui['keyword-count'].textContent;
-      ui.legend.replaceChildren(...keywords.map(({term, color}) => {
+      ui.legend.replaceChildren(...keywords.map(({term, colors}) => {
         const chip = document.createElement('span');
-        chip.className = 'scan-chip'; paint(chip, color);
+        chip.className = 'scan-chip'; paint(chip, colors);
         chip.textContent = term;
         return chip;
       }));
-      syncColors(keywords);
+      syncColors();
       if (settings.enabled && keywords.length) {
         // Escape every keyword: searches are literal, never user-provided regex or HTML.
         const ordered = [...keywords].sort((a, b) => b.term.length - a.term.length || a.index - b.index);
@@ -201,7 +210,7 @@ function startScan() {
                 const start = Math.max(0, match.start - base), stop = Math.min(value.length, match.end - base);
                 fragment.append(document.createTextNode(value.slice(offset, start)));
                 const mark = document.createElement('mark');
-                mark.dataset.scanMatch = ''; paint(mark, match.keyword.color);
+                mark.dataset.scanMatch = ''; paint(mark, match.keyword.colors);
                 mark.textContent = value.slice(start, stop); fragment.append(mark); match.parts.push(mark);
                 offset = stop;
               }
