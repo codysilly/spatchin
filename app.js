@@ -1,9 +1,10 @@
 'use strict';
 import {currentDiagramMarkup,diagramSearchMarkup} from './airport-diagrams.js';
-// Spatchin v0.9. METARs loaded from GitHub Pages same-origin JSON. Not for operational dispatch use.
+// Spatchin v0.9. Scheduled weather uses published JSON; manual METAR/TAF uses a controlled Worker. Not for operational dispatch use.
 // Explicit dependencies keep browser state inside one dashboard instance.
 export function mountDashboard({AirportCatalog,AirportMetadata,NotamReader,NotamSnapshots,preview,enableForecast=false}={}){
 const SPATCHIN_SYNTHETIC_PREVIEW=preview;
+const liveBusy=new Set();
 const banner=document.querySelector?.('.wip-banner'),dismiss=banner?.querySelector('[data-wip-dismiss]');
 if(dismiss){
  try{banner.hidden=localStorage.getItem('spatchin-wip-dismissed')==='true';}catch{}
@@ -34,10 +35,11 @@ const notamSnapshots=typeof NotamSnapshots==='undefined'||(typeof SPATCHIN_SYNTH
 function reloadGlyph(){return '<svg viewBox="-2 -2 28 28" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19 7 A8.5 8.5 0 1 0 20.5 13" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M20 2 L20 9 L13 9 Z" fill="currentColor"/></svg>';}
 function weatherReload(code,kind){
  if(typeof SPATCHIN_SYNTHETIC_PREVIEW!=='undefined')return '';
- const busy=kind==='metar'?loading:kind==='taf'?tafLoading:atisLoading;
+ const live=kind==='metar'||kind==='taf';
+ const busy=(kind==='metar'?loading:kind==='taf'?tafLoading:atisLoading)||liveBusy.has(kind+':'+code);
  const unavailable=kind==='taf'&&typeof forecastReader==='undefined';
- const label=(busy?'Loading ': 'Reload ')+kind.toUpperCase()+' snapshot';
- return `<button class="weather-reload" id="weather-reload-${kind}-${esc(code)}" type="button" data-weather-reload="${kind}" aria-label="${label} for ${esc(code)}" title="${label} (published data only)" aria-disabled="${Boolean(busy||unavailable)}" data-scan-ignore>${reloadGlyph()}</button>`;
+ const label=(busy?'Loading ':live?'Refresh ':'Reload ')+kind.toUpperCase()+(live?'':' snapshot');
+ return `<button class="weather-reload" id="weather-reload-${kind}-${esc(code)}" type="button" data-weather-reload="${kind}" aria-label="${label} for ${esc(code)}" title="${label}${live?' from AWC':' (published data only)'}" aria-disabled="${Boolean(busy||unavailable)}" data-scan-ignore>${reloadGlyph()}</button>`;
 }
 function notamTransportBlock(code){
  if(!notamSnapshots)return '';
@@ -586,8 +588,9 @@ function render(){cancelAirportDrag?.();const reloadFocus=document.activeElement
  document.querySelectorAll('[data-notam-reload]').forEach(b=>b.addEventListener('click',()=>notamSnapshots?.refresh()));
  document.querySelectorAll('[data-weather-reload]').forEach(b=>b.addEventListener('click',()=>{
   if(b.getAttribute('aria-disabled')==='true')return;
-  const action={metar:refresh,taf:refreshTafs,atis:refreshAtis}[b.dataset.weatherReload];
-  if(action){action();render();}
+  const kind=b.dataset.weatherReload,code=b.closest('[data-airport]')?.dataset.airport;
+  if(kind==='metar'||kind==='taf')refreshLive(code,kind);
+  else if(kind==='atis'){refreshAtis();render();}
  }));
  observeMetarBodies();
  attachAirportReordering();
@@ -765,6 +768,29 @@ function attachAirportReordering(){
 const catalogOptions=document.getElementById('airport-options');if(catalogOptions)catalogOptions.innerHTML=approvedCatalog.map(c=>`<option value="${c}">${esc(airportInfo[c]?.name||'Airport metadata unverified')}</option>`).join('');
 function save(){try{localStorage.setItem(AIRPORT_STORAGE_KEY,JSON.stringify(airports));}catch{}}
 function parseMetar(m){const speed=m.wspd===null||m.wspd===undefined?NaN:Number(m.wspd),direction=m.wdir===null||m.wdir===undefined||m.wdir==='VRB'?null:Number(m.wdir),gust=m.wgst===null||m.wgst===undefined?null:Number(m.wgst);return {wind:Number.isFinite(speed)?{speed,direction:Number.isFinite(direction)?direction:null,gust:Number.isFinite(gust)?gust:null}:null,observed:typeof m.obsTime==='number'?new Date(m.obsTime*1000).toISOString():(m.obsTime||m.reportTime||null),raw:m.rawOb||'',flightCategory:flightCategories.includes(m.fltCat)?m.fltCat:null,error:null};}
+async function refreshLive(code,kind){
+ const station=airportInfo[code]?.icao,key=kind+':'+code;
+ if(!station||!airports.includes(code)||liveBusy.has(key)||(kind==='taf'&&!forecastReader))return;
+ liveBusy.add(key);render();
+ try{
+  const query=new URLSearchParams({product:kind,station});
+  const response=await fetch('https://api.spatchin.com/api/live-refresh?'+query,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!response.ok)return;
+  const data=await response.json(),item=data?.report;
+  if(data?.product!==kind||data?.station!==station||item?.icaoId!==station||!airports.includes(code))return;
+  if(kind==='metar'){
+   if(typeof item.rawOb!=='string'||!item.rawOb.trim())return;
+   const parsed=parseMetar(item),observed=Date.parse(parsed.observed),previous=Date.parse(metars[code]?.observed);
+   if(parsed.wind&&parsed.wind.speed>=0&&Number.isFinite(observed)&&observed<=Date.now()+300000&&(!Number.isFinite(previous)||observed>previous))metars[code]=parsed;
+  }else if(forecastReader.valid(item,station)){
+   const earlier=tafData?.tafs?.find(t=>t.icaoId===station),issued=forecastReader.time(item.issueTime);
+   if(!earlier||issued>forecastReader.time(earlier.issueTime)||(issued===forecastReader.time(earlier.issueTime)&&(item.fcsts?.length||0)>(earlier.fcsts?.length||0))){
+    tafData={...tafData,tafs:[...(tafData?.tafs||[]).filter(t=>t.icaoId!==station),item]};
+   }
+  }
+ }catch(e){console.info('Manual weather refresh unavailable:',e.message);}
+ finally{liveBusy.delete(key);render();}
+}
 async function refresh(){
  if(loading)return;
  loading=true;

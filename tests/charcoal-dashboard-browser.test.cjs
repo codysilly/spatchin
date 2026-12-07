@@ -7,6 +7,8 @@ const {mkdirSync,readFileSync}=require('node:fs');
 const {chromium}=require('playwright');
 
 const base='http://127.0.0.1:8784';
+const dashboardOrigin='https://www.spatchin.com';
+const liveRefreshUrl='https://api.spatchin.com/api/live-refresh?*';
 let server,browser;
 before(async()=>{
  server=spawn(pythonCommand(),['-B','-m','http.server','8784','--bind','127.0.0.1'],{stdio:'ignore'});
@@ -581,17 +583,19 @@ for(const width of [1440,390])test('ATL split ATIS runway lists render on the pr
  }finally{await context.close();}
 });
 
-for(const width of [1440,390])test('UI9 independent weather snapshot reloads and runway disclosure at '+width+'px',async()=>{
+for(const width of [1440,390])test('UI9 manual weather refresh and runway disclosure at '+width+'px',async()=>{
  const context=await browser.newContext({viewport:{width,height:1000}});
- const page=await context.newPage(),errors=[],external=[],requests={metar:0,taf:0,atis:0},fail=new Set();
+ await context.addCookies([{name:'synthetic',value:'not-sent',url:'https://api.spatchin.com'}]);
+ const page=await context.newPage(),errors=[],external=[],requests={metar:0,taf:0,atis:0},live={metar:0,taf:0},fail=new Set();
+ let older=false;
  const now=Date.now(),epoch=t=>Math.floor(t/1000),stamp=t=>new Date(t).toISOString();
  const stations=['KMEM','KORD'];
  let release=()=>{},holdMetar=false;
  const pending=new Promise(resolve=>{release=resolve;});
  await context.addInitScript(()=>localStorage.setItem('spatchin-airports','["MEM","ORD"]'));
- await context.route('**/*',r=>{
+ await context.route('**/*',async r=>{
   const url=new URL(r.request().url());
-  if(url.origin===base)return r.continue();
+  if(url.origin===dashboardOrigin)return r.fulfill({response:await context.request.get(base+url.pathname+url.search)});
   // Block existing font assets too, but distinguish them from unexpected external requests.
   if(['fonts.googleapis.com','fonts.gstatic.com'].includes(url.hostname))return r.abort();
   external.push(url.href);return r.abort();
@@ -608,14 +612,27 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
    return r.fulfill({json:payload});
   });
  }
+ await context.route(liveRefreshUrl,async r=>{
+  const query=new URL(r.request().url()).searchParams,kind=query.get('product'),station=query.get('station');
+  assert.equal(r.request().method(),'POST');assert.ok(stations.includes(station));assert.ok(kind in live);
+  assert.equal(r.request().headers().origin,dashboardOrigin);
+  assert.equal((await r.request().allHeaders()).cookie,undefined);
+  const headers={'Access-Control-Allow-Origin':dashboardOrigin};
+  const n=++live[kind]+1,when=now-600000+(older?1:n)*60000,speed=5+n;
+  if(kind==='metar'&&holdMetar)await pending;
+  if(fail.has(kind))return r.fulfill({status:503,headers,body:'offline synthetic failure'});
+  const report=kind==='metar'?{icaoId:station,obsTime:epoch(when),wdir:90,wspd:speed,fltCat:'VFR',rawOb:'METAR '+station+' SYNTHETIC METAR-'+n+' 090'+String(speed).padStart(2,'0')+'KT 10SM CLR'}:{icaoId:station,issueTime:stamp(when),validTimeFrom:epoch(now-3600000),validTimeTo:epoch(now+12*3600000),rawTAF:'TAF '+station+' SYNTHETIC TAF-'+n+' 090'+String(speed).padStart(2,'0')+'KT P6SM SKC',fcsts:[{timeFrom:epoch(now-3600000),timeTo:epoch(now+12*3600000),fcstChange:null,wdir:90,wspd:speed}]};
+  return r.fulfill({headers,json:{product:kind,station,report}});
+ });
  page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(base+'/');
+  await page.addInitScript(()=>{if(localStorage.getItem('spatchin-expanded-airports')===null)localStorage.setItem('spatchin-expanded-airports','["MEM","ORD","JFK","LAX","IND","OAK","ABE","ATL","DTW","ORF","ONT"]');});await page.goto(dashboardOrigin+'/');
   const mem=page.locator('[data-airport="MEM"]'),ord=page.locator('[data-airport="ORD"]');
   const reload=kind=>mem.locator('[data-weather-reload="'+kind+'"]');
   const raw=(card,kind)=>card.locator('.'+kind+'-raw');
   for(const kind of ['metar','taf','atis'])await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-1'}).waitFor({state:'attached'});
   assert.deepEqual(requests,{metar:1,taf:1,atis:1});
+  assert.deepEqual(live,{metar:0,taf:0});
   const panel=mem.locator('.runway-panel');
   assert.equal(await panel.getAttribute('open'),null);
   assert.equal(await mem.locator('.forecast-controls').isVisible(),false);
@@ -676,32 +693,42 @@ for(const width of [1440,390])test('UI9 independent weather snapshot reloads and
   holdMetar=true;
   await reload('metar').click();
   await page.waitForFunction(()=>document.querySelector('#weather-reload-metar-MEM')?.getAttribute('aria-disabled')==='true');
-  assert.equal(await ord.locator('[data-weather-reload="metar"]').getAttribute('aria-disabled'),'true');
-  await ord.locator('[data-weather-reload="metar"]').evaluate(el=>el.click());
+  assert.equal(await ord.locator('[data-weather-reload="metar"]').getAttribute('aria-disabled'),'false');
+  await reload('metar').evaluate(el=>el.click());
   release();holdMetar=false;
   await raw(mem,'metar').filter({hasText:'METAR-3'}).waitFor();
-  assert.deepEqual(requests,{metar:3,taf:1,atis:1});
+  assert.deepEqual(requests,{metar:1,taf:1,atis:1});assert.deepEqual(live,{metar:2,taf:0});
+  assert.match(await raw(ord,'metar').textContent(),/METAR-2/);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'weather-reload-metar-MEM');
   for(const kind of ['taf','atis']){
    await reload(kind).click();
    await raw(mem,kind).filter({hasText:kind.toUpperCase()+'-2'}).waitFor();
-   assert.match(await raw(ord,kind).textContent(),new RegExp(kind.toUpperCase()+'-2'));
+   assert.match(await raw(ord,kind).textContent(),new RegExp(kind.toUpperCase()+(kind==='taf'?'-1':'-2')));
   }
-  assert.deepEqual(requests,{metar:3,taf:2,atis:2});
+  assert.deepEqual(requests,{metar:1,taf:1,atis:2});assert.deepEqual(live,{metar:2,taf:1});
   assert.equal(await panel.getAttribute('open'),'');
   assert.equal(await mem.locator('.atis-full').getAttribute('open'),'');
   assert.equal(await ord.locator('.runway-panel').getAttribute('open'),null);
   await mem.screenshot({path:'screenshots/pass9-weather-expanded-'+width+'.png'});
   for(const [kind,warning] of [['metar','.metar-retained'],['taf','.taf-retained'],['atis','.atis-retained']]){
    fail.add(kind);await reload(kind).click();
-   await mem.locator(warning).waitFor();
+   if(kind==='atis')await mem.locator(warning).waitFor();
+   else{
+    await page.waitForFunction(kind=>document.querySelector('#weather-reload-'+kind+'-MEM')?.getAttribute('aria-disabled')==='false',kind);
+    assert.equal(await mem.locator(warning).count(),0);
+   }
    assert.match(await raw(mem,kind).textContent(),new RegExp(kind.toUpperCase()+(kind==='metar'?'-3':'-2')));
    assert.equal(await reload(kind).getAttribute('aria-disabled'),'false');
    fail.delete(kind);await reload(kind).click();
    await raw(mem,kind).filter({hasText:kind.toUpperCase()+(kind==='metar'?'-5':'-4')}).waitFor();
    assert.equal(await mem.locator(warning).count(),0);
   }
-  assert.deepEqual(requests,{metar:5,taf:4,atis:4});
+  assert.deepEqual(requests,{metar:1,taf:1,atis:4});assert.deepEqual(live,{metar:4,taf:3});
+  older=true;
+  await reload('metar').click();
+  await page.waitForFunction(()=>document.querySelector('#weather-reload-metar-MEM')?.getAttribute('aria-disabled')==='false');
+  assert.match(await raw(mem,'metar').textContent(),/METAR-5/);
+  assert.equal(await mem.locator('.metar-retained').count(),0);
   assert.equal(await panel.getAttribute('open'),'');
   assert.equal(await mem.locator('.atis-full').getAttribute('open'),'');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -726,12 +753,13 @@ test('independent airport columns preserve order, disclosure, SCAN and reorderin
  await context.route('**/data/metars.json?*',route=>{
   metarVersion++;
   return route.fulfill({json:{updated_utc:now.toISOString(),metars:stations.map(icaoId=>({
-   icaoId,obsTime:Math.floor(now.getTime()/1000),wdir:150,wspd:6,fltCat:'VFR',
+   icaoId,obsTime:Math.floor(now.getTime()/1000)-60,wdir:150,wspd:6,fltCat:'VFR',
    rawOb:'METAR '+icaoId+' SYNTHETIC UI13-'+icaoId.slice(1)+'-ONLY 15006KT 10SM CLR'+(icaoId==='KORD'&&metarVersion>1?' UI13-LONG '.repeat(80):'')
   }))}});
  });
  await context.route('**/data/atis.json?*',route=>route.fulfill({json:{retrieved_utc:now.toISOString(),configured_airports:stations,airports:Object.fromEntries(stations.map(s=>[s,[{type:'combined',code:'Q',time:'0254',updatedAt:now.toISOString(),datis:'SYNTHETIC. LANDING RWY 18R. DEP EXP RWYS 36L. '+'SYNTHETIC ATIS TEST '.repeat(40)}]]))}}));
  await context.route('**/data/notams.json*',route=>route.fulfill({json:{retrieved_utc:now.toISOString(),airports:Object.fromEntries(stations.map(s=>[s,{completeness:'UNKNOWN',notices:[{number:'1/1',text:'SYNTHETIC TEST NOTICE',formatted_texts:[{type:'LOCAL_FORMAT',text:'SYNTHETIC TEST NOTICE '.repeat(50)}]}]}]))}}));
+ await context.route(liveRefreshUrl,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':base},json:{product:'metar',station:'KORD',report:{icaoId:'KORD',obsTime:Math.floor(now.getTime()/1000),wdir:150,wspd:6,fltCat:'VFR',rawOb:'METAR KORD SYNTHETIC UI13-ORD-ONLY 15006KT 10SM CLR'+' UI13-LONG '.repeat(80)}}}));
  const card=code=>page.locator('[data-airport="'+code+'"]');
  const toggle=code=>card(code).locator('.airport-collapse').click();
  const order=()=>page.locator('#cards > .airport').evaluateAll(els=>els.map(el=>el.dataset.airport));
