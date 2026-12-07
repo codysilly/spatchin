@@ -4,6 +4,7 @@ const stations = new Set(Object.values(AirportMetadata).map(a => a.icao));
 const path = '/api/live-refresh';
 const origin = 'https://www.spatchin.com';
 const minute = 60_000;
+const cooldown = 10_000;
 const day = 24 * 60 * minute;
 // Shared across all stations and both products. Count attempts, not successes.
 const dailyLimit = 240;
@@ -62,24 +63,43 @@ async function readBounded(response) {
 export function createGate(storage, fetcher = fetch, clock = Date.now) {
   let queue = Promise.resolve();
   const inFlight = new Map();
+  let blockedUntil = 0;
+  function serialize(action) {
+    const pending = queue.then(action);
+    queue = pending.catch(() => {});
+    return pending;
+  }
+  async function backoff(response) {
+    const now = clock();
+    const header = response?.headers.get('Retry-After');
+    const retry = header == null ? NaN : /^\d+$/.test(header.trim()) ? now + Number(header) * 1000 : Date.parse(header);
+    blockedUntil = Math.max(blockedUntil, now + minute, Number.isFinite(retry) ? retry : 0);
+    await serialize(async () => {
+      const saved = await storage.get('blockedUntil');
+      if (saved !== undefined && !Number.isFinite(saved)) throw new Error('Invalid backoff ledger');
+      blockedUntil = Math.max(blockedUntil, saved || 0);
+      await storage.put('blockedUntil', blockedUntil);
+    });
+  }
   async function reserve(key) {
     const now = clock(), stored = await storage.get('attempts');
+    const saved = await storage.get('blockedUntil');
+    if (saved !== undefined && !Number.isFinite(saved)) throw new Error('Invalid backoff ledger');
+    if (now < Math.max(blockedUntil, saved || 0)) return false;
     if (stored !== undefined && (!Array.isArray(stored) || stored.some(a => !a || typeof a.key !== 'string' || !Number.isFinite(a.at) || a.at > now))) {
       throw new Error('Invalid attempt ledger');
     }
     const attempts = (stored || []).filter(a => a.at > now - day);
     if (attempts.length >= dailyLimit ||
         attempts.filter(a => a.at > now - minute).length >= minuteLimit ||
-        attempts.some(a => a.key === key && a.at > now - minute)) return false;
+        attempts.some(a => a.key === key && a.at > now - cooldown)) return false;
     attempts.push({key, at:now});
     await storage.put('attempts', attempts);
     return true;
   }
   async function retrieve(product, station, key) {
     try {
-      const reservation = queue.then(() => reserve(key));
-      queue = reservation.catch(() => {});
-      if (!await reservation) return {status:429, data:{error:'cooldown'}};
+      if (!await serialize(() => reserve(key))) return {status:429, data:{error:'cooldown'}};
       const url = new URL('https://aviationweather.gov/api/data/' + product);
       url.searchParams.set('ids', station);
       url.searchParams.set('format', 'json');
@@ -88,11 +108,18 @@ export function createGate(storage, fetcher = fetch, clock = Date.now) {
         redirect:'error', signal:AbortSignal.timeout(10_000),
       });
       if (response.status === 204) return {status:404,data:{error:'no report'}};
-      if (!response.ok) return {status:502,data:{error:'provider unavailable'}};
+      if (!response.ok) {
+        if (response.status === 429 || response.status >= 500) await backoff(response);
+        return {status:502,data:{error:'provider unavailable'}};
+      }
       const report = selectReport(product, station, await readBounded(response), clock());
       if (!report) return {status:404,data:{error:'no valid report'}};
       return {status:200,data:{product,station,report}};
-    } catch { return {status:502,data:{error:'refresh unavailable'}}; }
+    } catch {
+      // No retry. Fail closed in this instance even if persistent storage fails.
+      try { await backoff(); } catch { /* blockedUntil already set */ }
+      return {status:502,data:{error:'refresh unavailable'}};
+    }
   }
   return async function request(product, station) {
     if (!['metar','taf'].includes(product) || !stations.has(station)) return {status:400,data:{error:'invalid request'}};

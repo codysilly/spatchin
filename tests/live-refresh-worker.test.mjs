@@ -8,7 +8,7 @@ function setup(fetcher) {
   const store = new Map();
   let clock = now;
   const storage = {get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};
-  return {storage,gate:createGate(storage,fetcher,()=>clock),advance:()=>{clock+=60000;}};
+  return {storage,gate:createGate(storage,fetcher,()=>clock),advance:(ms=60000)=>{clock+=ms;}};
 }
 test('selects newest valid station report only',()=>{
   assert.deepEqual(selectReport('metar','KMEM',[{...report,icaoId:'KORD'},{...report,obsTime:report.obsTime-3600},report],now),report);
@@ -32,7 +32,9 @@ test('coalesces concurrent clicks and persists cooldown',async()=>{
   assert.deepEqual(results[0],results[1]);
   assert.equal((await s.gate('metar','KMEM')).status,429);
   assert.equal((await createGate(s.storage,()=>{throw Error('must not fetch')},()=>now)('metar','KMEM')).status,429);
-  s.advance();
+  s.advance(9999);
+  assert.equal((await s.gate('metar','KMEM')).status,429);
+  s.advance(1);
   assert.equal((await s.gate('metar','KMEM')).status,200);
   assert.equal(calls,2);
 });
@@ -51,4 +53,52 @@ test('shared budget limits different station and product requests',async()=>{
   for(const station of ['KMEM','KORD','KLAX','KJFK','KATL']) for(const product of ['metar','taf']) assert.equal((await s.gate(product,station)).status,404);
   assert.equal((await s.gate('metar','KDFW')).status,429);
   assert.equal(calls,10);
+});
+
+test('provider error backoff is shared across products and survives restart',async()=>{
+  let calls=0;
+  const s=setup(async()=>{calls++;return new Response(null,{status:429,headers:{'Retry-After':'120'}});});
+  assert.equal((await s.gate('metar','KMEM')).status,502);
+  s.advance(10000);
+  assert.equal((await s.gate('taf','KORD')).status,429);
+  const restarted=createGate(s.storage,()=>{throw Error('must not fetch')},()=>now+119999);
+  assert.equal((await restarted('metar','KLAX')).status,429);
+  s.advance(110000);
+  assert.equal((await s.gate('taf','KORD')).status,502);
+  assert.equal(calls,2);
+});
+test('network failure pauses both products for at least one minute',async()=>{
+  let calls=0;
+  const s=setup(async()=>{calls++;throw Error('synthetic network failure');});
+  assert.equal((await s.gate('metar','KMEM')).status,502);
+  s.advance(59999);
+  assert.equal((await s.gate('taf','KMEM')).status,429);
+  s.advance(1);
+  assert.equal((await s.gate('taf','KMEM')).status,502);
+  assert.equal(calls,2);
+});
+test('ten-second cooldown does not increase the rolling shared minute limit',async()=>{
+  let calls=0;
+  const s=setup(async()=>{calls++;return new Response(null,{status:204});});
+  for(let i=0;i<5;i++){
+    assert.equal((await s.gate('metar','KMEM')).status,404);
+    assert.equal((await s.gate('taf','KMEM')).status,404);
+    s.advance(10000);
+  }
+  assert.equal((await s.gate('metar','KORD')).status,429);
+  s.advance(10000);
+  assert.equal((await s.gate('metar','KORD')).status,404);
+  assert.equal(calls,11);
+});
+test('rolling daily budget stays at 240 attempts',async()=>{
+  let calls=0;
+  const s=setup(async()=>{calls++;return new Response(null,{status:204});});
+  for(let i=0;i<240;i++){
+    assert.equal((await s.gate('metar','KMEM')).status,404);
+    s.advance();
+  }
+  assert.equal((await s.gate('taf','KMEM')).status,429);
+  assert.equal(calls,240);
+  s.advance(24*60*60000);
+  assert.equal((await s.gate('taf','KMEM')).status,404);
 });
