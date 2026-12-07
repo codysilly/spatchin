@@ -34,7 +34,7 @@ SPA-68 consolidated the original `styles.css` and `dashboard.css` into one struc
 
 These colors are CSS custom properties at the top of `charcoal-dashboard.css`: `--bg`, `--panel`, `--panel2`, `--line`, `--text`, `--muted`, `--blue`, `--amber`, `--green`, `--red` and `--flight-*`.
 
-**Limited exceptions:** the development warning banner uses a brown/gold warning treatment, link hover is lighter cyan (`#8deaff`), interactive selection backgrounds use charcoal shades (`#243034`, `#292c2e`), and SCAN highlight colors can vary by keyword. The approved *airplane logo itself* uses a cyan-to-magenta gradient; the restriction on decorative gradients applies to **component surfaces**, not that mark or the owner-approved page background (SPA-162).
+**Limited exceptions:** the development warning banner uses a brown/gold warning treatment, link hover is lighter cyan (`#8deaff`), interactive selection backgrounds use charcoal shades (`#243034`, `#292c2e`), and SCAN highlight colors can vary by keyword. The approved *airplane logo itself* uses a blue glow behind a white paper plane with black outlines; the restriction on decorative gradients applies to **component surfaces**, not that mark or the owner-approved page background (SPA-162).
 
 ## Typography
 

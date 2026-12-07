@@ -89,6 +89,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
     atisStyles:['.atis-top h3','.atis-meta','.atis-label','.atis-value','.atis-full summary'].map(sel=>({size:prop(sel,'fontSize'),line:prop(sel,'lineHeight'),weight:prop(sel,'fontWeight'),font:prop(sel,'fontFamily')})),
     headerHeight:rect('header').height,
     logoSize:rect('.brand-logo').height,
+    logoPixels:[document.querySelector('.brand-logo').naturalWidth,document.querySelector('.brand-logo').naturalHeight],
     tafSize:document.querySelector('.taf-raw')?parseFloat(prop('.taf-raw','fontSize')):null,
     tafLine:document.querySelector('.taf-raw')?parseFloat(prop('.taf-raw','lineHeight')):null,
     scanLabelColor:prop('.scan-title','color'),
@@ -184,6 +185,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.ok(Math.abs(ui.metarLine/ui.metarSize-1.3)<.01);
   assert.equal(ui.metarSide,width>760?'14px':'12px');
   assert.equal(ui.logoSize,18);
+  assert.deepEqual(ui.logoPixels,[1254,1254],'approved logo must decode at its original dimensions');
   if(width>760)assert.ok(ui.headerHeight>=44&&ui.headerHeight<=60);
   if(ui.tafSize!==null){assert.equal(ui.tafSize,15);assert.ok(Math.abs(ui.tafLine/ui.tafSize-1.3)<.01);}
   assert.equal(ui.scanLabelColor,'rgb(255, 255, 255)');
