@@ -15,9 +15,10 @@ const metarStart = app.search(/^function\s+parseMetar\s*\(\s*m\s*\)\s*\{/m);
 const metarEnd = app.search(/^async\s+function\s+refresh\s*\(\s*\)\s*\{/m);
 assert.ok(from >= 0 && to > from && metarStart > 0 && metarEnd > metarStart);
 // Load the real threshold, rather than injecting the expected value into the test.
-const threshold = app.match(/^const\s+METAR_STALE_MS\s*=\s*(\d+\s*\*\s*\d+\s*\*\s*\d+)\s*;/m);
-assert.ok(threshold, 'METAR staleness threshold declaration');
-const code = threshold[0] + '\n' + app.slice(from, to) + '\n' + app.slice(metarStart, metarEnd);
+const threshold = app.match(/^const METAR_STALE_(?:MINUTES|MS)=[^;]+;/gm);
+assert.equal(threshold?.length, 2, 'METAR staleness threshold declarations');
+const code =
+  threshold.join('\n') + '\n' + app.slice(from, to) + '\n' + app.slice(metarStart, metarEnd);
 const context = vm.createContext({ Date, Number });
 new vm.Script(code, { filename: 'dashboard-flight-categories.js' }).runInContext(context);
 const record = (category, minutesAgo = 0) =>
@@ -50,13 +51,12 @@ test('only the four AWC flight-category values are accepted', () => {
   }
 });
 
-test('METAR becomes stale at 70 minutes, not 65', () => {
-  assert.equal(vm.runInContext('METAR_STALE_MS', context), 70 * 60 * 1000);
-  assert.equal(context.metarState(record('VFR', 65)), 'current');
-  assert.equal(context.metarState(record('VFR', 69)), 'current');
-  assert.equal(context.metarStatus(record('VFR', 69)), '');
-  assert.equal(context.metarState(record('VFR', 70)), 'stale');
-  assert.match(context.metarStatus(record('VFR', 70)), /STALE · 70\+ MIN/);
+test('METAR becomes stale at 65 minutes', () => {
+  assert.equal(vm.runInContext('METAR_STALE_MS', context), 65 * 60 * 1000);
+  assert.equal(context.metarState(record('VFR', 64)), 'current');
+  assert.equal(context.metarStatus(record('VFR', 64)), '');
+  assert.equal(context.metarState(record('VFR', 65)), 'stale');
+  assert.match(context.metarStatus(record('VFR', 65)), /STALE · 65\+ MIN/);
 });
 
 test('stale METAR retains its warning and category-only tooltip', () => {

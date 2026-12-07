@@ -21,7 +21,8 @@ Repository policy and contributor entry points remain at the root: [`README.md`]
 
 ## Infrastructure and governance
 
-- [Shared scheduler implementation](SHARED_SCHEDULERS.md), [ATIS scheduler](CLOUDFLARE_ATIS_SCHEDULER.md), [METAR scheduler](CLOUDFLARE_METAR_SCHEDULER.md), and [TAF scheduler](CLOUDFLARE_TAF_SCHEDULER.md)
+- [METAR collector and publication](CLOUDFLARE_METAR_COLLECTOR.md) and [legacy METAR scheduler](CLOUDFLARE_METAR_SCHEDULER.md)
+- [Shared scheduler implementation](SHARED_SCHEDULERS.md), [ATIS scheduler](CLOUDFLARE_ATIS_SCHEDULER.md), and [TAF scheduler](CLOUDFLARE_TAF_SCHEDULER.md)
 - [System register](SYSTEM_REGISTER.md)
 - [GitHub Pages publication boundary](PUBLICATION_BOUNDARY.md)
 - [Separate data publication investigation](DATA_PUBLICATION_INVESTIGATION.md)

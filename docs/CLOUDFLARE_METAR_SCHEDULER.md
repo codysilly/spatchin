@@ -1,5 +1,7 @@
 # Cloudflare METAR scheduler
 
+The repository retains this legacy scheduler for rollback. Follow the [METAR collector runbook](CLOUDFLARE_METAR_COLLECTOR.md) for live schedules and rollback. Its checked-in Wrangler config deploys without a cron trigger. The original deployment procedure below documents the November 2026 setup.
+
 The common dispatch implementation and preserved independent settings are documented in [SHARED_SCHEDULERS.md](SHARED_SCHEDULERS.md).
 
 The `spatchin-metar-scheduler` Worker replaces only the timing source for the
@@ -73,8 +75,8 @@ Worker version, and deploys it immediately. The second deploys the reviewed
 source and configuration, including the production Cron Trigger. Do not enter
 the token through a command-line argument, file, chat, or unattended job.
 
-After the approved activation, confirm that the deployment summary shows the
-Worker name `spatchin-metar-scheduler` and cron `*/10 * * * *`. Cron Triggers
+During legacy rollback, restore and verify the `*/10 * * * *` cron on
+`spatchin-metar-scheduler` after disabling the replacement. Cron Triggers
 use UTC. Do not add a route or custom domain: this Worker needs only a
 Cron Trigger and outbound HTTPS. It is independent of any other Cloudflare
 Worker, DNS record, storage binding, or Codrasil resource.

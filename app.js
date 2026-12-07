@@ -1,6 +1,6 @@
 'use strict';
 import {currentDiagramMarkup,diagramSearchMarkup} from './airport-diagrams.js';
-// Spatchin v0.9. METARs loaded from GitHub Pages same-origin JSON. Not for operational dispatch use.
+// Spatchin v0.9. Not for operational dispatch use.
 // Explicit dependencies keep browser state inside one dashboard instance.
 export function mountDashboard({AirportCatalog,AirportMetadata,NotamReader,NotamSnapshots,preview,enableForecast=false}={}){
 const SPATCHIN_SYNTHETIC_PREVIEW=preview;
@@ -51,7 +51,8 @@ let tafData=null,tafFeedError=false,tafLoading=false;
 // Native module dependencies are absent in the synthetic previews.
 let forecastReader,forecastTimeline;
 const initial=['MEM'];let airports=initial.slice();const metars={};let lastFetch=null,loading=false,metarFeedError=false;
-const METAR_STALE_MS=70*60*1000;
+const METAR_STALE_MINUTES=65;
+const METAR_STALE_MS=METAR_STALE_MINUTES*60*1000;
 const AIRPORT_STORAGE_KEY='spatchin-airports';
 // Airport preference normalization and order changes without storage or DOM access.
 const AirportOrder=(()=>{
@@ -422,7 +423,7 @@ function metarState(m){
 function metarStatus(m){
  const state=metarState(m);
  if(state==='unavailable')return '<span class="metar-status metar-unavailable">METAR UNAVAILABLE</span>';
- if(state==='stale')return '<span class="metar-status metar-stale">METAR STALE · 70+ MIN</span>';
+ if(state==='stale')return '<span class="metar-status metar-stale">METAR STALE · '+METAR_STALE_MINUTES+'+ MIN</span>';
  return '';
 }
 
@@ -765,17 +766,33 @@ function attachAirportReordering(){
 const catalogOptions=document.getElementById('airport-options');if(catalogOptions)catalogOptions.innerHTML=approvedCatalog.map(c=>`<option value="${c}">${esc(airportInfo[c]?.name||'Airport metadata unverified')}</option>`).join('');
 function save(){try{localStorage.setItem(AIRPORT_STORAGE_KEY,JSON.stringify(airports));}catch{}}
 function parseMetar(m){const speed=m.wspd===null||m.wspd===undefined?NaN:Number(m.wspd),direction=m.wdir===null||m.wdir===undefined||m.wdir==='VRB'?null:Number(m.wdir),gust=m.wgst===null||m.wgst===undefined?null:Number(m.wgst);return {wind:Number.isFinite(speed)?{speed,direction:Number.isFinite(direction)?direction:null,gust:Number.isFinite(gust)?gust:null}:null,observed:typeof m.obsTime==='number'?new Date(m.obsTime*1000).toISOString():(m.obsTime||m.reportTime||null),raw:m.rawOb||'',flightCategory:flightCategories.includes(m.fltCat)?m.fltCat:null,error:null};}
+async function loadMetarSnapshot(url,options){
+ const response=await fetch(url,{cache:'no-store',...options});
+ if(!response.ok)throw new Error(`HTTP ${response.status}`);
+ return response.json();
+}
 async function refresh(){
  if(loading)return;
  loading=true;
  const targets=airports.filter(c=>airportInfo[c]);
  if(!targets.length){loading=false;render();return;}
+ const cloudflare=globalThis.location?.origin==='https://www.spatchin.com';
  try{
-  const response=await fetch(`./data/metars.json?t=${Date.now()}`,{cache:'no-store'});
-  if(!response.ok)throw new Error(`HTTP ${response.status}`);
-  const data=await response.json();
-  lastFetch=PublishedSnapshots.metars(data,targets,metars,lastFetch,icao,parseMetar,Date.now);
-  metarFeedError=false;
+  let fallback=false;
+  if(cloudflare){
+   try{
+    const data=await loadMetarSnapshot('https://metar.spatchin.com/data/metars.json',
+     {credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)});
+    if(!Array.isArray(data?.metars)||data.metars.length!==approvedCatalog.length||
+       new Set(data.metars.map(m=>m?.icaoId)).size!==approvedCatalog.length)throw new Error('Incomplete METAR snapshot');
+    lastFetch=PublishedSnapshots.metars(data,targets,metars,lastFetch,icao,parseMetar,Date.now);
+    metarFeedError=false;
+    return;
+   }catch(e){fallback=true;console.error('Spatchin Cloudflare METAR retrieval:',e);}
+  }
+  const data=await loadMetarSnapshot(`./data/metars.json?t=${Date.now()}`);
+  lastFetch=PublishedSnapshots.metars(data,targets,metars,lastFetch,icao,parseMetar,Date.now,fallback);
+  metarFeedError=fallback;
  }catch(e){
   metarFeedError=true;
   for(const code of targets){if(!metars[code])metars[code]={error:'Published METAR feed unavailable',wind:null};}
@@ -785,7 +802,7 @@ async function refresh(){
 document.getElementById('add-form').addEventListener('submit',e=>{e.preventDefault();const f=document.getElementById('iata'),code=f.value.trim().toUpperCase();if(!approvedCatalog.includes(code)){alert('Choose an IATA code from the approved C070 catalog.');return;}if(airports.includes(code)){alert(code+' is already displayed.');return;}if(airports.length>=30){alert('Maximum 30 airports.');return;}airports.push(code);rememberCardState(code,false);save();render();f.value='';refresh();});
 // Published snapshot validation and selection; no fetch, DOM, or application state.
 const PublishedSnapshots=(()=>{
- function metars(data,targets,records,previousFetch,stationFor,parse,clock){
+ function metars(data,targets,records,previousFetch,stationFor,parse,clock,preferRetained=false){
   if(!Array.isArray(data.metars))throw new Error('Unexpected METAR response');
   const updated=Date.parse(data.updated_utc||'');
   if(!Number.isFinite(updated)||updated>clock()+5*60*1000)throw new Error('Invalid METAR retrieval timestamp');
@@ -798,7 +815,8 @@ const PublishedSnapshots=(()=>{
    const parsed=parse(m);
    if(!parsed.wind||!Number.isFinite(Date.parse(parsed.observed||'')))continue;
    const previous=records[code];
-   if(!previous?.observed || Date.parse(parsed.observed)>=Date.parse(previous.observed))records[code]=parsed;
+   if(!previous?.observed || Date.parse(parsed.observed)>Date.parse(previous.observed) ||
+      (!preferRetained&&Date.parse(parsed.observed)===Date.parse(previous.observed)))records[code]=parsed;
    found.add(code);
   }
   for(const code of targets){if(!found.has(code)&&!records[code])records[code]={error:'No valid METAR returned',wind:null};}

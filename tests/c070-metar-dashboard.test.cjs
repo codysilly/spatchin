@@ -12,15 +12,24 @@ const now=Date.parse('2026-11-24T15:11:00Z');
 class FixedDate extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
 const report=(icao,age=10)=>({icaoId:icao,obsTime:(now-age*60000)/1000,wdir:180,wspd:12,fltCat:'VFR',rawOb:icao+' SYNTHETIC OFFLINE METAR'});
 const snapshot=metars=>({updated_utc:new Date(now).toISOString(),metars});
-async function load(selected,initial){
+async function load(selected,initial,cloudflare){
  let payload=initial,requests=[],alerts=[],stored=new Map(),elements=new Map();
  if(selected!==undefined)stored.set('spatchin-airports',JSON.stringify(selected));
  const context=vm.createContext({
   testTafReader:require('../taf-reader.js').TafReader,
+  AbortSignal,location:cloudflare?{origin:'https://www.spatchin.com'}:undefined,
   Date:FixedDate,console:{error(){},info(){}},alert:msg=>alerts.push(msg),setInterval(){},
   document:{getElementById(id){if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',value:'',addEventListener(event,fn){this[event]=fn;}});return elements.get(id);},querySelectorAll:()=>[]},
   localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,val)=>stored.set(key,val)},
-  fetch:async url=>{requests.push(url);assert.match(url,/^\.\/data\//);if(!url.startsWith('./data/metars.json'))return new Promise(()=>{});if(payload instanceof Error)throw payload;return {ok:true,json:async()=>payload};}
+  fetch:async url=>{
+   requests.push(url);
+   if(url==='https://metar.spatchin.com/data/metars.json'){
+    if(cloudflare.data instanceof Error)throw cloudflare.data;
+    return {ok:true,json:async()=>cloudflare.data};
+   }
+   assert.match(url,/^\.\/data\//);if(!url.startsWith('./data/metars.json'))return new Promise(()=>{});
+   if(payload instanceof Error)throw payload;return {ok:true,json:async()=>payload};
+  }
  });
  const {run}=mountInVM(context,[['airport-catalog.js',['AirportCatalog','AirportMetadata']]]);
  await new Promise(resolve=>setImmediate(resolve));
@@ -54,13 +63,29 @@ test('all 130 stations render in batches of at most 30 using the same shared sna
   assert.equal(app.requests.filter(x=>x.includes('metars.json')).length,1);
  }
 });
-test('METAR staleness begins at the 70-minute boundary',async()=>{
- const current=await load(['MEM'],snapshot([report('KMEM',69)]));
+test('METAR staleness begins at the 65-minute boundary',async()=>{
+ const current=await load(['MEM'],snapshot([report('KMEM',64)]));
  assert.equal(current.state('MEM'),'current');
  assert.doesNotMatch(current.html(),/METAR CURRENT|metar-current/);
- const stale=await load(['MEM'],snapshot([report('KMEM',70)]));
+ const stale=await load(['MEM'],snapshot([report('KMEM',65)]));
  assert.equal(stale.state('MEM'),'stale');
- assert.match(stale.html(),/METAR STALE · 70\+ MIN/);
+ assert.match(stale.html(),/METAR STALE · 65\+ MIN/);
+});
+
+test('production prefers Cloudflare and keeps newer and equal-time corrected reports on fallback',async()=>{
+ const all=registry.map(a=>report(a.icao));
+ const mem=all.find(a=>a.icaoId==='KMEM');
+ mem.rawOb='KMEM SYNTHETIC CORRECTED';
+ const cloudflare={data:snapshot(all)};
+ const app=await load(['MEM'],snapshot([report('KMEM',15)]),cloudflare);
+ assert.equal(app.data('MEM').raw,mem.rawOb);
+ assert.equal(app.requests.some(url=>url.startsWith('./data/metars.json')),false);
+ cloudflare.data=new Error('Cloudflare unavailable');
+ await app.refresh(snapshot([report('KMEM')]));
+ assert.equal(app.data('MEM').raw,mem.rawOb);
+ assert.match(app.html(),/retained observation/i);
+ await app.refresh(snapshot([report('KMEM',5)]));
+ assert.equal(app.data('MEM').raw,report('KMEM').rawOb);
 });
 
 test('partial, older, stale, malformed and failed snapshots preserve truthful display',async()=>{

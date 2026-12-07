@@ -1,5 +1,7 @@
 # Exception-only METAR incident watchdog
 
+The [Cloudflare collector runbook](CLOUDFLARE_METAR_COLLECTOR.md) describes the current monitor. It runs independently in GitHub Actions, uses the existing Better Stack heartbeat, and monitors the Cloudflare dashboard feed. The original GitHub collector watchdog below remains available with the legacy scheduler for rollback. Keep the read-only Spatchin METAR validation task unchanged.
+
 Spatchin's Cloudflare Worker (spatchin-metar-scheduler) invokes the existing GitHub Actions Update METAR Data workflow via workflow_dispatch every ten minutes. The collector stays unchanged. After successful collection and commit/push, GitHub Actions sends a heartbeat to an independent Better Stack monitor. The heartbeat is **inactive** until the owner configures the repository secret. It therefore detects silence even when Cloudflare or GitHub never starts another workflow.
 
 ## Alert rules
@@ -31,7 +33,6 @@ Only Better Stack's documented HTTPS heartbeat endpoint on incidents.betterstack
 - Confirm at least three successful Cloudflare-triggered workflow_dispatch runs and corresponding success heartbeats in Better Stack.
 - Verify a controlled, synthetic failure test on the **Better Stack monitor** delivers the intended email, then restore a healthy heartbeat. Do not trigger a new AWC collection to test alert delivery.
 - Confirm the two-check stale threshold, publication lag detection, and secret redaction tests pass. Keep GitHub's Cloudflare scheduler and collector active.
-- Once notification delivery has been verified, disable the existing ChatGPT task **Spatchin METAR validation** (ID 6afde6bf48848191841a30b5e53443ab) to free its slot.
 
 The first heartbeat moves a newly created Better Stack monitor from Pending into active monitoring. A created monitor with no successful initial ping is **not yet** proof of an operational alert path.
 

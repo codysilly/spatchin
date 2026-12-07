@@ -105,7 +105,7 @@ time, publication time, and heading source; selecting the observation returns
 to METAR-only runway values. Forecast selection lasts for the current browser
 session and is preserved during routine rerenders, but is not saved between
 visits. Other C070 airports do not get guessed ICAO mappings or forecast data.
-Existing METAR calculations/70-minute freshness and ATIS extraction remain.
+METAR calculations and ATIS extraction remain. The current METAR freshness threshold is 65 minutes from the original observation time.
 
 ## TAF collection (SPA-74)
 

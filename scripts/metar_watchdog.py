@@ -18,6 +18,7 @@ from pathlib import Path
 SNAPSHOT = Path("data/metars.json")
 STATE = Path(".github/metar-watchdog-state.json")
 SITE_URL = "https://www.spatchin.com/data/metars.json"
+CLOUDFLARE_URL = "https://metar.spatchin.com/data/metars.json"
 HEARTBEAT_ENV = "SPATCHIN_METAR_HEARTBEAT_URL"
 STALE_MINUTES = 90
 SITE_LAG_MINUTES = 20
@@ -155,13 +156,48 @@ def notify(snapshot_path=SNAPSHOT, state_path=STATE, *, now=None, fetcher=urllib
         return False
 
 
+def cloudflare_notify(*, now=None, fetcher=None, sender=None):
+    """Check scheduled success and availability through the production dashboard feed."""
+    secret_url = os.environ.get(HEARTBEAT_ENV)
+    if not secret_url:
+        print("METAR watchdog: external heartbeat not configured", file=sys.stderr)
+        return False
+    now = now or datetime.now(timezone.utc)
+    fetcher = fetcher or urllib.request.build_opener(NoRedirect()).open
+    request = urllib.request.Request(
+        CLOUDFLARE_URL,
+        headers={"Origin": "https://www.spatchin.com", "User-Agent": "SpatchinMETARWatchdog/0.9"},
+    )
+    try:
+        with fetcher(request, timeout=8) as response:
+            if response.headers.get("Access-Control-Allow-Origin") != request.get_header("Origin"):
+                raise ValueError("METAR feed CORS mismatch")
+            success = utc_time(response.headers.get("X-Spatchin-Metar-Last-Success"))
+            streak = int(response.headers.get("X-Spatchin-Metar-Stale-Streak", ""))
+            body = response.read(750_001)
+        if len(body) > 750_000 or streak not in (0, 1, 2) or success > now + timedelta(minutes=5):
+            raise ValueError("Invalid Cloudflare METAR status")
+        snapshot = json.loads(body)
+        stale, total = count_stale(snapshot, now)
+        if total != 130 or len({row["icaoId"] for row in snapshot["metars"]}) != 130:
+            raise ValueError("Incomplete Cloudflare METAR catalog")
+        late = now - success > timedelta(minutes=12)
+        print(f"METAR Cloudflare: last_success={success.isoformat()}; stale={stale}/{total}; streak={streak}; late={late}")
+        return send_heartbeat(secret_url, fail=late or streak == 2, sender=sender)
+    except (OSError, ValueError, TypeError, KeyError):
+        print("METAR watchdog: Cloudflare feed or heartbeat unverified", file=sys.stderr)
+        return False
+
+
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("evaluate", "notify"):
-        raise SystemExit("Usage: metar_watchdog.py evaluate|notify")
+    if len(sys.argv) != 2 or sys.argv[1] not in ("evaluate", "notify", "cloudflare-notify"):
+        raise SystemExit("Usage: metar_watchdog.py evaluate|notify|cloudflare-notify")
     if sys.argv[1] == "evaluate":
         evaluate()
-    else:
+    elif sys.argv[1] == "notify":
         notify()
+    elif not cloudflare_notify():
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
