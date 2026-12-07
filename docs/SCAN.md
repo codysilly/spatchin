@@ -1,8 +1,8 @@
 # SCAN — Global Search & Highlight
 
 SCAN adds a compact global search toolbar to the Spatchin dashboard (currently
-branded Spatchin v0.9). Enter comma-separated literal keywords. Each term has a
-persistent color; searches ignore case unless **Case sensitive** is checked.
+branded Spatchin v0.9). Enter comma-separated literal keywords. Searches ignore
+case unless **Case sensitive** is checked.
 **Highlight** disables highlighting without clearing saved terms. **Next** and
 **Previous** wrap through matches in document order. Enter and Shift+Enter in
 the search field also navigate. Navigation scrolls to the match and opens its
@@ -23,7 +23,20 @@ survives toggling within the page; it resets on page refresh.
 Preferences and assigned colors use the localStorage key `spatchin-scan-v1`,
 independently of airport preferences under `spatchin-airports`. If storage is
 unavailable or corrupt, SCAN continues with session defaults. No external requests
-or services are involved. Expand Colors to change text and background colors independently for each palette slot. Changes apply to matches and keyword chips immediately and are saved locally. Reset colors restores the original palette without clearing search terms.
+or services are involved. Expand **Colors** to configure 20 Marks. SCAN assigns
+Marks to the first 20 distinct keywords in input order, then shows any unused
+Marks. Additional keywords remain searchable and use black text on a red
+background, the default for all Marks.
+
+Text and background colors can be changed independently. Changes apply immediately
+to matches and keyword chips and are saved locally. When keywords are edited,
+colors follow terms that retain a Mark. An unused Mark can be configured in
+advance for a keyword added at that position. **Reset colors** restores black
+text (#000000) on red (#FF0000) for all 20 Marks and keeps the keywords.
+
+SCAN migrates existing settings automatically. It preserves search preferences and
+custom color values for current keywords within the first 20. The old automatic
+palette and historical color assignments are removed.
 
 ## Airport preference migration
 
