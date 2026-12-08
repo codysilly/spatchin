@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-08T13:10:47.866778Z",
+  "updated_utc": "2026-12-08T13:20:47.283911Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -402,25 +402,33 @@
     },
     {
       "icaoId": "KBOI",
-      "receiptTime": "2026-12-08T12:56:25.160Z",
-      "obsTime": 1796734380,
-      "reportTime": "2026-12-08T13:00:00.000Z",
+      "receiptTime": "2026-12-08T13:12:04.036Z",
+      "obsTime": 1796735280,
+      "reportTime": "2026-12-08T13:08:00.000Z",
       "temp": -2.2,
-      "dewp": -3.3,
+      "dewp": -2.8,
       "wdir": 170,
       "wspd": 5,
       "visib": "10+",
       "altim": 1031.9,
-      "slp": 1034.3,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KBOI 081253Z 17005KT 10SM CLR M02/M03 A3047 RMK AO2 SLP343 T10221033",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBOI 081308Z 17005KT 10SM FEW005 SCT120 M02/M03 A3047 RMK AO2 T10221028",
       "lat": 43.567,
       "lon": -116.2406,
       "elev": 860,
       "name": "Boise Arpt, ID, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "SCT",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 500
+        },
+        {
+          "cover": "SCT",
+          "base": 12000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -1209,28 +1217,27 @@
     },
     {
       "icaoId": "KGEG",
-      "receiptTime": "2026-12-08T12:56:23.291Z",
-      "obsTime": 1796734380,
-      "reportTime": "2026-12-08T13:00:00.000Z",
+      "receiptTime": "2026-12-08T13:10:09.722Z",
+      "obsTime": 1796735220,
+      "reportTime": "2026-12-08T13:07:00.000Z",
       "temp": 2.8,
       "dewp": 0.6,
       "wdir": 180,
       "wspd": 8,
       "visib": "10+",
       "altim": 1022.4,
-      "slp": 1024.2,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KGEG 081253Z 18008KT 10SM BKN015 03/01 A3019 RMK AO2 SLP242 T00280006",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGEG 081307Z 18008KT 10SM OVC013 03/01 A3019 RMK AO2 T00280006",
       "lat": 47.6217,
       "lon": -117.528,
       "elev": 718,
       "name": "Spokane Intl, WA, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 1500
+          "cover": "OVC",
+          "base": 1300
         }
       ],
       "fltCat": "MVFR"
@@ -2224,18 +2231,18 @@
     },
     {
       "icaoId": "KNQA",
-      "receiptTime": "2026-12-08T12:58:15.237Z",
-      "obsTime": 1796734500,
-      "reportTime": "2026-12-08T13:00:00.000Z",
+      "receiptTime": "2026-12-08T13:18:19.885Z",
+      "obsTime": 1796735700,
+      "reportTime": "2026-12-08T13:15:00.000Z",
       "temp": -2,
       "dewp": -2,
       "wdir": 0,
       "wspd": 0,
-      "visib": "10+",
+      "visib": 7,
       "altim": 1025.1,
       "qcField": 6,
       "metarType": "METAR",
-      "rawOb": "METAR KNQA 081255Z AUTO 00000KT 10SM CLR M02/M02 A3027 RMK A01",
+      "rawOb": "METAR KNQA 081315Z AUTO 00000KT 7SM CLR M02/M02 A3027 RMK A01",
       "lat": 35.3619,
       "lon": -89.8612,
       "elev": 90,
