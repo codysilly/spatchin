@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-08T16:01:05.202744Z",
+  "updated_utc": "2026-12-08T16:10:51.982969Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -604,7 +604,7 @@
     },
     {
       "icaoId": "KCAE",
-      "receiptTime": "2026-12-08T15:58:37.514Z",
+      "receiptTime": "2026-12-08T16:00:28.518Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 12.8,
@@ -655,7 +655,7 @@
     },
     {
       "icaoId": "KCHS",
-      "receiptTime": "2026-12-08T15:59:09.220Z",
+      "receiptTime": "2026-12-08T16:00:28.618Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 15,
@@ -859,7 +859,7 @@
     },
     {
       "icaoId": "KDAY",
-      "receiptTime": "2026-12-08T15:59:07.462Z",
+      "receiptTime": "2026-12-08T16:02:07.106Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 2.8,
@@ -869,15 +869,20 @@
       "visib": "10+",
       "altim": 1025.1,
       "slp": 1025.8,
-      "qcField": 4,
+      "qcField": 5,
       "metarType": "METAR",
-      "rawOb": "METAR KDAY 081556Z 22010KT 10SM CLR 03/M01 A3027 RMK AO2 SLP258 T00281011",
+      "rawOb": "METAR KDAY 081556Z COR 22010KT 10SM FEW250 03/M01 A3027 RMK AO2 SLP258 T00281011",
       "lat": 39.9064,
       "lon": -84.2185,
       "elev": 303,
       "name": "Dayton/Cox Intl, OH, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "FEW",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 25000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -1208,7 +1213,7 @@
     },
     {
       "icaoId": "KFSD",
-      "receiptTime": "2026-12-08T15:59:08.267Z",
+      "receiptTime": "2026-12-08T16:00:28.835Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 0.6,
@@ -1693,29 +1698,35 @@
     },
     {
       "icaoId": "KJAX",
-      "receiptTime": "2026-12-08T15:58:37.833Z",
+      "receiptTime": "2026-12-08T16:02:08.725Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 20,
       "dewp": 15.6,
       "wdir": 40,
       "wspd": 9,
+      "visib": "10+",
       "altim": 1021.4,
       "slp": 1021.3,
-      "qcField": 12,
+      "qcField": 13,
       "metarType": "METAR",
-      "rawOb": "METAR KJAX 081556Z 04009KT FEW018 20/16 A3016 RMK AO2 SLP213 T02000156 $",
+      "rawOb": "METAR KJAX 081556Z COR 04009KT 10SM SCT018 SCT250 20/16 A3016 RMK AO2 SLP213 T02000156 $",
       "lat": 30.4953,
       "lon": -81.6937,
       "elev": 8,
       "name": "Jacksonville Intl, FL, US",
-      "cover": "FEW",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "FEW",
+          "cover": "SCT",
           "base": 1800
+        },
+        {
+          "cover": "SCT",
+          "base": 25000
         }
-      ]
+      ],
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KJFK",
@@ -1747,7 +1758,7 @@
     },
     {
       "icaoId": "KLAS",
-      "receiptTime": "2026-12-08T15:59:07.727Z",
+      "receiptTime": "2026-12-08T16:00:31.443Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 8.3,
@@ -1830,7 +1841,7 @@
     },
     {
       "icaoId": "KLCK",
-      "receiptTime": "2026-12-08T16:00:06.012Z",
+      "receiptTime": "2026-12-08T16:00:31.540Z",
       "obsTime": 1796745300,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 3.3,
@@ -2022,7 +2033,7 @@
     },
     {
       "icaoId": "KMDT",
-      "receiptTime": "2026-12-08T15:59:08.008Z",
+      "receiptTime": "2026-12-08T16:00:32.329Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 6.1,
@@ -3077,7 +3088,7 @@
     },
     {
       "icaoId": "KSFO",
-      "receiptTime": "2026-12-08T15:59:05.444Z",
+      "receiptTime": "2026-12-08T16:00:29.367Z",
       "obsTime": 1796745360,
       "reportTime": "2026-12-08T16:00:00.000Z",
       "temp": 8.3,
@@ -3187,33 +3198,28 @@
     },
     {
       "icaoId": "KSKA",
-      "receiptTime": "2026-12-08T15:27:35.597Z",
-      "obsTime": 1796742900,
-      "reportTime": "2026-12-08T15:15:00.000Z",
-      "temp": 4,
-      "dewp": 2,
-      "wdir": 200,
-      "wspd": 17,
-      "wgst": 21,
+      "receiptTime": "2026-12-08T16:08:02.602Z",
+      "obsTime": 1796745300,
+      "reportTime": "2026-12-08T16:00:00.000Z",
+      "temp": 3.5,
+      "dewp": 1.2,
+      "wdir": 210,
+      "wspd": 15,
       "visib": "10+",
-      "altim": 1020.7,
-      "slp": 1022.5,
-      "qcField": 14,
-      "metarType": "SPECI",
-      "rawOb": "SPECI KSKA 081515Z AUTO 20017G21KT 10SM SCT013 BKN045 04/02 A3014 RMK AO2 SLP225 $",
+      "altim": 1020.4,
+      "slp": 1022,
+      "qcField": 12,
+      "metarType": "METAR",
+      "rawOb": "METAR KSKA 081555Z 21015KT 10SM FEW014 04/01 A3013 RMK AO2A SLP220 T00350012 $",
       "lat": 47.612,
       "lon": -117.679,
       "elev": 754,
       "name": "Spokane/Fairchild AFB, WA, US",
-      "cover": "BKN",
+      "cover": "FEW",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 1300
-        },
-        {
-          "cover": "BKN",
-          "base": 4500
+          "cover": "FEW",
+          "base": 1400
         }
       ],
       "fltCat": "VFR"
