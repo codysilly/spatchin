@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-08T17:10:46.680451Z",
+  "updated_utc": "2026-12-08T17:20:48.174043Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2464,22 +2464,20 @@
     },
     {
       "icaoId": "KPAE",
-      "receiptTime": "2026-12-08T16:56:29.078Z",
-      "obsTime": 1796748780,
-      "reportTime": "2026-12-08T17:00:00.000Z",
-      "temp": 10.6,
+      "receiptTime": "2026-12-08T17:12:03.832Z",
+      "obsTime": 1796749680,
+      "reportTime": "2026-12-08T17:08:00.000Z",
+      "temp": 10,
       "dewp": 8.9,
       "wdir": 180,
-      "wspd": 19,
-      "wgst": 26,
-      "visib": "10+",
+      "wspd": 21,
+      "wgst": 30,
+      "visib": 7,
       "altim": 1018,
-      "slp": 1018.1,
       "qcField": 6,
-      "wxString": "-RA",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KPAE 081653Z AUTO 18019G26KT 10SM -RA OVC009 11/09 A3006 RMK AO2 PK WND 17027/1637 RAB53 SLP181 P0000 T01060089",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KPAE 081708Z AUTO 18021G30KT 7SM BKN010 OVC020 10/09 A3006 RMK AO2 PK WND 19031/1654 RAE03 P0000 T01000089",
       "lat": 47.9232,
       "lon": -122.2831,
       "elev": 166,
@@ -2487,11 +2485,15 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "BKN",
+          "base": 1000
+        },
+        {
           "cover": "OVC",
-          "base": 900
+          "base": 2000
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KPDX",
