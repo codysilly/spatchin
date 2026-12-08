@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-08T21:21:00.660621Z",
+  "updated_utc": "2026-12-08T21:30:47.229104Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -990,7 +990,7 @@
     },
     {
       "icaoId": "KDJT",
-      "receiptTime": "2026-12-08T20:56:25.403Z",
+      "receiptTime": "2026-12-08T21:24:04.887Z",
       "obsTime": 1796763180,
       "reportTime": "2026-12-08T21:00:00.000Z",
       "temp": 27.2,
@@ -1000,16 +1000,25 @@
       "visib": "10+",
       "altim": 1018,
       "slp": 1017.8,
-      "qcField": 12,
+      "qcField": 13,
       "presTend": -0.8,
       "metarType": "METAR",
-      "rawOb": "METAR KDJT 082053Z 11008KT 10SM CLR 27/22 A3006 RMK AO2 SLP178 T02720222 55008 $",
+      "rawOb": "METAR KDJT 082053Z COR 11008KT 10SM FEW030 FEW250 27/22 A3006 RMK AO2 SLP178 T02720222 55008 $",
       "lat": 26.6851,
       "lon": -80.0992,
       "elev": 4,
       "name": "Trump Intl, FL, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "FEW",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 3000
+        },
+        {
+          "cover": "FEW",
+          "base": 25000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -1178,33 +1187,31 @@
     },
     {
       "icaoId": "KFAT",
-      "receiptTime": "2026-12-08T20:56:30.545Z",
-      "obsTime": 1796763180,
-      "reportTime": "2026-12-08T21:00:00.000Z",
-      "temp": 7.8,
+      "receiptTime": "2026-12-08T21:29:11.459Z",
+      "obsTime": 1796765160,
+      "reportTime": "2026-12-08T21:26:00.000Z",
+      "temp": 8.3,
       "dewp": 3.9,
       "wdir": 0,
       "wspd": 0,
       "visib": 6,
-      "altim": 1030.2,
-      "slp": 1030.2,
+      "altim": 1029.9,
       "qcField": 12,
       "wxString": "HZ",
-      "presTend": -1.2,
-      "metarType": "METAR",
-      "rawOb": "METAR KFAT 082053Z 00000KT 6SM HZ BKN015 08/04 A3042 RMK AO2 SLP302 T00780039 58012 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KFAT 082126Z 00000KT 6SM HZ SCT016 08/04 A3041 RMK AO2 T00830039 $",
       "lat": 36.78,
       "lon": -119.7202,
       "elev": 102,
       "name": "Fresno/Yosemite Intl, CA, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 1500
+          "cover": "SCT",
+          "base": 1600
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KFLL",
