@@ -133,7 +133,7 @@ test('TAF change groups start on indented lines without changing any tokens', ()
     'TAF KMEM 250244Z 2503/2606 02009KT P6SM BKN040 PROB30 2511/2515 6SM -SHRA SCT025 OVC035 FM251600 36011KT 4SM -RA BR BKN009 OVC015 FM260500 35008KT P6SM OVC015';
   const formatted = [
     'TAF KMEM 250244Z 2503/2606 02009KT P6SM BKN040',
-    '  PROB30 2511/2515 6SM -SHRA SCT025 OVC035',
+    '    PROB30 2511/2515 6SM -SHRA SCT025 OVC035',
     '  FM251600 36011KT 4SM -RA BR BKN009 OVC015',
     '  FM260500 35008KT P6SM OVC015',
   ].join('\n');
@@ -152,7 +152,8 @@ test('TAF change groups start on indented lines without changing any tokens', ()
         '<pre class="taf-raw" data-scan-flow>' + formatted.replace('TAF KMEM', 'TAF') + '</pre>',
       ),
   );
-  assert.equal((html.match(/class="taf-group taf-change"/g) || []).length, 3);
+  assert.equal((html.match(/class="taf-group taf-change"/g) || []).length, 2);
+  assert.equal((html.match(/class="taf-group taf-change taf-conditional"/g) || []).length, 1);
   assert.equal((html.match(/class="taf-group"/g) || []).length, 1);
   assert.ok(!html.includes('TAF KMEM 250244Z 2503/2606 02009KT P6SM BKN040 PROB30'));
 });
@@ -163,13 +164,21 @@ test('BECMG, BCMG, TEMPO, and PROB groups break at token boundaries', () => {
     TafReader.formatRaw(raw),
     [
       'TAF KORD 250000Z 2500/2606 18010KT P6SM SKC',
-      '  BECMG 2502/2504 22012KT',
-      '  TEMPO 2505/2508 3SM -RA',
-      '  PROB40 2509/2512 1SM TSRA',
+      '    BECMG 2502/2504 22012KT',
+      '    TEMPO 2505/2508 3SM -RA',
+      '    PROB40 2509/2512 1SM TSRA',
       '  FM251200 27015KT',
-      '  BCMG 2514/2516 30007KT',
+      '    BCMG 2514/2516 30007KT',
     ].join('\n'),
   );
+  const html = TafReader.render({
+    code: 'ORD',
+    station: 'KORD',
+    report: report({ icaoId: 'KORD', rawTAF: raw }),
+    now: NOW,
+  });
+  assert.equal((html.match(/class="taf-group taf-change taf-conditional"/g) || []).length, 4);
+  assert.equal((html.match(/class="taf-group taf-change"/g) || []).length, 1);
 });
 test('combined PROB30 TEMPO remains one forecast group', () => {
   const raw = 'TAF KMEM 250000Z 2500/2606 18005KT PROB30 TEMPO 2503/2507 2SM TSRA FM250800 27011KT';
@@ -177,7 +186,7 @@ test('combined PROB30 TEMPO remains one forecast group', () => {
     TafReader.formatRaw(raw),
     [
       'TAF KMEM 250000Z 2500/2606 18005KT',
-      '  PROB30 TEMPO 2503/2507 2SM TSRA',
+      '    PROB30 TEMPO 2503/2507 2SM TSRA',
       '  FM250800 27011KT',
     ].join('\n'),
   );
