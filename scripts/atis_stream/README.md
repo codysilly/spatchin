@@ -6,7 +6,7 @@
 
 - Fetched main at `2ce65a17532da77bbfe9b02db8b3954c0ed2ead1`. Changes since the audit pin `034cb5d4739a02e7d254eaca15bfe9716ddfe84c` were limited to existing ATIS, METAR, NOTAM and TAF data snapshots.
 - [SPA-69](https://linear.app/codesilly/issue/SPA-69/verify-hourly-atis-scheduler-and-supervised-github-cron-cutover) records a ten-minute Cloudflare dispatch and retirement of GitHub cron fallback. The pinned workflow is dispatch-only, and the collector makes one logical `/stations` and one `/all` request per ordinary cycle. Nominal cadence implies 144 cycles and 288 logical requests per 24 hours. Existing GitHub run records show 13 consecutive successful dispatches at approximately ten-minute intervals from 01:00:48Z through 03:00:48Z on December 8, including two inspected retrieval and commit steps. These records establish the sampled GitHub cadence, while the initiating Cloudflare configuration and account-wide request totals remain unverified. [First sampled run](https://github.com/codysilly/spatchin/actions/runs/47958861409) · [Last sampled run](https://github.com/codysilly/spatchin/actions/runs/47975393715)
-- The new engine loads the approved C070 registry and shares the current per-airport/report-type retention and 45-minute source freshness policy. The production collector and browser reader run through their existing entry points.
+- The new engine loads the approved C070 registry and retains reports per airport and report type. It applies the existing 45-minute freshness threshold to source time and last-good receipt time separately. The production collector and browser reader run through their existing entry points.
 
 ## Running the offline checks
 

@@ -115,9 +115,9 @@ class EngineTests(unittest.TestCase):
             same_time = dict(first, updatedAt="2026-12-06T18:00:00.0000001-06:00")
             self.assertEqual(store.apply_event(event(first), NOW), "stored")
             self.assertEqual(store.apply_event(event(same_time), NOW), "duplicate")
-            self.assertEqual(store.apply_event(event(newest), NOW), "stored")
-            self.assertEqual(store.apply_event(event(other), NOW), "stored")
-            self.assertEqual(store.apply_event(event(combined), NOW), "stored")
+            self.assertEqual(store.apply_event(event(newest), NOW + 2), "stored")
+            self.assertEqual(store.apply_event(event(other), NOW + 2), "stored")
+            self.assertEqual(store.apply_event(event(combined), NOW + 2), "stored")
             self.assertEqual(store.apply_event(event(first), NOW), "stale-replay")
             conflict = report(2, text="synthetic conflicting")
             self.assertEqual(store.apply_event(event(conflict), NOW), "conflict")
@@ -126,13 +126,27 @@ class EngineTests(unittest.TestCase):
             store.apply_event(Event(str(NOW + 3), b"bad"), NOW)
             current = store.latest(NOW + 45 * MINUTE + 2)
             self.assertEqual(
-                current["KMEM", "arr"], {"report": newest, "stale": False, "conflicted": True}
+                current["KMEM", "arr"],
+                {"report": newest, "received_ticks": NOW + 2, "stale": False, "conflicted": True},
             )
             self.assertTrue(current["KMEM", "dep"]["stale"])
             self.assertEqual(current["KORD", "arr"]["report"], other)
             self.assertEqual(current["KMEM", "combined"]["report"], combined)
             self.assertEqual(store.apply_event(event(report(4)), NOW), "stored")
             self.assertFalse(store.latest(NOW)["KMEM", "arr"]["conflicted"])
+
+    def test_source_and_receipt_freshness_are_independent_and_replay_keeps_receipt(self):
+        source = report(4 * MINUTE)
+        with self.new_store() as store:
+            self.bootstrap(store, snapshot=[source, report(-4 * MINUTE, kind="dep")])
+            replay = NOW + 44 * MINUTE
+            self.assertEqual(store.apply_event(event(source), replay), "duplicate")
+            self.assertFalse(store.latest(replay)["KMEM", "arr"]["stale"])
+            self.assertTrue(store.latest(replay)["KMEM", "dep"]["stale"])
+            last = store.latest(NOW + 45 * MINUTE + 1)["KMEM", "arr"]
+            self.assertEqual(last["received_ticks"], NOW)
+            self.assertTrue(last["stale"])
+            self.assertTrue(store.latest(NOW - 2 * MINUTE)["KMEM", "arr"]["stale"])
 
     def test_bad_and_excluded_events_advance_only_trustworthy_high_water_without_retry(self):
         with self.new_store(quarantine_limit=2) as store:

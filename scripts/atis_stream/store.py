@@ -32,7 +32,7 @@ SCHEMA = (
     ) STRICT""",
     """CREATE TABLE reports (
         airport TEXT NOT NULL, kind TEXT NOT NULL, ticks INTEGER NOT NULL,
-        raw TEXT NOT NULL, content TEXT NOT NULL,
+        raw TEXT NOT NULL, content TEXT NOT NULL, received_ticks INTEGER NOT NULL,
         conflicted INTEGER NOT NULL DEFAULT 0 CHECK (conflicted IN (0, 1)),
         PRIMARY KEY (airport, kind)
     ) STRICT""",
@@ -234,7 +234,7 @@ class Store:
             if point.state != "baseline":
                 raise CheckpointIntegrityError("Snapshot requires explicit baseline recovery")
             for report in reports:
-                self._compare(report, origin="snapshot")
+                self._compare(report, now, origin="snapshot")
             # Preserve the committed high-water within the same filter/catalog.
             if point.fingerprint != self.fingerprint:
                 point = Checkpoint(self.fingerprint, uncertainty=point.uncertainty)
@@ -281,7 +281,7 @@ class Store:
                 self._quarantine("stream", event.event_id, reason, event.data)
                 disposition = "rejected"
             else:
-                disposition = self._compare(report, origin="stream", event_id=event.event_id)
+                disposition = self._compare(report, now, origin="stream", event_id=event.event_id)
             new_point = point
             if point.high_ticks is None or ticks > point.high_ticks:
                 new_point = replace(
@@ -291,7 +291,7 @@ class Store:
                 self._save_checkpoint(replace(new_point, window_ticks=ticks))
         return disposition
 
-    def _compare(self, report, *, origin, event_id=None):
+    def _compare(self, report, received, *, origin, event_id=None):
         key = (report.airport, report.kind)
         previous = self.db.execute(
             "SELECT ticks, content FROM reports WHERE airport = ? AND kind = ?", key
@@ -305,8 +305,8 @@ class Store:
             self._quarantine(origin, event_id, "equal-time-conflict", report.raw.encode("ascii"))
             return "conflict"
         self.db.execute(
-            "INSERT OR REPLACE INTO reports VALUES (?, ?, ?, ?, ?, 0)",
-            (*key, report.ticks, report.raw, report.content),
+            "INSERT OR REPLACE INTO reports VALUES (?, ?, ?, ?, ?, ?, 0)",
+            (*key, report.ticks, report.raw, report.content, received),
         )
         return "stored"
 
@@ -327,11 +327,15 @@ class Store:
         return {
             (airport, kind): {
                 "report": json.loads(raw),
-                "stale": now - ticks > FRESHNESS,
+                "received_ticks": received,
+                "stale": any(
+                    not -FUTURE_TOLERANCE <= now - stamp <= FRESHNESS for stamp in (ticks, received)
+                ),
                 "conflicted": bool(conflicted),
             }
-            for airport, kind, ticks, raw, conflicted in self.db.execute(
-                "SELECT airport, kind, ticks, raw, conflicted FROM reports ORDER BY airport, kind"
+            for airport, kind, ticks, raw, received, conflicted in self.db.execute(
+                "SELECT airport, kind, ticks, raw, received_ticks, conflicted "
+                "FROM reports ORDER BY airport, kind"
             )
             if airport in self.airports
         }
