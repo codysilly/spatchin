@@ -11,6 +11,7 @@ from .ownership import CollectorLock
 from .reports import (
     FRESHNESS,
     FUTURE_TOLERANCE,
+    MAX_TICKS,
     MINUTE,
     RETENTION,
     REPORT_TYPES,
@@ -19,6 +20,19 @@ from .reports import (
     parse_report,
     read_json,
     timestamp_ticks,
+)
+
+PHASE_5_SCHEMA = (
+    """CREATE TABLE stream_advice (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        retry_ms INTEGER NOT NULL CHECK (retry_ms BETWEEN 0 AND 120000)
+    ) STRICT""",
+    "INSERT INTO stream_advice VALUES (1, 0)",
+    """CREATE TABLE coverage (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        checked_ticks INTEGER NOT NULL CHECK (checked_ticks >= 0),
+        stations TEXT NOT NULL, checksum TEXT NOT NULL
+    ) STRICT""",
 )
 
 DEFAULT_OVERLAP = 10 * MINUTE
@@ -112,7 +126,8 @@ class Store:
                 if not self.create:
                     if db.execute("PRAGMA application_id").fetchone() != (APPLICATION_ID,):
                         raise CheckpointIntegrityError("Unrecognized database")
-                    if db.execute("PRAGMA user_version").fetchone() != (1,):
+                    (version,) = db.execute("PRAGMA user_version").fetchone()
+                    if version not in (1, 2):
                         raise CheckpointIntegrityError("Unsupported collection schema")
                     if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                         raise CheckpointIntegrityError("SQLite integrity check failed")
@@ -129,9 +144,14 @@ class Store:
                         for statement in SCHEMA:
                             db.execute(statement)
                         db.execute(f"PRAGMA application_id={APPLICATION_ID}")
-                        db.execute("PRAGMA user_version=1")
                         db.execute("INSERT INTO request_state VALUES (1, 0, 0, 0)")
                         self._save_checkpoint(Checkpoint(self.fingerprint))
+                        self._initialize_phase_5()
+                elif version == 1:
+                    with self.transaction():
+                        self._initialize_phase_5()
+                self.retry_delay()
+                self.coverage()
             except sqlite3.Error as exc:
                 raise CheckpointIntegrityError("Cannot verify or initialize SQLite state") from exc
             self._resources = stack.pop_all()
@@ -139,6 +159,43 @@ class Store:
 
     def __exit__(self, *_exc):
         self._resources.close()
+
+    def _initialize_phase_5(self):
+        for statement in PHASE_5_SCHEMA:
+            self.db.execute(statement)
+        self.db.execute("PRAGMA user_version=2")
+
+    def set_retry(self, milliseconds, now):
+        with self.transaction():
+            self.db.execute(
+                "UPDATE stream_advice SET retry_ms = ? WHERE singleton = 1", (milliseconds,)
+            )
+            self.db.execute(
+                "UPDATE request_state SET not_before = MAX(not_before, ?) WHERE singleton = 1",
+                (min(MAX_TICKS, now + milliseconds * 10_000),),
+            )
+
+    def retry_delay(self):
+        row = self.db.execute("SELECT retry_ms FROM stream_advice WHERE singleton = 1").fetchone()
+        if row is None:
+            raise CheckpointIntegrityError("Missing SSE retry state")
+        return row[0] * 10_000
+
+    def save_coverage(self, stations, checked_ticks):
+        record = (checked_ticks, json.dumps(sorted(set(stations))))
+        with self.transaction():
+            self.db.execute(
+                "INSERT OR REPLACE INTO coverage VALUES (1, ?, ?, ?)", (*record, digest(record))
+            )
+
+    def coverage(self):
+        row = self.db.execute("SELECT checked_ticks, stations, checksum FROM coverage").fetchone()
+        if row is None:
+            return None, frozenset()
+        checked, encoded, checksum = row
+        if checked > MAX_TICKS or checksum != digest((checked, encoded)):
+            raise CheckpointIntegrityError("Inconsistent station coverage")
+        return checked, frozenset(json.loads(encoded))
 
     @contextmanager
     def transaction(self):

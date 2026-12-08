@@ -81,7 +81,7 @@ class Ledger:
             streak, not_before, stopped = self._state()
             if healthy:
                 streak = 1
-            if outcome in {"transport", "silence"}:
+            if outcome in {"transport", "silence", "frame-timeout"}:
                 not_before = max(not_before, self._deadline(max(streak, 1), now))
             not_before = max(not_before, retry_after_ticks(retry_after, now))
             self.db.execute(
@@ -92,7 +92,7 @@ class Ledger:
     def _deadline(self, streak, now):
         base = min(BACKOFF_CEILING, BACKOFF_FLOOR * 2 ** min(streak - 1, 5))
         delay = min(BACKOFF_CEILING, base + self.rng.randrange(base // 4 + 1))
-        return min(MAX_TICKS, now + delay)
+        return min(MAX_TICKS, now + max(delay, self.store.retry_delay()))
 
     def _state(self):
         return self.db.execute(

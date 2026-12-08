@@ -10,6 +10,7 @@ from .sse import Decoder
 from .store import CheckpointIntegrityError
 
 SILENCE = 45 * SECOND
+FRAME_LIMIT = 30 * SECOND
 RETRYABLE_STATUS = frozenset((408, 500, 502, 503, 504))
 
 
@@ -21,16 +22,32 @@ class ResponseError(Exception):
         self.invalid_cursor = invalid_cursor
 
 
-class Collector:
-    """Drive an injected local simulator. This module has no network transport."""
+class Cancelled(Exception):
+    """The synthetic operator requested a graceful stop."""
 
-    def __init__(self, store, provider, clock, *, silence=SILENCE, rng=None):
-        if type(silence) is not int or silence <= 0:
-            raise ValueError("Silence threshold must be positive integer ticks")
+
+class Collector:
+    """Drive an injected synthetic provider."""
+
+    def __init__(
+        self,
+        store,
+        provider,
+        clock,
+        *,
+        silence=SILENCE,
+        frame_limit=FRAME_LIMIT,
+        rng=None,
+        on_stored=None,
+    ):
+        if any(type(limit) is not int or limit <= 0 for limit in (silence, frame_limit)):
+            raise ValueError("Silence and frame limits must be positive integer ticks")
         self.store = store
         self.provider = provider
         self.clock = clock
         self.silence = silence
+        self.frame_limit = frame_limit
+        self.on_stored = on_stored
         self.ledger = Ledger(store, rng if rng is not None else Random())
         self.stopped = False
 
@@ -65,6 +82,9 @@ class Collector:
                 if not 0 <= now - candidate < RETENTION - self.store.overlap:
                     raise ValueError("Snapshot exceeded the safe replay window")
                 self.store.apply_snapshot(payload, candidate, now)
+            except Cancelled:
+                self.ledger.finish(reservation, self._now(), "cancelled")
+                return "cancelled"
             except (ResponseError, OSError, ValueError, OverflowError) as exc:
                 self.store.require_baseline("failed-initialization")
                 outcome, retry_after = self._request_error(exc)
@@ -87,13 +107,17 @@ class Collector:
                 stations = self.provider.stations()
                 if (
                     not isinstance(stations, (list, tuple))
-                    or not stations
+                    or len(stations) > 4096
                     or any(
                         not isinstance(code, str) or re.fullmatch(r"[A-Z0-9]{4}", code) is None
                         for code in stations
                     )
                 ):
                     raise ValueError("Invalid synthetic station list")
+                self.store.save_coverage(stations, self._now())
+            except Cancelled:
+                self.ledger.finish(reservation, self._now(), "cancelled")
+                return "cancelled"
             except ValueError:
                 self.ledger.finish(reservation, self._now(), "invalid-stations")
                 return "invalid-stations"
@@ -132,28 +156,60 @@ class Collector:
             started = self._now()
             retry_after = None
             healthy = False
+            frame_deadline = None
             try:
-                with self.provider.connect(plan.cursor, self.store.airports) as transport:
-                    decoder = Decoder()
-                    outcome = "transport"
-                    while until is None or self._now() < until:
-                        timeout = (
-                            self.silence
-                            if until is None
-                            else min(self.silence, until - self._now())
-                        )
+                connect_timeout = self.silence if until is None else min(self.silence, until - now)
+                with self.provider.connect(
+                    plan.cursor, self.store.airports, timeout=connect_timeout
+                ) as transport:
+                    decoder = Decoder(on_retry=lambda ms: self.store.set_retry(ms, self._now()))
+                    while True:
+                        now = self._now()
+                        if until is not None and now >= until:
+                            outcome = "deadline"
+                            break
+                        if frame_deadline is not None and now >= frame_deadline:
+                            outcome = "frame-timeout"
+                            break
+                        deadlines = (until, frame_deadline, now + self.silence)
+                        timeout = min(limit for limit in deadlines if limit is not None) - now
                         chunk = transport.read(timeout)
+                        now = self._now()
+                        if until is not None and now >= until:
+                            outcome = "deadline"
+                            break
+                        if frame_deadline is not None and now >= frame_deadline:
+                            outcome = "frame-timeout"
+                            break
                         if not chunk:
+                            outcome = "transport"
                             break
                         healthy |= self._now() - started >= self.silence
+                        boundary = decoder.boundary
                         for event in decoder.feed(chunk):
-                            if self.store.apply_event(event, self._now()) == "halted":
-                                outcome = "halted"
+                            disposition = self.store.apply_event(event, self._now())
+                            if disposition == "halted":
                                 break
-                        if outcome == "halted":
-                            break
+                            if disposition == "stored" and self.on_stored:
+                                self.on_stored(event)
+                        else:
+                            if not decoder.assembling:
+                                frame_deadline = None
+                            elif frame_deadline is None or decoder.boundary != boundary:
+                                frame_deadline = self._now() + self.frame_limit
+                            continue
+                        outcome = "halted"
+                        break
+            except Cancelled:
+                outcome = "cancelled"
             except TimeoutError:
-                outcome = "deadline" if until is not None and self._now() >= until else "silence"
+                now = self._now()
+                if until is not None and now >= until:
+                    outcome = "deadline"
+                elif frame_deadline is not None and now >= frame_deadline:
+                    outcome = "frame-timeout"
+                else:
+                    outcome = "silence"
             except (ResponseError, OSError) as exc:
                 outcome, retry_after = self._request_error(exc)
                 if isinstance(exc, ResponseError) and exc.invalid_cursor and exc.status != 429:
@@ -175,10 +231,13 @@ class Collector:
         """Retry transport outcomes only, using the simulated clock and stored deadline."""
         while self._now() < until:
             outcome = self.stream_once(until=until)
-            if outcome not in {"transport", "silence", "backoff"}:
+            if outcome not in {"transport", "silence", "frame-timeout", "backoff"}:
                 return outcome
             retry_at = self.ledger.not_before()
             if retry_at >= until:
                 return "backoff"
-            self.clock.advance(retry_at - self._now())
+            try:
+                self.clock.advance(max(0, retry_at - self._now()))
+            except Cancelled:
+                return "cancelled"
         return "deadline"

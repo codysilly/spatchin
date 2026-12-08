@@ -95,7 +95,7 @@ class Provider:
         return response
 
     @contextmanager
-    def connect(self, cursor, airports):
+    def connect(self, cursor, airports, *, timeout=None):
         self.calls.append(("stream", self.clock.now, cursor, tuple(sorted(airports))))
         if self.open_streams:
             raise RuntimeError("Only one simulated stream is allowed")

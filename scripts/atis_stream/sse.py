@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+MAX_RETRY_MS = 120_000
+
 
 @dataclass(frozen=True)
 class Event:
@@ -13,15 +15,21 @@ class Event:
 class Decoder:
     """Emit only complete data frames, requiring an explicit ID for ATIS ordering."""
 
-    def __init__(self, max_bytes=64 * 1024):
+    def __init__(self, max_bytes=64 * 1024, *, on_retry=None):
         if max_bytes < 64:
             raise ValueError("SSE limit must allow a complete cursor line")
         self.max_bytes = max_bytes
+        self.on_retry = on_retry
+        self.boundary = 0
         self._line = bytearray()
         self._line_overflow = False
         self._skip_lf = False
         self._first_line = True
         self._reset_event()
+
+    @property
+    def assembling(self):
+        return bool(self._line or self._has_data or self._id is not None or self._bad_id)
 
     def _reset_event(self):
         self._data = bytearray()
@@ -61,6 +69,7 @@ class Decoder:
                     None if self._bad_id else self._id, bytes(self._data), self._oversized
                 )
             self._reset_event()
+            self.boundary += 1
             return event
         field, _, value = line.partition(b":")
         value = value.removeprefix(b" ")
@@ -80,4 +89,10 @@ class Decoder:
                 cursor = value.decode("ascii")
                 self._bad_id |= self._id is not None and self._id != cursor
                 self._id = cursor
+        elif field == b"retry" and not overflow and value.isdigit() and self.on_retry:
+            digits = value.lstrip(b"0")
+            delay_ms = MAX_RETRY_MS if len(digits) > 6 else int(digits or b"0")
+            self.on_retry(min(MAX_RETRY_MS, delay_ms))
+        if not self.assembling:
+            self.boundary += 1
         return None
