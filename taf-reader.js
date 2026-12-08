@@ -10,7 +10,7 @@ export const TafReader=(()=>{
     return Date.parse(input);
   }
   function esc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-  // Display-only layout: each change group starts on its own indented line.
+  // Display-only layout: FM groups use two spaces; conditional groups use four.
   // Keep PROB30 TEMPO together as one combined group; do not alter rawTAF.
   function formatRaw(raw){
     const lines=[],tokens=raw.trim().split(/\s+/);
@@ -25,7 +25,7 @@ export const TafReader=(()=>{
       current.push(token);
     }
     if(current.length)lines.push(current.join(' '));
-    return lines.map((line,index)=>index?'  '+line:line).join('\n');
+    return lines.map((line,index)=>index?(/^FM\d{6}\b/.test(line)?'  ':'    ')+line:line).join('\n');
   }
   function valid(report,station,now=Date.now()){
     if(!station||!report||report.icaoId!==station||typeof report.rawTAF!=='string'||!report.rawTAF.trim())return false;
@@ -49,7 +49,7 @@ export const TafReader=(()=>{
       const modifier=prefix?.[0].split(/\s+/).find(token=>token==='AMD'||token==='COR');
       const raw=prefix?source('TAF')+(modifier?' '+esc(modifier):'')+esc(formatted.slice(prefix[0].length)):esc(formatted);
       // Keep the report text stream intact for SCAN and copying; each group owns its wrap.
-      const groups=raw.split('\n').map((line,index)=>`<span class="taf-group${index?' taf-change':''}">${line}</span>`).join('\n');
+      const groups=raw.split('\n').map((line,index)=>`<span class="taf-group${index?' taf-change'+(line.startsWith('    ')?' taf-conditional':''):''}">${line}</span>`).join('\n');
       const status=state==='TAF CURRENT'?'':`<div class="taf-status${statusClass}">${state}</div>`;
       content=`${status}<pre class="taf-raw" data-scan-flow>${groups}</pre>${feedError?'<div class="taf-retained">Snapshot refresh failed; retained previous TAF.</div>':''}${prefix?'':`<div class="report-fallback">${source('TAF source')}</div>`}`;
     }
