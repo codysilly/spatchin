@@ -471,6 +471,8 @@ for(const width of [1440,390])test('uniform linked weather panels at '+width+'px
    assert.ok(group.indent>0&&group.offsets.every(x=>Math.abs(x-group.indent)<1),JSON.stringify(layout));
    assert.equal(group.font,layout.font);
   }
+  assert.ok(layout.measurements[1].indent>0,JSON.stringify(layout));
+  assert.ok(Math.abs(layout.measurements[2].indent-2*layout.measurements[1].indent)<1,JSON.stringify(layout));
   if(width===390)assert.ok(layout.wrapped,JSON.stringify(layout));
   mkdirSync('screenshots',{recursive:true});
   await mem.locator('.taf').screenshot({path:'screenshots/taf-wrap-'+width+'.png'});
