@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spatchin v0.9 | Backend</title>
+<link rel="icon" href="assets/branding/paperplane-blue-glow-32.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100e0b;color:#eee;font:15px system-ui,sans-serif}header,main{max-width:1280px;margin:auto;padding:14px}header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #444;flex-wrap:wrap}header img{width:32px;height:32px}header a{margin-left:auto}a{color:#82d9ff}h1{font-size:20px;margin:0}h2{font-size:17px;margin:24px 0 8px}p{line-height:1.5;color:#c3c3c3}button,input{font:inherit;background:#252525;color:#eee;border:1px solid #666;padding:8px}button:disabled{opacity:.6}.scroll{overflow-x:auto;border:1px solid #444}table{border-collapse:collapse;width:100%;font:14px ui-monospace,monospace;background:#181818}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #333;white-space:nowrap}th{background:#252525}td[data-state="current"],td[data-state="present"]{color:#9ce5b2}td[data-state="stale"],td[data-state="expired"],td[data-state="partial"],td[data-state="coverage unknown"]{color:#ffc96a}td[data-state="missing"],td[data-state="unavailable"]{color:#ff9696}td[data-state="not configured"],td[data-state="unknown"]{color:#bcbcbc}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.controls input{max-width:100%}.warning{color:#ffc96a}footer{padding:16px;color:#aaa}caption{text-align:left;padding:8px;color:#ddd}
+</style>
+</head>
+<body>
+<header><img src="assets/branding/paperplane-blue-glow.webp" alt=""><h1>SPATCHIN / BACKEND</h1><a href="./">Dashboard</a></header>
+<main>
+<p class="warning">WORK IN PROGRESS. Public, read-only status. Not for flight operations.</p>
+<div class="controls"><button id="reload" type="button">Reload snapshots</button><span id="checked" role="status">Loading published snapshots…</span></div>
+<h2>Published data</h2>
+<p>Times are UTC. Snapshot timestamps describe the published file's recorded retrieval or generation time, not the latest collector attempt or deployment time.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Feed</th><th scope="col">Snapshot time / cycle</th><th scope="col">Age</th><th scope="col">Airport status</th></tr></thead><tbody id="feeds"></tbody></table></div>
+<h2>Airport coverage</h2>
+<p>Presence does not prove completeness. ATIS configuration and report availability are separate. NOTAM coverage is not verified by record presence or an empty list.</p>
+<div class="controls"><label for="filter">Airport</label><input id="filter" type="search" placeholder="IATA or ICAO"><label><input id="gaps" type="checkbox"> Show gaps only</label><span id="count" aria-live="polite"></span></div>
+<div class="scroll"><table><thead><tr><th scope="col">Airport</th><th scope="col">METAR</th><th scope="col">TAF</th><th scope="col">ATIS</th><th scope="col">NOTAM</th><th scope="col">RWY</th><th scope="col">Diagram</th></tr></thead><tbody id="airports"></tbody></table></div>
+<h2>Other system evidence</h2>
+<div class="scroll"><table><tbody>
+<tr><th scope="row">Application version</th><td>v0.9</td></tr>
+<tr><th scope="row">Last deployment / commit</th><td>Unknown — no public deployment receipt</td></tr>
+<tr><th scope="row">Last acquisition attempt / next run</th><td>Unknown — collector status not supplied</td></tr>
+<tr><th scope="row">Request budget / errors / history</th><td>Not available on this public page</td></tr>
+<tr><th scope="row">Backup / recovery</th><td>Unknown — no public verification record</td></tr>
+<tr><th scope="row">RVR</th><td>Unknown — no status snapshot used</td></tr>
+<tr><th scope="row">Development and remaining systems</th><td><a href="docs/SYSTEM_REGISTER.html">System register (requirements, not live status)</a></td></tr>
+</tbody></table></div>
+</main><footer>Spatchin v0.9 · UTC throughout</footer>
+<script type="module" src="backend.mjs"></script>
+</body></html>
