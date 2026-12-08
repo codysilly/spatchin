@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-08T18:10:46.952047Z",
+  "updated_utc": "2026-12-08T18:20:51.742920Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -154,7 +154,7 @@
     },
     {
       "icaoId": "KATW",
-      "receiptTime": "2026-12-08T18:09:06.707Z",
+      "receiptTime": "2026-12-08T18:10:05.609Z",
       "obsTime": 1796751900,
       "reportTime": "2026-12-08T18:00:00.000Z",
       "temp": 4,
@@ -467,22 +467,18 @@
     },
     {
       "icaoId": "KBOI",
-      "receiptTime": "2026-12-08T17:56:28.215Z",
-      "obsTime": 1796752380,
-      "reportTime": "2026-12-08T18:00:00.000Z",
-      "temp": 0,
+      "receiptTime": "2026-12-08T18:19:09.811Z",
+      "obsTime": 1796753760,
+      "reportTime": "2026-12-08T18:16:00.000Z",
+      "temp": 0.6,
       "dewp": -1.7,
-      "wdir": 150,
-      "wspd": 4,
+      "wdir": 130,
+      "wspd": 5,
       "visib": "10+",
       "altim": 1032.6,
-      "slp": 1034.9,
       "qcField": 4,
-      "presTend": 0.3,
-      "maxT": 0,
-      "minT": -2.2,
-      "metarType": "METAR",
-      "rawOb": "METAR KBOI 081753Z 15004KT 10SM FEW010 OVC080 00/M02 A3049 RMK AO2 SLP349 T00001017 10000 21022 53003",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBOI 081816Z 13005KT 10SM BKN010 BKN065 OVC080 01/M02 A3049 RMK AO2 T00061017",
       "lat": 43.567,
       "lon": -116.2406,
       "elev": 860,
@@ -490,15 +486,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "FEW",
+          "cover": "BKN",
           "base": 1000
+        },
+        {
+          "cover": "BKN",
+          "base": 6500
         },
         {
           "cover": "OVC",
           "base": 8000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KBOS",
@@ -1900,34 +1900,30 @@
     },
     {
       "icaoId": "KJAX",
-      "receiptTime": "2026-12-08T18:00:27.261Z",
-      "obsTime": 1796752560,
-      "reportTime": "2026-12-08T18:00:00.000Z",
+      "receiptTime": "2026-12-08T18:19:09.852Z",
+      "obsTime": 1796753760,
+      "reportTime": "2026-12-08T18:16:00.000Z",
       "temp": 21.7,
-      "dewp": 15.6,
-      "wdir": 60,
-      "wspd": 8,
+      "dewp": 16.1,
+      "wdir": 80,
+      "wspd": 6,
       "visib": "10+",
-      "altim": 1020.4,
-      "slp": 1020.2,
+      "altim": 1020.1,
       "qcField": 4,
-      "presTend": -1.2,
-      "maxT": 22.2,
-      "minT": 12.8,
-      "metarType": "METAR",
-      "rawOb": "METAR KJAX 081756Z 06008KT 10SM BKN024 22/16 A3013 RMK AO2 SLP202 T02170156 10222 20128 58012",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KJAX 081816Z 08006KT 10SM SCT024 22/16 A3012 RMK AO2 T02170161",
       "lat": 30.4953,
       "lon": -81.6937,
       "elev": 8,
       "name": "Jacksonville Intl, FL, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 2400
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KJFK",
@@ -3611,23 +3607,19 @@
     },
     {
       "icaoId": "KSMF",
-      "receiptTime": "2026-12-08T17:56:23.154Z",
-      "obsTime": 1796752380,
-      "reportTime": "2026-12-08T18:00:00.000Z",
-      "temp": 5.6,
+      "receiptTime": "2026-12-08T18:16:06.053Z",
+      "obsTime": 1796753580,
+      "reportTime": "2026-12-08T18:13:00.000Z",
+      "temp": 6.7,
       "dewp": 5,
-      "wdir": 0,
-      "wspd": 0,
-      "visib": 0.5,
+      "wdir": 150,
+      "wspd": 6,
+      "visib": 2,
       "altim": 1031.2,
-      "slp": 1031,
       "qcField": 4,
       "wxString": "BR BCFG",
-      "presTend": 1.7,
-      "maxT": 5.6,
-      "minT": 3.3,
-      "metarType": "METAR",
-      "rawOb": "METAR KSMF 081753Z 00000KT 1/2SM R17R/P6000FT BR BCFG OVC006 06/05 A3045 RMK AO2 SFC VIS 1 SLP310 T00560050 10056 20033 52017",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSMF 081813Z 15006KT 2SM BR BCFG OVC006 07/05 A3045 RMK AO2 T00670050",
       "lat": 38.7007,
       "lon": -121.5948,
       "elev": 7,
@@ -3639,7 +3631,7 @@
           "base": 600
         }
       ],
-      "fltCat": "LIFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KSNA",
