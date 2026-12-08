@@ -13,14 +13,32 @@ test('METAR uses observation time and preserves unavailable and missing states',
  assert.equal(airportStatus('METAR',obs(0),'ORD',now).state,'missing');
  assert.equal(airportStatus('METAR',null,'MEM',now).state,'unavailable');
 });
-test('TAF expiration and NOTAM unknown coverage are distinct',async()=>{
+test('TAF expiration and NOTAM snapshot health are distinct',async()=>{
  const {airportStatus}=await import('../backend.mjs');
  const taf={tafs:[{icaoId:'KMEM',rawTAF:'TEST',issueTime:iso(now-60000),validTimeTo:now/1000}]};
  assert.equal(airportStatus('TAF',taf,'MEM',now).state,'expired');
- const notam={retrieved_utc:iso(now),publication:{stale_after_hours:2},airports:{KMEM:{notices:[],completeness:'UNKNOWN'}}};
- assert.equal(airportStatus('NOTAM',notam,'MEM',now).state,'coverage unknown');
+ const notam={retrieved_utc:iso(now),publication:{freshness_policy:'AGE_LIMIT',stale_after_hours:2},airports:{KMEM:{notices:[],completeness:'UNKNOWN'}}};
+ const status=(time=now)=>airportStatus('NOTAM',notam,'MEM',time);
+ assert.equal(status().state,'current');
+ assert.match(status().detail,/0 snapshot records/);
+ assert.doesNotMatch(status().detail,/completeness|coverage unknown|verified zero/i);
+ notam.airports.KMEM.notices.push({text:'SYNTHETIC'});
+ assert.equal(status().state,'current');
+ assert.match(status().detail,/1 snapshot records/);
  assert.equal(airportStatus('NOTAM',notam,'ORD',now).state,'missing');
- assert.equal(airportStatus('NOTAM',notam,'MEM',now+3*3600000).state,'stale');
+ assert.equal(airportStatus('NOTAM',null,'MEM',now).state,'unavailable');
+ assert.equal(status(now+2*3600000).state,'current');
+ assert.equal(status(now+2*3600000+1).state,'stale');
+ assert.equal(status(now-1).state,'unknown');
+ notam.airports.KMEM.completeness='INCOMPLETE';
+ assert.equal(status().state,'partial');
+ assert.match(status().detail,/conflicting FAA record withheld/);
+ assert.equal(status(now+3*3600000).state,'stale');
+ assert.match(status(now+3*3600000).detail,/conflicting FAA record withheld/);
+ delete notam.airports.KMEM.completeness;
+ assert.equal(status().state,'current');
+ delete notam.publication.freshness_policy;
+ assert.equal(status().state,'unknown');
 });
 test('ATIS distinguishes unconfigured and partial reports',async()=>{
  const {airportStatus}=await import('../backend.mjs');

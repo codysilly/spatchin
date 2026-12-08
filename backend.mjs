@@ -72,12 +72,13 @@ export function airportStatus(feed,snapshot,code,now){
     if(!object(snapshot.airports))return result('unavailable','Invalid airport map');
     const entry=own(snapshot.airports,station);
     if(!object(entry)||!Array.isArray(entry.notices))return result('missing','No accepted station entry; not a zero-NOTAM assertion');
-    const limit=snapshot.publication?.stale_after_hours;
-    const freshness=typeof limit==='number'&&Number.isFinite(limit)&&limit>0?fresh(snapshot.retrieved_utc,now,limit*HOUR):'unknown';
-    const detail=entry.notices.length+' snapshot records; completeness: '+(entry.completeness==='VERIFIED'?'verified':entry.completeness==='INCOMPLETE'?'incomplete':'unknown')+'; freshness: '+freshness;
+    const policy=snapshot.publication,limit=policy?.stale_after_hours;
+    const freshness=policy?.freshness_policy==='AGE_LIMIT'&&Number.isInteger(limit)&&limit>=1&&limit<=24&&stamp(snapshot.retrieved_utc)<=now?fresh(snapshot.retrieved_utc,now,limit*HOUR):'unknown';
+    const conflict=entry.completeness==='INCOMPLETE';
+    const detail=entry.notices.length+' snapshot records; retrieved: '+utc(stamp(snapshot.retrieved_utc))+(conflict?'; conflicting FAA record withheld':'');
     if(freshness==='stale')return result('stale',detail);
-    if(entry.completeness==='INCOMPLETE')return result('partial',detail);
-    return result('coverage unknown',detail);
+    if(conflict)return result('partial',detail+'; freshness: '+freshness);
+    return result(freshness,detail);
   }
   if(feed==='RWY'){
     if(!object(snapshot.airports))return result('unavailable','Invalid airport map');
