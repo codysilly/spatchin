@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-08T07:40:44.673899Z",
+  "updated_utc": "2026-12-08T07:50:45.424650Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1059,20 +1059,19 @@
     },
     {
       "icaoId": "KFAT",
-      "receiptTime": "2026-12-08T06:56:33.953Z",
-      "obsTime": 1796712780,
-      "reportTime": "2026-12-08T07:00:00.000Z",
+      "receiptTime": "2026-12-08T07:44:07.960Z",
+      "obsTime": 1796715660,
+      "reportTime": "2026-12-08T07:41:00.000Z",
       "temp": 6.7,
       "dewp": 4.4,
-      "wdir": 120,
-      "wspd": 5,
-      "visib": 6,
+      "wdir": 110,
+      "wspd": 4,
+      "visib": 3,
       "altim": 1028.5,
-      "slp": 1028.4,
       "qcField": 12,
       "wxString": "BR",
-      "metarType": "METAR",
-      "rawOb": "METAR KFAT 080653Z 12005KT 6SM BR BKN014 OVC030 07/04 A3037 RMK AO2 SLP284 T00670044 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KFAT 080741Z 11004KT 3SM BR SCT008 BKN013 OVC030 07/04 A3037 RMK AO2 SFC VIS 4 T00670044 $",
       "lat": 36.78,
       "lon": -119.7202,
       "elev": 102,
@@ -1080,8 +1079,12 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "SCT",
+          "base": 800
+        },
+        {
           "cover": "BKN",
-          "base": 1400
+          "base": 1300
         },
         {
           "cover": "OVC",
@@ -1893,18 +1896,18 @@
     },
     {
       "icaoId": "KMCO",
-      "receiptTime": "2026-12-08T06:56:52.214Z",
-      "obsTime": 1796712780,
-      "reportTime": "2026-12-08T07:00:00.000Z",
+      "receiptTime": "2026-12-08T07:44:10.394Z",
+      "obsTime": 1796715720,
+      "reportTime": "2026-12-08T07:42:00.000Z",
       "temp": 23,
       "dewp": 23,
-      "wdir": 240,
-      "wspd": 5,
-      "visib": "10+",
+      "wdir": 230,
+      "wspd": 3,
+      "visib": 8,
       "altim": 1017.7,
       "qcField": 0,
-      "metarType": "METAR",
-      "rawOb": "METAR KMCO 080653Z 24005KT 10SM FEW008 SCT026 BKN300 23/23 A3005",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KMCO 080742Z 23003KT 8SM BKN007 23/23 A3005",
       "lat": 28.4182,
       "lon": -81.3241,
       "elev": 27,
@@ -1912,19 +1915,11 @@
       "cover": "BKN",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 800
-        },
-        {
-          "cover": "SCT",
-          "base": 2600
-        },
-        {
           "cover": "BKN",
-          "base": 30000
+          "base": 700
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KMDT",
@@ -2129,31 +2124,30 @@
     },
     {
       "icaoId": "KMSY",
-      "receiptTime": "2026-12-08T06:56:23.060Z",
-      "obsTime": 1796712780,
-      "reportTime": "2026-12-08T07:00:00.000Z",
-      "temp": 12.8,
+      "receiptTime": "2026-12-08T07:48:06.899Z",
+      "obsTime": 1796715900,
+      "reportTime": "2026-12-08T07:45:00.000Z",
+      "temp": 12.2,
       "dewp": 7.8,
-      "wdir": 350,
-      "wspd": 8,
+      "wdir": 20,
+      "wspd": 6,
       "visib": "10+",
-      "altim": 1022.8,
-      "slp": 1022.8,
+      "altim": 1022.4,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KMSY 080653Z 35008KT 10SM OVC021 13/08 A3020 RMK AO2 SLP228 T01280078",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KMSY 080745Z 02006KT 10SM SCT022 12/08 A3019 RMK AO2 T01220078",
       "lat": 29.9974,
       "lon": -90.2777,
       "elev": 0,
       "name": "New Orleans/Armstrong Intl, LA, US",
-      "cover": "OVC",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "OVC",
-          "base": 2100
+          "cover": "SCT",
+          "base": 2200
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KNQA",
@@ -2710,20 +2704,20 @@
     },
     {
       "icaoId": "KRSW",
-      "receiptTime": "2026-12-08T07:30:04.924Z",
-      "obsTime": 1796714760,
-      "reportTime": "2026-12-08T07:26:00.000Z",
+      "receiptTime": "2026-12-08T07:42:05.273Z",
+      "obsTime": 1796715480,
+      "reportTime": "2026-12-08T07:38:00.000Z",
       "temp": 22.8,
       "dewp": 22.8,
-      "wdir": 170,
-      "wspd": 3,
-      "visib": 0.5,
-      "altim": 1017.7,
+      "wdir": 0,
+      "wspd": 0,
+      "visib": 0.25,
+      "altim": 1018,
       "qcField": 6,
       "wxString": "FG",
       "vertVis": 2,
       "metarType": "SPECI",
-      "rawOb": "SPECI KRSW 080726Z AUTO 17003KT 1/2SM FG VV002 23/23 A3005 RMK AO2 T02280228",
+      "rawOb": "SPECI KRSW 080738Z AUTO 00000KT 1/4SM FG VV002 23/23 A3006 RMK AO2 T02280228",
       "lat": 26.538,
       "lon": -81.7567,
       "elev": 8,
@@ -2813,18 +2807,18 @@
     },
     {
       "icaoId": "KSBD",
-      "receiptTime": "2026-12-08T07:22:08.724Z",
-      "obsTime": 1796714400,
-      "reportTime": "2026-12-08T07:20:00.000Z",
+      "receiptTime": "2026-12-08T07:42:05.716Z",
+      "obsTime": 1796715600,
+      "reportTime": "2026-12-08T07:40:00.000Z",
       "temp": 14.1,
-      "dewp": -7.9,
-      "wdir": 350,
-      "wspd": 7,
+      "dewp": -7.7,
+      "wdir": 360,
+      "wspd": 8,
       "visib": "10+",
-      "altim": 1023.1,
+      "altim": 1022.8,
       "qcField": 6,
       "metarType": "METAR",
-      "rawOb": "METAR KSBD 080720Z AUTO 35007KT 10SM CLR 14/M08 A3021 RMK AO2 T01411079",
+      "rawOb": "METAR KSBD 080740Z AUTO 36008KT 10SM CLR 14/M08 A3020 RMK AO2 T01411077",
       "lat": 34.09,
       "lon": -117.247,
       "elev": 353,
