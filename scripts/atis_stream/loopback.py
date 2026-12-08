@@ -38,8 +38,14 @@ class RealClock:
             raise Cancelled
 
     def advance(self, ticks):
-        self.cancel.wait(ticks / SECOND)
-        self.check()
+        until = self.now + ticks
+        while True:
+            self.check()
+            remaining = until - self.now
+            if remaining <= 0:
+                return
+            # A Windows event wait can round down and return before the monotonic deadline.
+            self.cancel.wait(max(0.001, remaining / SECOND))
 
 
 class SocketReader:

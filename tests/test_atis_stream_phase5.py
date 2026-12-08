@@ -178,6 +178,16 @@ class LoopbackTests(unittest.TestCase):
             ("cancelled",),
         )
 
+    def test_retry_wait_rechecks_clock_after_an_early_event_wait(self):
+        clock = RealClock()
+        with (
+            patch.object(RealClock, "now", new_callable=unittest.mock.PropertyMock) as now,
+            patch.object(clock.cancel, "wait", return_value=False) as wait,
+        ):
+            now.side_effect = (NOW, NOW, NOW + SECOND - 1, NOW + SECOND)
+            clock.advance(SECOND)
+        self.assertEqual(wait.call_count, 2)
+
     def test_collector_kill_releases_cross_database_gate_and_recovers_real_socket(self):
         fixture = self.fixture()
         fixture.streams.append([(0, encode_event(report(1))), (30, b": wait\n\n")])
