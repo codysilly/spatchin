@@ -267,7 +267,12 @@ function advertised(text,kind,qualified=false){
    else if(EXPECT.has(w)){let q=i-1;while(q>=0&&CONN.has(t[q]))q--;if(g.dirs!==null&&t[q]!=='USE')return null;}
    else if(w==='TO'){if(!(ARR.has(p)||DEP.has(p)||APCH.has(p)||TYPE.has(p)))return null;}
    else if(w==='ARE'){if(t[i+1]!=='IN')return null;}
-   else if(w==='IN'){if(t[i+1]!=='USE')return null;g.inUse=1;if(g.dirs!==null)g.endedList=true;i++;}
+   else if(w==='IN'){
+    // A simultaneous-approach announcement may precede explicit approach clauses (ATL).
+    const progress=i===3&&(t[0]==='SIMUL'||t[0]==='SIMULTANEOUS')&&APCH.has(t[1])&&t[2]==='ARE'&&t[4]==='PROGRESS'&&t[5]===','&&TYPE.has(t[6]);
+    if(t[i+1]!=='USE'&&!progress)return null;
+    g.inUse=1;if(g.dirs!==null)g.endedList=true;i++;
+   }
    else if(w==='ACFT'&&ARR.has(p)){}
    else if(w==='VECTORS'&&EXPECT.has(p)){}
    else if(w==='TRAFFIC'&&(p==='PARL'||p==='PARALLEL')){}
