@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-08T18:20:51.742920Z",
+  "updated_utc": "2026-12-08T18:30:54.526707Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -467,18 +467,18 @@
     },
     {
       "icaoId": "KBOI",
-      "receiptTime": "2026-12-08T18:19:09.811Z",
-      "obsTime": 1796753760,
-      "reportTime": "2026-12-08T18:16:00.000Z",
+      "receiptTime": "2026-12-08T18:26:14.453Z",
+      "obsTime": 1796754180,
+      "reportTime": "2026-12-08T18:23:00.000Z",
       "temp": 0.6,
       "dewp": -1.7,
-      "wdir": 130,
-      "wspd": 5,
+      "wdir": "VRB",
+      "wspd": 4,
       "visib": "10+",
       "altim": 1032.6,
       "qcField": 4,
       "metarType": "SPECI",
-      "rawOb": "SPECI KBOI 081816Z 13005KT 10SM BKN010 BKN065 OVC080 01/M02 A3049 RMK AO2 T00061017",
+      "rawOb": "SPECI KBOI 081823Z VRB04KT 10SM BKN009 OVC065 01/M02 A3049 RMK AO2 T00061017",
       "lat": 43.567,
       "lon": -116.2406,
       "elev": 860,
@@ -487,18 +487,14 @@
       "clouds": [
         {
           "cover": "BKN",
-          "base": 1000
-        },
-        {
-          "cover": "BKN",
-          "base": 6500
+          "base": 900
         },
         {
           "cover": "OVC",
-          "base": 8000
+          "base": 6500
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KBOS",
@@ -889,42 +885,34 @@
     },
     {
       "icaoId": "KCRP",
-      "receiptTime": "2026-12-08T17:54:06.038Z",
-      "obsTime": 1796752260,
-      "reportTime": "2026-12-08T18:00:00.000Z",
-      "temp": 17.8,
+      "receiptTime": "2026-12-08T18:29:06.206Z",
+      "obsTime": 1796754360,
+      "reportTime": "2026-12-08T18:26:00.000Z",
+      "temp": 16.7,
       "dewp": 10,
-      "wdir": 50,
-      "wspd": 10,
+      "wdir": 30,
+      "wspd": 8,
       "visib": "10+",
-      "altim": 1023.1,
-      "slp": 1022.8,
+      "altim": 1022.4,
       "qcField": 4,
-      "presTend": -0.4,
-      "maxT": 17.8,
-      "minT": 11.1,
-      "metarType": "METAR",
-      "rawOb": "METAR KCRP 081751Z 05010KT 10SM SCT022 BKN046 BKN160 18/10 A3021 RMK AO2 SLP228 T01780100 10178 20111 58004",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCRP 081826Z 03008KT 10SM BKN020 OVC046 17/10 A3019 RMK AO2 T01670100",
       "lat": 27.7734,
       "lon": -97.513,
       "elev": 11,
       "name": "Corpus Christi Intl, TX, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 2200
+          "cover": "BKN",
+          "base": 2000
         },
         {
-          "cover": "BKN",
+          "cover": "OVC",
           "base": 4600
-        },
-        {
-          "cover": "BKN",
-          "base": 16000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KCVG",
@@ -1605,30 +1593,32 @@
     },
     {
       "icaoId": "KGTF",
-      "receiptTime": "2026-12-08T17:56:25.465Z",
-      "obsTime": 1796752380,
-      "reportTime": "2026-12-08T18:00:00.000Z",
+      "receiptTime": "2026-12-08T18:24:05.325Z",
+      "obsTime": 1796754060,
+      "reportTime": "2026-12-08T18:21:00.000Z",
       "temp": 6.7,
       "dewp": -3.3,
       "wdir": 220,
-      "wspd": 28,
-      "wgst": 37,
-      "visib": 8,
-      "altim": 1016,
-      "slp": 1018.6,
+      "wspd": 30,
+      "wgst": 43,
+      "visib": 3,
+      "altim": 1015,
       "qcField": 12,
-      "presTend": 0.8,
-      "maxT": 6.7,
-      "minT": 2.8,
-      "metarType": "METAR",
-      "rawOb": "METAR KGTF 081753Z 22028G37KT 8SM CLR 07/M03 A3000 RMK AO2 PK WND 24049/1654 SLP186 T00671033 10067 20028 53008 $",
+      "wxString": "HZ",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGTF 081821Z 22030G43KT 3SM HZ FEW003 07/M03 A2997 RMK AO2 PK WND 22043/1815 T00671033 $",
       "lat": 47.4733,
       "lon": -111.3828,
       "elev": 1117,
       "name": "Great Falls Intl, MT, US",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "VFR"
+      "cover": "FEW",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 300
+        }
+      ],
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KHLN",
@@ -1900,7 +1890,7 @@
     },
     {
       "icaoId": "KJAX",
-      "receiptTime": "2026-12-08T18:19:09.852Z",
+      "receiptTime": "2026-12-08T18:20:53.304Z",
       "obsTime": 1796753760,
       "reportTime": "2026-12-08T18:16:00.000Z",
       "temp": 21.7,
@@ -3390,20 +3380,21 @@
     },
     {
       "icaoId": "KSEA",
-      "receiptTime": "2026-12-08T18:06:02.945Z",
-      "obsTime": 1796752920,
-      "reportTime": "2026-12-08T18:02:00.000Z",
+      "receiptTime": "2026-12-08T18:29:28.987Z",
+      "obsTime": 1796754420,
+      "reportTime": "2026-12-08T18:27:00.000Z",
       "temp": 10.6,
       "dewp": 9.4,
-      "wdir": 220,
-      "wspd": 14,
-      "visib": 2,
-      "altim": 1018.7,
+      "wdir": 200,
+      "wspd": 22,
+      "wgst": 32,
+      "visib": 4,
+      "altim": 1018.4,
       "qcField": 12,
-      "wxString": "RA BR",
-      "precip": 0.04,
+      "wxString": "-RA BR",
+      "precip": 0.1,
       "metarType": "SPECI",
-      "rawOb": "SPECI KSEA 081802Z 22014KT 2SM RA BR FEW010 BKN015CB OVC022 11/09 A3008 RMK AO2 TWR VIS 3 TSE02 OCNL LTGICCG VC SE-S TS VC SE-S MOV E CB DSNT SW-W P0004 T01060094 $",
+      "rawOb": "SPECI KSEA 081827Z 20022G32KT 4SM -RA BR SCT006 BKN013 OVC022 11/09 A3007 RMK AO2 PK WND 22032/1827 TSE02 CB DSNT E-S-SW P0010 T01060094 $",
       "lat": 47.4447,
       "lon": -122.3144,
       "elev": 115,
@@ -3411,19 +3402,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 1000
+          "cover": "SCT",
+          "base": 600
         },
         {
           "cover": "BKN",
-          "base": 1500
+          "base": 1300
         },
         {
           "cover": "OVC",
           "base": 2200
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KSFO",
