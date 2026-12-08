@@ -50,7 +50,11 @@ export const NotamReader = (() => {
   const header=text.match(icaoHeader);
   if(!header)return null;
   const fields=new Map();
-  for(const match of text.matchAll(/(?:^|\n)[ \t]*([QABCDEFG])\)[ \t]*([^\r\n]*)/g)){
+  // The provider also emits compact ICAO representations on one line.
+  // Only accept explicit field separators; do not search the notice body.
+  const compact=!/[\r\n]/.test(text);
+  const fieldPattern=compact?/[ \t]{2,}([QABCDEFG])\)[ \t]*(.*?)(?=[ \t]{2,}[QABCDEFG]\)|$)/g:/(?:^|\n)[ \t]*([QABCDEFG])\)[ \t]*([^\r\n]*)/g;
+  for(const match of text.matchAll(fieldPattern)){
    if(fields.has(match[1]))return null;
    fields.set(match[1],match[2].trim());
   }
@@ -71,8 +75,13 @@ export const NotamReader = (() => {
  function validity(n){
   const start=utc(n.effectiveStart),end=utc(n.effectiveEnd);
   let startVerified=start!==null, endVerified=end!==null;
+  const localFixed=localTexts(n).some(text=>{
+   const range=text.match(/\b(\d{10})\s*-\s*(\d{10})\s*\)?\s*$/);
+   return range&&start!==null&&end!==null&&agrees(start,range[1])&&agrees(end,range[2]);
+  });
   const relationship=[n.type,n.provider_lifecycle?.type,n.reported_relationships?.type];
-  if(relationship.some(type=>/^(?:NOTAM)?[CR]$/.test(type)))endVerified=false;
+  if(relationship.some(type=>/^(?:NOTAM)?C$/.test(type))||
+   (!localFixed&&relationship.some(type=>/^(?:NOTAM)?R$/.test(type))))endVerified=false;
   for(const {type,text} of representations(n)){
    if(type==='LOCAL_FORMAT'){
     const range=text.match(/\b(\d{10})\s*-\s*(\d{10}(?:\s*EST)?|PERM)\s*\)?\s*$/i);
@@ -90,11 +99,18 @@ export const NotamReader = (() => {
     const {kind,fields}=decoded;
     if(fields.has('B'))startVerified&&=agrees(start,fields.get('B'));
     if(fields.has('C'))endVerified&&=agrees(end,fields.get('C'));
-    if(kind!=='N')endVerified=false;
+    if(kind==='C'||(kind==='R'&&(!localFixed||!fields.has('B')||!fields.has('C'))))endVerified=false;
    }
   }
   if(start!==null&&end!==null&&end<=start)return {start:null,end:null};
-  return {start:startVerified?start:null,end:startVerified&&endVerified?end:null};
+  const fixedEnd=startVerified&&endVerified?end:null;
+  // Use only the notice's own explicit cancellation metadata, not an inferred
+  // predecessor relationship. Keep ambiguous timestamps and non-fixed validity.
+  const cancellation=utc(n.cancelationDate), lifecycleCancellation=utc(n.provider_lifecycle?.cancelationDate);
+  const cancelled=fixedEnd!==null&&cancellation!==null&&cancellation===lifecycleCancellation&&
+   cancellation>=start&&cancellation<=fixedEnd&&
+   ['N','R'].includes(n.type)&&n.provider_lifecycle?.type===n.type&&localFixed;
+  return {start:startVerified?start:null,end:cancelled?cancellation:fixedEnd};
  }
  function sharedTime(group,field){
   const time=group[0][field];
