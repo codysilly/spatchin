@@ -34,6 +34,17 @@ const fll='SYNTHETIC ATIS. ARRIVALS EXPECT ILS APCH RWY 10L OR 10R. DEPG RWYS RW
 eq(advertised(fll,'arr'),['10L','10R']);eq(advertised(fll,'dep'),['10L','10R']);
 eq(advertised(fll.toLowerCase().replace(/ /g,'\n  '),'dep'),['10L','10R']); // case + whitespace
 
+// ATL wording: synthetic transcription of the observed approach clause.
+const atl='SIMUL APCHS ARE IN PROGRESS, VISUAL APPROACH RWY 26R, VISUAL APPROACH RWY 27R, VISUAL APPROACH RWY 28.';
+eq(advertised(P+atl,'arr'),['26R','27R','28']);
+eq(advertised(P+atl,'dep'),[]);
+eq(advertised(P+atl+' SIMUL DEPS, DEPG RWYS, 26L, 27R. NOTAMS... LANDING RWY 27L.','dep'),['26L','27R']);
+eq(advertised(P+atl+' NOTAMS... LANDING RWY 27L.','arr'),['26R','27R','28']);
+eq(advertised(P+'SIMULTANEOUS APPROACHES ARE IN PROGRESS, ILS APCH RWY 09L AND 09R.','arr'),['09L','09R']);
+for(const bad of ['SIMUL APCHS ARE IN PROGRESS, RWY 26R.','SIMUL DEPS ARE IN PROGRESS, DEPG RWY 26L.','SIMUL APCHS ARE IN PROGRESS, VISUAL APPROACH RWY 26R CLOSED.','SIMUL APCHS ARE IN PROGRESS, VISUAL APPROACH RWY 26R IF WIND CALM.','SIMUL APCHS ARE IN PROGRESS, VISUAL APPROACH RWY 26R AND RWY.','SIMUL APCHS ARE IN PROGRESS, VISUAL APPROACH RWY 26R, UNKNOWN RWY 28.','NO SIMUL APCHS ARE IN PROGRESS, VISUAL APPROACH RWY 26R.','NOTAMS... '+atl]){
+ for(const kind of ['arr','dep'])eq(advertised(P+bad,kind),[],bad);
+}
+
 // 6. Generated positives: direction cue x marker form x list shape x id set
 const markers=['RWY ','RWYS ','RWYS RWY ','RWYS, RWY ','RUNWAYS RWY ','RY ','RWY RWY ','RUNWAY ',''];
 const sets=[['10L'],['10L','10R'],['28R','28L','28C'],['1R','1L','26'],['09','36']];
