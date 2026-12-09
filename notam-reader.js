@@ -29,13 +29,13 @@ export const NotamReader = (() => {
  function sortKey(n){const raw=String(n.number||n.id||'').toUpperCase(),year=n.year??n.original_feature?.properties?.coreNOTAMData?.notam?.year;const explicit=/^\d{4}$/.test(String(year));const d=raw.match(/^(?:![A-Z0-9]{3,4}\s+)?(0?[1-9]|1[0-2])\/(\d+)$/),intl=raw.match(/^([A-Z]+)(\d+)\/(\d{2}|\d{4})$/);return [explicit?0:1,explicit?Number(year):0,d?0:intl?1:raw?2:3,d?`${Number(d[1])}/${Number(d[2])}`:intl?`${intl[1]}/${intl[3]}/${Number(intl[2])}`:raw];}
  function compare(a,b){const x=sortKey(a),y=sortKey(b);for(let i=0;i<x.length;i++){const c=i<3?x[i]-y[i]:natural(x[i],y[i]);if(c)return c;}return 0;}
  function records(code,inventory){return (snapshot?.airports?.[code]?.notices||[]).map((n,i)=>({...n,key:`${code}-${i}`,references:[...references(n.text,inventory),...(Array.isArray(n.formatted_texts)?n.formatted_texts:[]).flatMap((t,i)=>typeof t?.text==='string'?references(t.text,inventory).map(r=>({...r,representation:`formatted_texts[${i}].text` })):[])]})).sort(compare);}
- function airportRecords(code){return (snapshot?.airports?.[code]?.notices||[]).map((n,i)=>({...n,key:`${code}-${i}`})).sort(compare);}
+ function airportRecords(code,source=snapshot){return (source?.airports?.[code]?.notices||[]).map((n,i)=>({...n,key:`${code}-${i}`})).sort(compare);}
  // Accept the two structured UTC forms observed in retained NMS snapshots.
  // Round-trip the calendar components because Date.parse repairs some invalid dates.
  function utc(value){
   if(typeof value!=='string')return null;
   const parts=value.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/)||
-   value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?(?:Z|\+00:00)$/);
+   value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?(?:Z|\+00:00)$/);
   if(!parts)return null;
   const [,year,month,day,hour,minute,second='00',fraction='']=parts;
   const iso=`${year}-${month}-${day}T${hour}:${minute}:${second}`;
@@ -50,7 +50,10 @@ export const NotamReader = (() => {
   const header=text.match(icaoHeader);
   if(!header)return null;
   const fields=new Map();
-  for(const match of text.matchAll(/(?:^|\n)[ \t]*([QABCDEFG])\)[ \t]*([^\r\n]*)/g)){
+  const compact=!/[\r\n]/.test(text);
+  const pattern=compact?/[ \t]{2,}([QABCDEFG])\)[ \t]*(.*?)(?=[ \t]{2,}[QABCDEFG]\)|$)/g:
+   /(?:^|\n)[ \t]*([QABCDEFG])\)[ \t]*([^\r\n]*)/g;
+  for(const match of text.matchAll(pattern)){
    if(fields.has(match[1]))return null;
    fields.set(match[1],match[2].trim());
   }
@@ -66,19 +69,39 @@ export const NotamReader = (() => {
   }).map(t=>t.text))];
  }
  function agrees(time,source){
-  return /^\d{10}$/.test(source)&&new Date(time).toISOString().slice(2,16).replace(/\D/g,'')===source;
+  return time!==null&&/^\d{10}$/.test(source)&&new Date(time).toISOString().slice(2,16).replace(/\D/g,'')===source;
+ }
+ function lifecycleValues(n,field){
+  return [n[field],n.provider_lifecycle?.[field],n.reported_relationships?.[field]]
+   .filter(value=>value!==null&&value!==undefined);
+ }
+ function faaDomestic(n){
+  if(n.classifications!=null&&!Array.isArray(n.classifications))return false;
+  const supplied=[n.classification,...(Array.isArray(n.classifications)?n.classifications:[])].filter(value=>value!=null);
+  return supplied.length>0&&supplied.every(value=>value==='DOM'||value==='FDC');
  }
  function validity(n){
   const start=utc(n.effectiveStart),end=utc(n.effectiveEnd);
   let startVerified=start!==null, endVerified=end!==null;
-  const relationship=[n.type,n.provider_lifecycle?.type,n.reported_relationships?.type];
-  if(relationship.some(type=>/^(?:NOTAM)?[CR]$/.test(type)))endVerified=false;
+  let corroborated=false,replacement=false;
+  const types=lifecycleValues(n,'type');
+  const estimates=lifecycleValues(n,'estimated').map(value=>typeof value==='boolean'?String(value):
+   typeof value==='string'?value.toLowerCase():null);
+  if(estimates.some(value=>value!=='true'&&value!=='false'))endVerified=false;
+  if(types.some(type=>type==='C'||type==='NOTAMC'))endVerified=false;
+  if(types.some(type=>type==='R'||type==='NOTAMR'))replacement=true;
+  function checkEnd(raw){
+   const estimated=/\s*EST$/i.test(raw);
+   estimates.push(String(estimated));
+   endVerified&&=agrees(end,raw.replace(/\s*EST$/i,''));
+  }
   for(const {type,text} of representations(n)){
    if(type==='LOCAL_FORMAT'){
     const range=text.match(/\b(\d{10})\s*-\s*(\d{10}(?:\s*EST)?|PERM)\s*\)?\s*$/i);
     if(range){
      startVerified&&=agrees(start,range[1]);
-     endVerified&&=agrees(end,range[2]);
+     checkEnd(range[2]);
+     corroborated=true;
     }
    }
    if(type==='ICAO'){
@@ -89,12 +112,37 @@ export const NotamReader = (() => {
     }
     const {kind,fields}=decoded;
     if(fields.has('B'))startVerified&&=agrees(start,fields.get('B'));
-    if(fields.has('C'))endVerified&&=agrees(end,fields.get('C'));
-    if(kind!=='N')endVerified=false;
+    if(fields.has('C'))checkEnd(fields.get('C'));
+    if(kind==='C')endVerified=false;
+    if(kind==='R'){
+     replacement=true;
+     if(!fields.has('B')||!fields.has('C'))endVerified=false;
+    }
+    if(fields.has('B')&&fields.has('C'))corroborated=true;
    }
   }
   if(start!==null&&end!==null&&end<=start)return {start:null,end:null};
+  if(replacement&&!corroborated)endVerified=false;
+  // The FAA domestic order specifies expiry at the verified EST end. Other
+  // originators can require explicit cancellation or replacement.
+  if(estimates.includes('true')&&(!faaDomestic(n)||estimates.includes('false')))endVerified=false;
   return {start:startVerified?start:null,end:startVerified&&endVerified?end:null};
+ }
+ function lifecycle(n,retrieved){
+  const types=lifecycleValues(n,'type').map(type=>typeof type==='string'?type.replace(/^NOTAM/,''):type);
+  const revision=utc(n.lastUpdated);
+  const datedRevision=revision!==null&&retrieved!==null&&revision<=retrieved?revision:null;
+  const cancellationDates=lifecycleValues(n,'cancelationDate').map(utc);
+  const cancellation=utc(n.cancelationDate);
+  const providerCancellation=utc(n.provider_lifecycle?.cancelationDate??n.reported_relationships?.cancelationDate);
+  // The NMS example can carry a cancelationDate later than lastUpdated.
+  // Only use a cancellation already recorded in the accepted revision.
+  const cancelled=n.id&&datedRevision!==null&&cancellation!==null&&cancellation===providerCancellation&&cancellation<=datedRevision&&
+   cancellationDates.every(time=>time===cancellation)&&
+   (types[0]==='N'||types[0]==='R')&&types.every(type=>type===types[0]);
+  const message=types.length>1&&types.every(type=>type==='C')&&
+   !representations(n).some(t=>t.type==='ICAO'&&/^[NR]$/.test(icaoFields(t.text)?.kind??''));
+  return {revision:datedRevision,cancellation:cancelled?cancellation:null,cancellationMessage:message};
  }
  function sharedTime(group,field){
   const time=group[0][field];
@@ -108,10 +156,11 @@ export const NotamReader = (() => {
   if(classification!=null)supplied.push(classification);
   return supplied.length>0&&supplied.every(value=>value==='INTL'||value==='MIL');
  }
- function view(code,inventory=[],now=Date.now()){
+ function view(code,inventory=[],now=Date.now(),source=snapshot){
   const groups=new Map(), items=[];
+  const retrieved=utc(source?.retrieved_utc);
   let missing=false,nextChange=Infinity;
-  for(const n of airportRecords(code)){
+  for(const n of airportRecords(code,source)){
    if(excludedClassification(n))continue;
    const local=localTexts(n), texts=local.length?local:icaoTexts(n);
    // A provider ID is scoped to this airport and notice number/year. Without
@@ -120,14 +169,21 @@ export const NotamReader = (() => {
     texts.length?['text',n.number,texts,n.effectiveStart,n.effectiveEnd]:['record',n.key];
    const key=JSON.stringify(identity);
    if(!groups.has(key))groups.set(key,[]);
-   groups.get(key).push({...n,...validity(n),texts,local:local.length>0});
+   groups.get(key).push({...n,...validity(n),...lifecycle(n,retrieved),texts,local:local.length>0});
   }
-  for(const group of groups.values()){
+  for(let group of groups.values()){
+   if(group.length>1&&group[0].id&&group.every(n=>n.revision!==null)){
+    const latest=Math.max(...group.map(n=>n.revision));
+    group=group.filter(n=>n.revision===latest);
+   }
+   if(group.every(n=>n.cancellationMessage))continue;
    const start=sharedTime(group,'start');
    const end=start===null?null:sharedTime(group,'end');
-   if(end!==null&&end<=now)continue;
+   const cancellation=sharedTime(group,'cancellation');
+   if((end!==null&&end<=now)||(cancellation!==null&&cancellation<=now))continue;
    const future=start!==null&&start>now;
    if(end!==null)nextChange=Math.min(nextChange,end);
+   if(cancellation!==null)nextChange=Math.min(nextChange,cancellation);
    if(future)nextChange=Math.min(nextChange,start);
    const selected=group.find(n=>n.local)||group.find(n=>n.texts.length);
    if(!selected){missing=true;continue;}

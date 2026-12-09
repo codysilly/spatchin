@@ -96,6 +96,10 @@ for(const width of [1440,390])test(`NOTAM classification, time, text and SCAN st
  notices.find(n=>n.id==='synthetic-missing').classifications=['MIL'];
  notices.push({id:'synthetic-intl',classifications:['INTL'],
   formatted_texts:[{type:'LOCAL_FORMAT',text:'SYNTHETIC RWY 36 EXCLUDED_TOKEN'}]});
+ const cancellation='2026-11-28T09:00:00Z';
+ notices.push({id:'synthetic-cancelled',type:'N',classification:'DOM',cancelationDate:cancellation,
+  lastUpdated:'2026-11-28T09:01:00Z',provider_lifecycle:{type:'N',cancelationDate:cancellation},
+  formatted_texts:[{type:'LOCAL_FORMAT',text:'SYNTHETIC RWY 18 CANCELLED_TOKEN'}]});
  let requests=0,fail=false;
  await context.route('**/*',route=>{
   const url=route.request().url();
@@ -138,12 +142,14 @@ for(const width of [1440,390])test(`NOTAM classification, time, text and SCAN st
   assert.equal(await panel.locator('.reader-notice').count(),3);
   assert.equal(await panel.locator('.reader-raw').filter({hasText:'FALLBACK_TOKEN'}).count(),1);
   assert.match(await airport.innerText(),/Effective 2026-12-01 00:00 UTC/);
-  assert.doesNotMatch(await airport.innerText(),/NOTAM data incomplete|EXCLUDED_TOKEN/);
+  assert.doesNotMatch(await airport.innerText(),/NOTAM data incomplete|EXCLUDED_TOKEN|CANCELLED_TOKEN/);
   assert.equal(await page.getByRole('link',{name:'FAA NOTAM Search',includeHidden:true}).getAttribute('href'),
    'https://notams.aim.faa.gov/notamSearch/');
   assert.doesNotMatch(await page.locator('#cards').textContent(),/LOCAL_FORMAT|HIDDEN_CONDITION/);
 
   await page.locator('#scan-toggle').click({force:true});
+  await page.locator('#scan-terms').fill('CANCELLED_TOKEN');
+  assert.equal(await page.locator('#cards mark').count(),0);
   await page.locator('#scan-terms').fill('EXCLUDED_TOKEN');
   assert.equal(await page.locator('#cards mark').count(),0);
   assert.equal(await page.locator('#scan-count').textContent(),'0 / 0 matches');
@@ -176,7 +182,7 @@ for(const width of [1440,390])test(`NOTAM classification, time, text and SCAN st
   await page.evaluate(()=>notamSnapshots.refresh());
   assert.match(await page.locator('#coverage-KFNT').innerText(),/Showing retained snapshot/);
   assert.equal(await panel.locator('.reader-notice').count(),1);
-  assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KFNT.notices.length),7);
+  assert.equal(await page.evaluate(()=>notamTransport.snapshot.airports.KFNT.notices.length),8);
   fail=false;
   await page.evaluate(()=>notamSnapshots.refresh());
   assert.equal(await panel.locator('.reader-notice').count(),1);
