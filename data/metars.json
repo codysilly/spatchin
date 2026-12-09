@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-09T17:20:55.760275Z",
+  "updated_utc": "2026-12-09T17:30:55.195906Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -3404,9 +3404,9 @@
     },
     {
       "icaoId": "KSKA",
-      "receiptTime": "2026-12-09T17:03:44.801Z",
-      "obsTime": 1796835360,
-      "reportTime": "2026-12-09T16:56:00.000Z",
+      "receiptTime": "2026-12-09T17:21:26.718Z",
+      "obsTime": 1796836560,
+      "reportTime": "2026-12-09T17:16:00.000Z",
       "temp": 4,
       "dewp": 1,
       "wdir": 150,
@@ -3417,23 +3417,27 @@
       "qcField": 12,
       "wxString": "-RA",
       "metarType": "SPECI",
-      "rawOb": "SPECI KSKA 091656Z 15006KT 10SM -RA FEW018 BKN060 04/01 A3031 RMK AO2A RAB56 SLP280 $",
+      "rawOb": "SPECI KSKA 091716Z 15006KT 10SM -RA BKN013 BKN018 OVC060 04/01 A3031 RMK AO2A RAB1656E1658DZB1658E1659RAB1659 CIG 013V018 BKN013 V SCT CIG 012 RWY05 SLP280 $",
       "lat": 47.612,
       "lon": -117.679,
       "elev": 754,
       "name": "Spokane/Fairchild AFB, WA, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 1800
+          "cover": "BKN",
+          "base": 1300
         },
         {
           "cover": "BKN",
+          "base": 1800
+        },
+        {
+          "cover": "OVC",
           "base": 6000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KSLC",
@@ -3643,31 +3647,34 @@
     },
     {
       "icaoId": "KTPA",
-      "receiptTime": "2026-12-09T16:56:19.634Z",
-      "obsTime": 1796835180,
-      "reportTime": "2026-12-09T17:00:00.000Z",
+      "receiptTime": "2026-12-09T17:22:25.994Z",
+      "obsTime": 1796836740,
+      "reportTime": "2026-12-09T17:19:00.000Z",
       "temp": 25,
       "dewp": 21.1,
-      "wdir": 170,
+      "wdir": 220,
       "wspd": 8,
       "visib": "10+",
-      "altim": 1019.7,
-      "slp": 1019.5,
+      "altim": 1019.4,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KTPA 091653Z 17008KT 10SM BKN014 25/21 A3011 RMK AO2 SLP195 T02500211",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KTPA 091719Z 22008KT 10SM SCT015 OVC080 25/21 A3010 RMK AO2 T02500211",
       "lat": 27.9633,
       "lon": -82.54,
       "elev": 2,
       "name": "Tampa Intl Arpt, FL, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 1400
+          "cover": "SCT",
+          "base": 1500
+        },
+        {
+          "cover": "OVC",
+          "base": 8000
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KTUL",
