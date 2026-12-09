@@ -455,6 +455,55 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(s.delivery.pushes, 3)
         self.assertEqual(s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED")
 
+    def test_recurring_retained_size_limit_recovers_without_new_requests(self):
+        s = self.scenario
+        s.first_publish()
+        policy = s.operations.standing(1, 2, RELEASE, isolate_revision_conflicts=True)
+        s.now += timedelta(hours=1)
+        failed = s.transport(notice("SYNTHETIC-SIZE-RECOVERY"))
+        with patch("nms_engine.reconcile_delta", side_effect=CandidateError("OUTPUT_LIMIT")):
+            with self.assertRaisesRegex(RefreshError, "^CANDIDATE_SIZE_LIMIT$"):
+                s.cycle(policy, failed)
+        prior = s.operations.status()
+        with s.store.review_connect() as db:
+            attempt = db.execute(
+                "SELECT id FROM attempts WHERE error='CANDIDATE_SIZE_LIMIT'"
+            ).fetchone()[0]
+            body = db.execute("SELECT body FROM responses WHERE attempt=?", (attempt,)).fetchone()[0]
+        args = (attempt, sha256(body), prior["watermark"])
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+            s.operations.review_retained_delta(*args)
+        with patch("nms_baseline_candidate.MAX_CANDIDATE_BYTES", 0):
+            review = s.operations.review_retained_delta(*args, isolate=True)
+            self.assertEqual(review["failure"], "CANDIDATE_SIZE_LIMIT")
+            self.assertEqual(s.operations.status(), prior)
+            s.operations.recover_retained_delta(
+                *args, None, review["approval_sha256"], isolate=True
+            )
+        current = s.operations.status()
+        self.assertIsNone(current["ledger_recovery"])
+        self.assertEqual(current["watermark"], review["watermark"])
+        for key in ("accounted_attempts", "accounted_calls", "retained_responses"):
+            self.assertEqual(current[key], prior[key])
+        state, _ = s.operations._ledger()
+        self.assertTrue(state["production_candidate_b64"].startswith("zlib:"))
+        self.assertEqual(accepted_candidate(state)["watermark"], review["watermark"])
+        corrupted = {**state, "production_candidate_b64": "zlib:AAAA"}
+        with self.assertRaisesRegex(CandidateError, "STORE_STATE_INVALID"):
+            accepted_candidate(corrupted)
+        with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
+            s.operations.recover_publication(policy["approval_sha256"])
+        delivered = s.operations.recover_publication(review["publication_approval_sha256"])
+        self.assertEqual(delivered["sha256"], review["manifest"]["sha256"])
+        self.assertIsNone(s.operations.state()["pending"])
+        self.assertEqual(len(failed.requests), 2)
+        self.assertEqual(
+            s.operations.recover_retained_delta(
+                *args, None, review["approval_sha256"], isolate=True
+            )["status"],
+            "ALREADY_RECOVERED",
+        )
+
     def test_c070_conflicts_are_quarantined_atomically_and_remain_withheld(self):
         s = self.scenario
         s.first_publish()
@@ -636,6 +685,10 @@ class OperationsTests(unittest.TestCase):
             payload["data"]["geojson"][0]["synthetic_field"] = "\ud800"
             return reconcile_delta(prior, payload, **options)
 
+        def reconcile_with_small_byte_limit(prior, payload, **options):
+            options["max_bytes"] = 1
+            return reconcile_delta(prior, payload, **options)
+
         cases = (
             ("invalid record", "INVALID_CANDIDATE", None, {}),
             ("bad archive", "INVALID_CANDIDATE", reconcile_with_bad_archive, notice("NEW")),
@@ -648,7 +701,7 @@ class OperationsTests(unittest.TestCase):
             (
                 "byte limit",
                 "CANDIDATE_SIZE_LIMIT",
-                partial(reconcile_delta, max_bytes=1),
+                reconcile_with_small_byte_limit,
                 notice("NEW"),
             ),
             (
@@ -740,7 +793,12 @@ class OperationsTests(unittest.TestCase):
                     ).fetchone()
                 self.assertEqual(code, expected)
                 if expected != "CONFLICT":
-                    with self.assertRaisesRegex(PublicationError, "RECOVERY_ATTEMPT_MISMATCH"):
+                    recovery_error = (
+                        "RECOVERY_PUBLICATION_MISMATCH"
+                        if expected == "CANDIDATE_SIZE_LIMIT"
+                        else "RECOVERY_ATTEMPT_MISMATCH"
+                    )
+                    with self.assertRaisesRegex(PublicationError, recovery_error):
                         s.operations.review_retained_delta(
                             attempt, sha256(stored), old["watermark"]
                         )

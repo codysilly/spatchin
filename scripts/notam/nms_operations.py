@@ -23,7 +23,12 @@ from c070_notam_partition import load_versioned_registry
 from capture_global_delta import MAX_RESPONSE_BYTES, STORAGE_REQUIRED_BYTES, TIMEOUT_SECONDS
 from capture_storage import StorageError
 from import_nms_history import HistoryImportError, strict_json
-from nms_baseline_candidate import CandidateError, production_state_values, reconcile_delta
+from nms_baseline_candidate import (
+    MAX_DELTA_CANDIDATE_BYTES,
+    CandidateError,
+    production_state_values,
+    reconcile_delta,
+)
 from nms_engine import accepted_candidate, collect_engine, delta_provenance
 from nms_http import HTTPAdapter
 from nms_pages_delivery import MAX_PUBLIC_BYTES, PUBLIC_URL, REMOTE, PagesDelivery, sha256, verify
@@ -313,7 +318,9 @@ class Operations:
         row = next(row for row in rows if row[0] == attempt)
         _, kind, reserved, accounted, status, error = row
         enforce(
-            (kind, status, error) == ("delta", "FAILED_ACCOUNTED", "CONFLICT"),
+            kind == "delta"
+            and status == "FAILED_ACCOUNTED"
+            and error in ("CONFLICT", "CANDIDATE_SIZE_LIMIT"),
             "RECOVERY_ATTEMPT_MISMATCH",
         )
         calls = db.execute(
@@ -363,6 +370,8 @@ class Operations:
             "response_sha256": response_sha,
             "response_bytes": size,
         }
+        if error == "CANDIDATE_SIZE_LIMIT":
+            evidence["failure"] = error
         receipt = state.get("retained_delta_recovery")
         if receipt is not None and receipt["attempt"] == attempt:
             enforce(
@@ -372,7 +381,7 @@ class Operations:
             return receipt, None
         enforce(
             state["active"] is None
-            and state["recovery"] == "CONFLICT"
+            and state["recovery"] == error
             and state.get("production_active_attempt") is None
             and state.get("production_active_approval") is None
             and instant(state["watermark"]) == lower
@@ -456,6 +465,8 @@ class Operations:
             )
             return {**evidence, "status": "ALREADY_RECOVERED"}, None
         publication = self._retained_publication(state, self.state())
+        if evidence.get("failure") == "CANDIDATE_SIZE_LIMIT":
+            enforce(isolate and publication, "RECOVERY_PUBLICATION_MISMATCH")
         prior = accepted_candidate(state)
         enforce(
             instant(retrieval_evidence(prior)) <= instant(evidence["attempt_reserved_utc"]),
@@ -479,6 +490,7 @@ class Operations:
                     requested_since_utc=evidence["requested_since_utc"],
                     received_utc=evidence["received_utc"],
                     request_started_utc=evidence["delta_reserved_utc"],
+                    **({"max_bytes": MAX_DELTA_CANDIDATE_BYTES} if publication else {}),
                     preserve_unresolved_pair=preserve_pair,
                     isolate_revision_conflicts=isolate,
                     response_provenance=delta_provenance(db, body, evidence["received_utc"])

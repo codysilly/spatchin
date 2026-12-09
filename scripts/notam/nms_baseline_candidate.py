@@ -16,6 +16,7 @@ from datetime import timedelta
 import hashlib
 import json
 import re
+import zlib
 
 from c070_notam_partition import load_registry, load_versioned_registry
 from nms_refresh import encode, payload_features, source_record
@@ -24,6 +25,8 @@ from nms_refresh_contract import RefreshError, instant, resource_exhausted, stam
 
 MAX_RECORDS = 100_000
 MAX_CANDIDATE_BYTES = 512 * 1024 * 1024
+MAX_DELTA_CANDIDATE_BYTES = 640 * 1024 * 1024
+COMPRESSED_CANDIDATE_PREFIX = "zlib:"
 DISPLAY_LIMIT = 30
 INCOMPLETE_WARNING = "Incomplete — conflicting FAA record withheld."
 
@@ -1008,12 +1011,21 @@ def production_state_values(candidate, *, generated_utc):
     if candidate.get("baseline_established") is not True or candidate.get("watermark") is None:
         raise CandidateError("VALIDATION_REQUIRED")
     snapshot = publication_snapshot(candidate, generated_utc=generated_utc)
+    raw_candidate = _candidate_bytes(candidate)
+    if len(raw_candidate) > MAX_DELTA_CANDIDATE_BYTES:
+        raise CandidateError("OUTPUT_LIMIT")
+    prefix = ""
+    if len(raw_candidate) > MAX_CANDIDATE_BYTES:
+        # Keep the large candidate within SQLite's single-value limit without
+        # discarding originals or changing the existing snapshot representation.
+        raw_candidate = zlib.compress(raw_candidate, level=1)
+        prefix = COMPRESSED_CANDIDATE_PREFIX
     return {
         "baseline": True,
         "watermark": candidate["watermark"],
         "catalog": candidate["catalog"],
         "published_b64": base64.b64encode(_candidate_bytes(snapshot)).decode(),
-        "production_candidate_b64": base64.b64encode(_candidate_bytes(candidate)).decode(),
+        "production_candidate_b64": prefix + base64.b64encode(raw_candidate).decode(),
         "publication_candidate_status": "ACCEPTED_PRIVATE_NOT_PUBLISHED",
     }, len(snapshot["airports"])
 

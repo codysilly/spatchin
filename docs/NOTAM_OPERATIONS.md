@@ -84,6 +84,26 @@ if ($LASTEXITCODE -ne 0 -or $Delivered.status -ne 'PUBLIC_DIGEST_VERIFIED' -or
 
 Both recovery commands make zero FAA requests. A publication retry uses the same approved bytes and original pending cycle. Obtain a fresh standing approval for the new pinned release before updating the existing disabled launcher. Confirm its original principal, protected credential handling, schedule and two-hour freshness before separately authorized activation.
 
+### Recover a recurring private candidate size failure
+
+For a `CANDIDATE_SIZE_LIMIT` hold, the revised collector can review the exact
+retained response of the latest failed recurring cycle. Use the same attempt,
+response digest and accepted watermark arguments with `--isolate-revision-conflicts`
+for both review and recovery. The review requires the existing pending publication
+state, binds the failure and candidate bytes, and reports the proposed cursor
+deadline and separate publication approval. A replay that exceeds the candidate
+or publication bounds continues to fail.
+
+The recurring reconciler has a 640 MiB private candidate limit. Candidates over
+512 MiB are stored with lossless compression in the existing state entry. Earlier
+collector releases cannot open that encoding. Before private acceptance, pause the
+task, verify a protected quiescent backup, check available disk and commit headroom,
+and obtain owner approval of the review digest. Apply recovery before the proposed
+cursor deadline. If approved, use the review's `publication_approval_sha256` with
+`recover-publication`. Verify the resulting digest and the displayed freshness
+and coverage. Install and activate a capable pinned release only under its
+separate standing approval. The original attempt and response remain accounted.
+
 ## 4. Review the exact publication candidate
 
 ```powershell
