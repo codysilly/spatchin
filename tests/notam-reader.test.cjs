@@ -297,3 +297,56 @@ test('replacement validity, scoped estimates, permanent notices and revision ord
  assert.match(reader.summary('KPIT',boundary),/NEW_REVISION/);
  assert.doesNotMatch(reader.summary('KPIT',boundary),/OLD_REVISION/);
 });
+
+test('corroborated fixed NOTAMR validity expires at its own UTC end, not a predecessor end',()=>{
+ const start='2026-12-06T04:30:00Z',end='2026-12-06T11:30:00Z', inventory=['08L','26R'];
+ const fields='Q) SYNTHETIC  A) KATL  B) 2612060430  C) 2612061130  E) SYNTHETIC RWY 08L/26R';
+ const notice={id:'synthetic-replacement',number:'SYN-R',type:'N',classification:'DOM',
+  provider_lifecycle:{type:'N'},effectiveStart:start,effectiveEnd:end,
+  formatted_texts:[local('SYNTHETIC RWY 08L/26R 2612060430-2612061130'),
+   {type:'ICAO',field:'formattedText',text:'12/001 NOTAMR  '+fields}]};
+ const multiline={...notice,id:'multiline',number:'SYN-M',formatted_texts:[notice.formatted_texts[0],
+  {...notice.formatted_texts[1],text:'12/002 NOTAMR A0001/26\r\n'+fields.replace(/  (?=[QABCE]\))/g,'\r\n')}]};
+ const conflicting={...notice,id:'conflict',number:'SYN-X',formatted_texts:[notice.formatted_texts[0],
+  {...notice.formatted_texts[1],text:notice.formatted_texts[1].text.replace('C) 2612061130','C) 2612061230')}]};
+ const estimated={...notice,id:'estimated',number:'SYN-E',formatted_texts:[local('SYNTHETIC RWY 08L/26R 2612060430-2612061130EST'),notice.formatted_texts[1]]};
+ const missing={...notice,id:'missing-icao-end',number:'SYN-MISSING',formatted_texts:[notice.formatted_texts[0],
+  {...notice.formatted_texts[1],text:notice.formatted_texts[1].text.replace('  C) 2612061130','')}]};
+ const snapshot={airports:{KATL:{notices:[notice,multiline,conflicting,estimated,missing]}}};
+ const original=structuredClone(snapshot);reader.set(snapshot,'Refresh failed');
+ const expiry=Date.parse(end);
+ const before=reader.view('KATL',inventory,expiry-1);
+ assert.equal(before.items.length,5);assert.equal(before.nextChange,expiry);
+ for(const now of [expiry,expiry+1]){
+  const view=reader.view('KATL',inventory,now);
+  assert.deepEqual(view.items.map(n=>n.id).sort(),['conflict','estimated','missing-icao-end']);
+  assert.match(reader.cell('KATL','26R',inventory,view),/NOTAMs \(3\)/);
+  assert.match(reader.summary('KATL',now,'',view),/NOTAM<span data-scan-ignore> \(3\)/);
+ }
+ assert.deepEqual(snapshot,original);
+});
+
+test('explicit matching cancellation timestamps remove only the same fixed notice at the cancellation boundary',()=>{
+ const start='2026-12-07T06:19:00Z',end='2026-12-08T06:19:00Z',cancel='2026-12-07T13:07:00.000Z';
+ const localNotice=local('SYNTHETIC RWY 26R 2612070619-2612080619');
+ const originalNotice={id:'cancelled',number:'SYN-C',type:'N',classification:'DOM',effectiveStart:start,effectiveEnd:end,
+  lastUpdated:'2026-12-07T13:10:00Z',cancelationDate:cancel,provider_lifecycle:{type:'N',cancelationDate:cancel},formatted_texts:[localNotice,
+   {type:'ICAO',field:'formattedText',text:'12/003 NOTAMR  Q) SYNTHETIC  A) KATL  B) 2612070619  C) 2612080619  E) SYNTHETIC RWY 26R'}]};
+ const notices=[originalNotice,
+  {...originalNotice,id:'different',number:'SYN-D',provider_lifecycle:{type:'N',cancelationDate:'2026-12-07T14:00:00Z'}},
+  {...originalNotice,id:'missing',number:'SYN-M',cancelationDate:undefined},
+  {...originalNotice,id:'invalid',number:'SYN-I',cancelationDate:'2026-02-30T13:07:00Z',provider_lifecycle:{type:'N',cancelationDate:'2026-02-30T13:07:00Z'}},
+  {...originalNotice,id:'early',number:'SYN-E',cancelationDate:'2026-12-07T01:00:00Z',provider_lifecycle:{type:'N',cancelationDate:'2026-12-07T01:00:00Z'}},
+  {...originalNotice,id:'estimated',number:'SYN-EST',formatted_texts:[local('SYNTHETIC RWY 26R 2612070619-2612080619EST')]},
+  {...originalNotice,id:'permanent',number:'SYN-PERM',effectiveEnd:'PERM',formatted_texts:[local('SYNTHETIC RWY 26R 2612070619-PERM')]},
+  {...originalNotice,id:'duplicate',number:'SYN-DUP'},
+  {...originalNotice,id:'duplicate',number:'SYN-DUP',cancelationDate:undefined}];
+ const snapshot={retrieved_utc:'2026-12-07T14:00:00Z',airports:{KATL:{notices}}};const original=structuredClone(snapshot);
+ reader.set(snapshot);const inventory=['26R'],boundary=Date.parse(cancel);
+ const before=reader.view('KATL',inventory,boundary-1);assert.equal(before.items.length,7);assert.equal(before.nextChange,boundary);
+ const after=reader.view('KATL',inventory,boundary);
+ assert.deepEqual(after.items.map(n=>n.id).sort(),['different','duplicate','invalid','missing']);
+ assert.match(reader.cell('KATL','26R',inventory,after),/NOTAMs \(4\)/);
+ assert.match(reader.summary('KATL',boundary,'',after),/NOTAM<span data-scan-ignore> \(4\)/);
+ assert.deepEqual(snapshot,original);
+});
