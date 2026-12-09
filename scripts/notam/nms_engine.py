@@ -9,11 +9,14 @@ Tests and validation use synthetic inputs and isolated stores.
 from __future__ import annotations
 
 import base64
+import zlib
 import hashlib
 import json
 
 from import_nms_history import HistoryImportError, strict_json
 from nms_baseline_candidate import (
+    COMPRESSED_CANDIDATE_PREFIX,
+    MAX_DELTA_CANDIDATE_BYTES,
     CandidateError,
     accept_production_candidate,
     build_initial_candidate,
@@ -62,8 +65,17 @@ def _failure_code(error):
 
 def accepted_candidate(state):
     try:
-        candidate = json.loads(base64.b64decode(state["production_candidate_b64"], validate=True))
-    except (KeyError, TypeError, ValueError, RecursionError):
+        encoded = state["production_candidate_b64"]
+        if not isinstance(encoded, str):
+            raise ValueError()
+        payload = base64.b64decode(encoded.removeprefix(COMPRESSED_CANDIDATE_PREFIX), validate=True)
+        if encoded.startswith(COMPRESSED_CANDIDATE_PREFIX):
+            inflater = zlib.decompressobj()
+            payload = inflater.decompress(payload, MAX_DELTA_CANDIDATE_BYTES + 1)
+            if not inflater.eof or inflater.unused_data or len(payload) > MAX_DELTA_CANDIDATE_BYTES:
+                raise ValueError()
+        candidate = json.loads(payload)
+    except (KeyError, TypeError, ValueError, RecursionError, zlib.error):
         raise CandidateError("STORE_STATE_INVALID") from None
     if (
         not isinstance(candidate, dict)
@@ -332,6 +344,7 @@ def collect_engine(
                     requested_since_utc=prior["watermark"],
                     received_utc=stamp(received_at),
                     request_started_utc=stamp(started),
+                    max_bytes=MAX_DELTA_CANDIDATE_BYTES,
                     preserve_non_c070_conflicts=preserve_non_c070_conflicts,
                     isolate_revision_conflicts=isolate_revision_conflicts,
                     response_provenance=delta_provenance(db, body, stamp(received_at))
