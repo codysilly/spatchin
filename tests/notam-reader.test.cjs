@@ -229,3 +229,124 @@ test('classification gates grouping, expiration, text, runway references and mis
  assert.match(reader.summary('KMSN',now),/NOTAM DATA UNAVAILABLE/);
  assert.deepEqual(snapshot,original);
 });
+
+test('verified cancellations leave current airport and runway lists while source records survive',()=>{
+ const cancellation='2026-12-08T07:44:00.000Z';
+ const retrieved='2026-12-08T13:52:25.239961Z';
+ const raw=local('SYNTHETIC RWY 10R KPIT_CANCELLED 2612080436-2612091500');
+ const record={
+  id:'synthetic-kpit',number:'12/075',year:'2026',classification:'DOM',type:'N',
+  effectiveStart:'2026-12-08T04:36:00Z',effectiveEnd:'2026-12-09T15:00:00Z',
+  lastUpdated:'2026-12-08T07:45:00Z',cancelationDate:cancellation,
+  provider_lifecycle:{type:'N',cancelationDate:cancellation},formatted_texts:[raw]
+ };
+ const notices=[
+  record,
+  {...record,id:'cancelled before start',effectiveStart:'2026-12-09T00:00:00Z',
+   formatted_texts:[local('SYNTHETIC RWY 10R CANCELLED_BEFORE_START')]},
+  {...record,id:'future estimate',lastUpdated:'2026-12-08T07:43:00Z',
+   formatted_texts:[local('SYNTHETIC RWY 10R CANCELLATION_AFTER_REVISION')]},
+  {...record,id:'conflicting date',provider_lifecycle:{type:'N',cancelationDate:'2026-12-08T08:04:00Z'},
+   formatted_texts:[local('SYNTHETIC RWY 10R CONFLICTING_DATE')]},
+  {...record,id:'malformed date',cancelationDate:'2026-02-30T07:44:00Z',
+   provider_lifecycle:{type:'N',cancelationDate:'2026-02-30T07:44:00Z'},
+   formatted_texts:[local('SYNTHETIC RWY 10R MALFORMED_DATE')]},
+  {...record,id:'cancel message',type:'C',provider_lifecycle:{type:'C'},cancelationDate:undefined,
+   formatted_texts:[local('SYNTHETIC RWY 10R CANCELLATION_MESSAGE')]},
+  {...record,id:'missing revision time',lastUpdated:undefined,
+   formatted_texts:[local('SYNTHETIC RWY 10R MISSING_REVISION')]}
+ ];
+ const source={retrieved_utc:retrieved,airports:{KPIT:{notices}}};
+ reader.set(source);
+ const boundary=Date.parse(cancellation);
+ assert.ok(reader.view('KPIT',['10R'],boundary-1).items.some(n=>n.id===record.id));
+ const view=reader.view('KPIT',['10R'],boundary);
+ assert.deepEqual(view.items.map(n=>n.id),['future estimate','conflicting date','malformed date','missing revision time']);
+ const html=reader.summary('KPIT',boundary,'',view)+reader.row('KPIT','10R',['10R'],view);
+ assert.doesNotMatch(html,/KPIT_CANCELLED|CANCELLED_BEFORE_START|CANCELLATION_MESSAGE/);
+ assert.equal(reader.airportRecords('KPIT').length,7);
+ assert.equal(notices[0].formatted_texts[0],raw);
+});
+
+test('replacement validity, scoped estimates, permanent notices and revision order use their own evidence',()=>{
+ const start='2026-12-08T04:00:00Z',end='2026-12-08T08:00:00Z';
+ const lastUpdated='2026-12-08T04:30:00Z';
+ const common={number:'12/081',year:'2026',effectiveStart:start,effectiveEnd:end,lastUpdated};
+ const compact={type:'ICAO',field:'formattedText',
+  text:'A0002/26 NOTAMR A0001/26  Q) KZOB/QXXXX/IV/NBO/A/000/999/00000N00000W005  A) KPIT  B) 2612080400  C) 2612080800  E) SYNTHETIC RWY 10R'};
+ const estimate=local('SYNTHETIC RWY 10R 2612080400-2612080800EST');
+ const old={...common,id:'revision',lastUpdated:'2026-12-08T04:15:00Z',formatted_texts:[local('SYNTHETIC OLD_REVISION')]};
+ const newRevision={...common,id:'revision',effectiveEnd:'PERM',formatted_texts:[local('SYNTHETIC NEW_REVISION')]};
+ const notices=[
+  {...common,id:'replacement',type:'R',formatted_texts:[compact]},
+  {...common,id:'unlinked predecessor',number:'A0001/26',effectiveEnd:'PERM',formatted_texts:[local('SYNTHETIC PREDECESSOR')]},
+  {...common,id:'unknown estimate',formatted_texts:[estimate]},
+  {...common,id:'domestic estimate',classification:'DOM',formatted_texts:[estimate]},
+  {...common,id:'permanent',classification:'DOM',formatted_texts:[local('SYNTHETIC RWY 10R 2612080400-PERM')]},
+  {...common,id:'conflicting revision',formatted_texts:[local('SYNTHETIC RWY 10R')]},
+  {...common,id:'conflicting revision',effectiveEnd:'PERM',formatted_texts:[local('SYNTHETIC RWY 10R PERM')]},
+  newRevision,old
+ ];
+ const source={retrieved_utc:'2026-12-08T09:00:00Z',airports:{KPIT:{notices}}};
+ const ids=time=>reader.view('KPIT',['10R'],time,source).items.map(n=>n.id);
+ const boundary=Date.parse(end);
+ assert.ok(ids(boundary-1).includes('replacement'));
+ assert.ok(ids(boundary-1).includes('domestic estimate'));
+ assert.deepEqual(new Set(ids(boundary)),new Set(['unlinked predecessor','unknown estimate','permanent','conflicting revision','revision']));
+ reader.set(source);
+ assert.match(reader.summary('KPIT',boundary),/NEW_REVISION/);
+ assert.doesNotMatch(reader.summary('KPIT',boundary),/OLD_REVISION/);
+});
+
+test('corroborated fixed NOTAMR validity expires at its own UTC end, not a predecessor end',()=>{
+ const start='2026-12-06T04:30:00Z',end='2026-12-06T11:30:00Z', inventory=['08L','26R'];
+ const fields='Q) SYNTHETIC  A) KATL  B) 2612060430  C) 2612061130  E) SYNTHETIC RWY 08L/26R';
+ const notice={id:'synthetic-replacement',number:'SYN-R',type:'N',classification:'DOM',
+  provider_lifecycle:{type:'N'},effectiveStart:start,effectiveEnd:end,
+  formatted_texts:[local('SYNTHETIC RWY 08L/26R 2612060430-2612061130'),
+   {type:'ICAO',field:'formattedText',text:'12/001 NOTAMR  '+fields}]};
+ const multiline={...notice,id:'multiline',number:'SYN-M',formatted_texts:[notice.formatted_texts[0],
+  {...notice.formatted_texts[1],text:'12/002 NOTAMR A0001/26\r\n'+fields.replace(/  (?=[QABCE]\))/g,'\r\n')}]};
+ const conflicting={...notice,id:'conflict',number:'SYN-X',formatted_texts:[notice.formatted_texts[0],
+  {...notice.formatted_texts[1],text:notice.formatted_texts[1].text.replace('C) 2612061130','C) 2612061230')}]};
+ const estimated={...notice,id:'estimated',number:'SYN-E',formatted_texts:[local('SYNTHETIC RWY 08L/26R 2612060430-2612061130EST'),notice.formatted_texts[1]]};
+ const missing={...notice,id:'missing-icao-end',number:'SYN-MISSING',formatted_texts:[notice.formatted_texts[0],
+  {...notice.formatted_texts[1],text:notice.formatted_texts[1].text.replace('  C) 2612061130','')}]};
+ const snapshot={airports:{KATL:{notices:[notice,multiline,conflicting,estimated,missing]}}};
+ const original=structuredClone(snapshot);reader.set(snapshot,'Refresh failed');
+ const expiry=Date.parse(end);
+ const before=reader.view('KATL',inventory,expiry-1);
+ assert.equal(before.items.length,5);assert.equal(before.nextChange,expiry);
+ for(const now of [expiry,expiry+1]){
+  const view=reader.view('KATL',inventory,now);
+  assert.deepEqual(view.items.map(n=>n.id).sort(),['conflict','estimated','missing-icao-end']);
+  assert.match(reader.cell('KATL','26R',inventory,view),/NOTAMs \(3\)/);
+  assert.match(reader.summary('KATL',now,'',view),/NOTAM<span data-scan-ignore> \(3\)/);
+ }
+ assert.deepEqual(snapshot,original);
+});
+
+test('explicit matching cancellation timestamps remove only the same fixed notice at the cancellation boundary',()=>{
+ const start='2026-12-07T06:19:00Z',end='2026-12-08T06:19:00Z',cancel='2026-12-07T13:07:00.000Z';
+ const localNotice=local('SYNTHETIC RWY 26R 2612070619-2612080619');
+ const originalNotice={id:'cancelled',number:'SYN-C',type:'N',classification:'DOM',effectiveStart:start,effectiveEnd:end,
+  lastUpdated:'2026-12-07T13:10:00Z',cancelationDate:cancel,provider_lifecycle:{type:'N',cancelationDate:cancel},formatted_texts:[localNotice,
+   {type:'ICAO',field:'formattedText',text:'12/003 NOTAMR  Q) SYNTHETIC  A) KATL  B) 2612070619  C) 2612080619  E) SYNTHETIC RWY 26R'}]};
+ const notices=[originalNotice,
+  {...originalNotice,id:'different',number:'SYN-D',provider_lifecycle:{type:'N',cancelationDate:'2026-12-07T14:00:00Z'}},
+  {...originalNotice,id:'missing',number:'SYN-M',cancelationDate:undefined},
+  {...originalNotice,id:'invalid',number:'SYN-I',cancelationDate:'2026-02-30T13:07:00Z',provider_lifecycle:{type:'N',cancelationDate:'2026-02-30T13:07:00Z'}},
+  {...originalNotice,id:'early',number:'SYN-E',cancelationDate:'2026-12-07T01:00:00Z',provider_lifecycle:{type:'N',cancelationDate:'2026-12-07T01:00:00Z'}},
+  {...originalNotice,id:'estimated',number:'SYN-EST',formatted_texts:[local('SYNTHETIC RWY 26R 2612070619-2612080619EST')]},
+  {...originalNotice,id:'permanent',number:'SYN-PERM',effectiveEnd:'PERM',formatted_texts:[local('SYNTHETIC RWY 26R 2612070619-PERM')]},
+  {...originalNotice,id:'duplicate',number:'SYN-DUP'},
+  {...originalNotice,id:'duplicate',number:'SYN-DUP',cancelationDate:undefined}];
+ const snapshot={retrieved_utc:'2026-12-07T14:00:00Z',airports:{KATL:{notices}}};const original=structuredClone(snapshot);
+ reader.set(snapshot);const inventory=['26R'],boundary=Date.parse(cancel);
+ const before=reader.view('KATL',inventory,boundary-1);assert.equal(before.items.length,7);assert.equal(before.nextChange,boundary);
+ const after=reader.view('KATL',inventory,boundary);
+ assert.deepEqual(after.items.map(n=>n.id).sort(),['different','duplicate','invalid','missing']);
+ assert.match(reader.cell('KATL','26R',inventory,after),/NOTAMs \(4\)/);
+ assert.match(reader.summary('KATL',boundary,'',after),/NOTAM<span data-scan-ignore> \(4\)/);
+ assert.deepEqual(snapshot,original);
+});
