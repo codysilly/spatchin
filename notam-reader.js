@@ -42,7 +42,7 @@ export const NotamReader = (() => {
   const time=Date.parse(iso+fraction+'Z');
   return Number.isFinite(time)&&new Date(time).toISOString().startsWith(iso)?time:null;
  }
- const representations=n=>Array.isArray(n.formatted_texts)?n.formatted_texts:[];
+ const representations=n=>Array.isArray(n.formatted_texts)?n.formatted_texts.filter(t=>typeof t?.text==='string'):[];
  const localTexts=n=>[...new Set(representations(n).filter(t=>t?.type==='LOCAL_FORMAT'&&typeof t.text==='string'&&t.text.trim()).map(t=>t.text))];
  const icaoHeader=/^\s*\(?[A-Z0-9]+\/\d{2,4}[ \t]+NOTAM([NRC])\b/;
  function icaoFields(text){

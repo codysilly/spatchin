@@ -25,6 +25,8 @@ test('TAF expiration and NOTAM snapshot health are distinct',async()=>{
  notam.airports.KMEM.notices.push({text:'SYNTHETIC'});
  assert.equal(status().state,'current');
  assert.match(status().detail,/1 snapshot records/);
+ notam.airports.KMEM.notices[0].formatted_texts=[null,{type:'LOCAL_FORMAT'},{type:'LOCAL_FORMAT',text:42}];
+ assert.match(status().detail,/0 shown from 1 snapshot records.*source text missing/);
  assert.equal(airportStatus('NOTAM',notam,'ORD',now).state,'missing');
  assert.equal(airportStatus('NOTAM',null,'MEM',now).state,'unavailable');
  assert.equal(status(now+2*3600000).state,'current');
