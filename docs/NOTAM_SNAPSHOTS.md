@@ -47,13 +47,27 @@ eligible. This rule runs before grouping, validity checks, text selection and
 runway matching. Excluded records contribute no missing-text warning. The
 airport header shows the number of displayed groups as `NOTAM (n)`.
 
-The dashboard filters verified fixed validity ends at the current UTC instant,
-including when it renders a stale or retained snapshot. The airport count, runway
-counts and SCAN use the same display records. An open dashboard updates at the
-validity boundary and when it resumes. Future-effective notices show their start
-time. Estimated, permanent and uncertain validity remain visible when complete
-text is available. Cancellation and replacement messages retain their original
-text and relationships.
+The dashboard filters verified validity ends and explicit, same-record
+cancellations at the current UTC instant, including on stale or retained
+snapshots. NMS deltas carry active and inactive records. A `cancelationDate`
+later than the record's `lastUpdated` does not establish a completed cancellation.
+Consistent cancellation-message metadata keeps standalone cancellation messages
+out of current lists. A replacement can expire on its corroborated validity end.
+The published records lack verified provider links to predecessor identities,
+so an ICAO translation header alone does not remove a different notice.
+
+Future-effective notices show their start time. Permanent notices stay visible
+until a verified disposition. A verified domestic FAA estimated end follows
+[FAA Order JO 7930.2, NOTAM validity](https://www.faa.gov/air_traffic/publications/atpubs/Notam_html/chap4_section_2.html).
+Estimated ends of unclear origin and ambiguous lifecycle evidence leave records
+eligible. When the same provider identity has ordered revisions, the reader uses
+the latest verified revision. The private reconciler preserves originals, retains
+absent records across deltas and quarantines eligible conflicting revisions.
+
+The airport and runway lists, SCAN, and Backend shown count use the same display
+records. Backend also reports the raw record count. Open dashboards update at the
+validity boundary and on resume. The published snapshot and its coverage and
+retrieval evidence remain available independently of the current display.
 
 The reader prefers original LOCAL_FORMAT text and can display a complete
 provider ICAO formatted message when local text is unavailable. It counts each

@@ -1,4 +1,5 @@
 import { AirportCatalog, AirportMetadata } from './airport-catalog.js';
+import { NotamReader } from './notam-reader.js';
 
 export const FEEDS = Object.freeze([
   {name:'METAR',file:'metars.json',time:'updated_utc'},
@@ -75,7 +76,8 @@ export function airportStatus(feed,snapshot,code,now){
     const policy=snapshot.publication,limit=policy?.stale_after_hours;
     const freshness=policy?.freshness_policy==='AGE_LIMIT'&&Number.isInteger(limit)&&limit>=1&&limit<=24&&stamp(snapshot.retrieved_utc)<=now?fresh(snapshot.retrieved_utc,now,limit*HOUR):'unknown';
     const conflict=entry.completeness==='INCOMPLETE';
-    const detail=entry.notices.length+' snapshot records; retrieved: '+utc(stamp(snapshot.retrieved_utc))+(conflict?'; conflicting FAA record withheld':'');
+    const display=NotamReader.view(station,[],now,snapshot);
+    const detail=display.items.length+' shown from '+entry.notices.length+' snapshot records; retrieved: '+utc(stamp(snapshot.retrieved_utc))+(conflict?'; conflicting FAA record withheld':display.missing?'; source text missing':'');
     if(freshness==='stale')return result('stale',detail);
     if(conflict)return result('partial',detail+'; freshness: '+freshness);
     return result(freshness,detail);
