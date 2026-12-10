@@ -24,12 +24,17 @@ from capture_global_delta import MAX_RESPONSE_BYTES, STORAGE_REQUIRED_BYTES, TIM
 from capture_storage import StorageError
 from import_nms_history import HistoryImportError, strict_json
 from nms_baseline_candidate import (
-    MAX_DELTA_CANDIDATE_BYTES,
     CandidateError,
     production_state_values,
     reconcile_delta,
 )
-from nms_engine import accepted_candidate, collect_engine, delta_provenance
+from nms_candidate_storage import MAX_CANDIDATE_BYTES, MAX_DELTA_CANDIDATE_BYTES
+from nms_engine import (
+    accepted_candidate,
+    accepted_candidate_with_capacity,
+    collect_engine,
+    delta_provenance,
+)
 from nms_http import HTTPAdapter
 from nms_pages_delivery import MAX_PUBLIC_BYTES, PUBLIC_URL, REMOTE, PagesDelivery, sha256, verify
 from nms_publication import PublicationError, build_candidate, retrieval_evidence
@@ -167,7 +172,7 @@ class Operations:
 
     @staticmethod
     def _health(state, rows, now):
-        candidate = accepted_candidate(state)
+        candidate, capacity = accepted_candidate_with_capacity(state)
         watermark = state["watermark"]
         deadline = instant(watermark) + LOOKBACK
         latest = max(
@@ -222,11 +227,23 @@ class Operations:
             "active_attempt": state["active"],
             "ledger_recovery": state["recovery"],
             "blockers": blockers,
+            "capacity": capacity,
         }
+
+    def _storage_capacity(self):
+        try:
+            required = (
+                STORAGE_REQUIRED_BYTES + 2 * (self.store.root / "account.sqlite3").stat().st_size
+            )
+            ready = shutil.disk_usage(self.store.root).free >= required
+        except OSError:
+            return {"storage_required_bytes": None, "storage_ready": False}
+        return {"storage_required_bytes": required, "storage_ready": ready}
 
     def status(self):
         state, rows = self._ledger()
         health = self._health(state, rows, self.clock())
+        health["capacity"].update(self._storage_capacity())
         operations = self.state()
         return {"status": "READ_ONLY", **health, "publication": operations}
 
@@ -274,12 +291,12 @@ class Operations:
         isolate_revision_conflicts=False,
     ):
         auth_request(credentials)
-        free = shutil.disk_usage(self.store.root).free
-        enforce(
-            free
-            >= STORAGE_REQUIRED_BYTES + 2 * (self.store.root / "account.sqlite3").stat().st_size,
-            "PRIVATE_STORAGE_CAPACITY_UNAVAILABLE",
-        )
+
+        def check_reservation(db, state, now):
+            if not self._storage_capacity()["storage_ready"]:
+                raise RefreshError("PRIVATE_STORAGE_CAPACITY_UNAVAILABLE")
+            return guard(db, state, now)
+
         return collect_engine(
             self.store,
             mode="delta",
@@ -287,7 +304,7 @@ class Operations:
             transport=transport,
             credentials=credentials,
             max_bytes=MAX_RESPONSE_BYTES,
-            validate_reservation=guard,
+            validate_reservation=check_reservation,
             validate_candidate=lambda candidate: self._project(candidate, freshness),
             preserve_non_c070_conflicts=preserve_non_c070_conflicts,
             isolate_revision_conflicts=isolate_revision_conflicts,
@@ -397,7 +414,7 @@ class Operations:
         )
         return evidence, body
 
-    def _retained_publication(self, state, ops):
+    def _retained_publication(self, state, ops, *, prior=None):
         if ops == EMPTY:
             return {}
         pending, verified = ops["pending"], ops["verified"]
@@ -408,7 +425,9 @@ class Operations:
             and pending["kind"] == "recurring"
             and pending["prior_watermark"] == state["watermark"]
             and instant(verified["retrieved_utc"])
-            == instant(retrieval_evidence(accepted_candidate(state))),
+            == instant(
+                retrieval_evidence(prior if prior is not None else accepted_candidate(state))
+            ),
             "RECOVERY_PUBLICATION_MISMATCH",
         )
         policy = pending["policy"]
@@ -464,10 +483,11 @@ class Operations:
                 "RECOVERY_EVIDENCE_CHANGED",
             )
             return {**evidence, "status": "ALREADY_RECOVERED"}, None
-        publication = self._retained_publication(state, self.state())
+        prior = accepted_candidate(state)
+        publication = self._retained_publication(state, self.state(), prior=prior)
+        del state
         if evidence.get("failure") == "CANDIDATE_SIZE_LIMIT":
             enforce(isolate and publication, "RECOVERY_PUBLICATION_MISMATCH")
-        prior = accepted_candidate(state)
         enforce(
             instant(retrieval_evidence(prior)) <= instant(evidence["attempt_reserved_utc"]),
             "RECOVERY_REQUEST_TIMING_MISMATCH",
@@ -490,7 +510,8 @@ class Operations:
                     requested_since_utc=evidence["requested_since_utc"],
                     received_utc=evidence["received_utc"],
                     request_started_utc=evidence["delta_reserved_utc"],
-                    **({"max_bytes": MAX_DELTA_CANDIDATE_BYTES} if publication else {}),
+                    max_bytes=MAX_DELTA_CANDIDATE_BYTES if publication else MAX_CANDIDATE_BYTES,
+                    compact=True,
                     preserve_unresolved_pair=preserve_pair,
                     isolate_revision_conflicts=isolate,
                     response_provenance=delta_provenance(db, body, evidence["received_utc"])
@@ -515,7 +536,10 @@ class Operations:
             candidate, publication.get("publication_freshness_hours")
         )
         enforce(len(snapshot["airports"]) == 130, "INVALID_C070_REGISTRY")
-        values, _ = production_state_values(candidate, generated_utc=evidence["received_utc"])
+        del prior, payload, body
+        values, _, capacity = production_state_values(
+            candidate, generated_utc=evidence["received_utc"]
+        )
         binding = {
             "operation": "REPROCESS_RETAINED_NMS_DELTA_V1",
             **evidence,
@@ -538,7 +562,12 @@ class Operations:
                     if entry["completeness"] == "INCOMPLETE"
                 ),
             )
-        review = {**binding, "approval_sha256": digest(binding), "status": "REVIEW_ONLY"}
+        review = {
+            **binding,
+            "approval_sha256": digest(binding),
+            "status": "REVIEW_ONLY",
+            "capacity": capacity,
+        }
         if isolate and publication:
             review["publication_approval_sha256"] = digest(
                 [

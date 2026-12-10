@@ -94,15 +94,23 @@ state, binds the failure and candidate bytes, and reports the proposed cursor
 deadline and separate publication approval. A replay that exceeds the candidate
 or publication bounds continues to fail.
 
-The recurring reconciler has a 640 MiB private candidate limit. Candidates over
-512 MiB are stored with lossless compression in the existing state entry. Earlier
-collector releases cannot open that encoding. Before private acceptance, pause the
-task, verify a protected quiescent backup, check available disk and commit headroom,
-and obtain owner approval of the review digest. Apply recovery before the proposed
-cursor deadline. If approved, use the review's `publication_approval_sha256` with
-`recover-publication`. Verify the resulting digest and the displayed freshness
-and coverage. Install and activate a capable pinned release only under its
-separate standing approval. The original attempt and response remain accounted.
+The recurring reconciler caps the compact representation at 640 MiB before
+compression. The format stores current revisions and exact duplicate fields
+through local references and preserves original features and all ledger
+responses. The collector reads both previous state encodings. A collector
+without the compact reader cannot open the newly accepted candidate.
+`status` and the retained-delta review report raw, stored, and remaining candidate
+bytes. The capacity warning starts at 80% of the representation limit. The disk
+readiness calculation in `status` also runs before a new request reservation.
+Available candidate bytes alone cannot establish capacity for sustained acquisition.
+
+Before private acceptance, pause the task, verify a protected quiescent backup,
+check available disk and commit headroom, and obtain owner approval of the review
+digest. Apply recovery before the proposed cursor deadline. If approved, use the
+review's `publication_approval_sha256` with `recover-publication`. Verify the
+resulting digest and the displayed freshness and coverage. Install and activate
+a capable pinned release only under its separate standing approval. The original
+attempt and response remain accounted.
 
 ## 4. Review the exact publication candidate
 

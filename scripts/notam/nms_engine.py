@@ -8,21 +8,20 @@ Tests and validation use synthetic inputs and isolated stores.
 
 from __future__ import annotations
 
-import base64
-import zlib
+from functools import lru_cache
 import hashlib
 import json
 
+from capture_global_delta import MAX_RESPONSE_BYTES
 from import_nms_history import HistoryImportError, strict_json
 from nms_baseline_candidate import (
-    COMPRESSED_CANDIDATE_PREFIX,
-    MAX_DELTA_CANDIDATE_BYTES,
     CandidateError,
     accept_production_candidate,
     build_initial_candidate,
     promote_baseline,
     reconcile_delta,
 )
+from nms_candidate_storage import MAX_DELTA_CANDIDATE_BYTES, decode_candidate
 from nms_publication import PublicationError
 from nms_refresh import payload_features
 from nms_refresh_contract import (
@@ -64,31 +63,24 @@ def _failure_code(error):
 
 
 def accepted_candidate(state):
-    try:
-        encoded = state["production_candidate_b64"]
-        if not isinstance(encoded, str):
-            raise ValueError()
-        payload = base64.b64decode(encoded.removeprefix(COMPRESSED_CANDIDATE_PREFIX), validate=True)
-        if encoded.startswith(COMPRESSED_CANDIDATE_PREFIX):
-            inflater = zlib.decompressobj()
-            payload = inflater.decompress(payload, MAX_DELTA_CANDIDATE_BYTES + 1)
-            if not inflater.eof or inflater.unused_data or len(payload) > MAX_DELTA_CANDIDATE_BYTES:
-                raise ValueError()
-        candidate = json.loads(payload)
-    except (KeyError, TypeError, ValueError, RecursionError, zlib.error):
-        raise CandidateError("STORE_STATE_INVALID") from None
+    return accepted_candidate_with_capacity(state)[0]
+
+
+def accepted_candidate_with_capacity(state):
+    candidate, capacity = decode_candidate(state.get("production_candidate_b64"))
+    compact = capacity["representation"] == "compact-v1"
     if (
         not isinstance(candidate, dict)
         or state.get("baseline") is not True
         or candidate.get("baseline_established") is not True
         or state.get("watermark") != candidate.get("watermark")
         or not isinstance(candidate.get("catalog"), dict)
-        or state.get("catalog") != candidate.get("catalog")
+        or state.get("catalog") != ({} if compact else candidate.get("catalog"))
         or not isinstance(candidate.get("revision_quarantine", {}), dict)
         or candidate["catalog"].keys() & candidate.get("revision_quarantine", {}).keys()
     ):
         raise CandidateError("STORE_STATE_INVALID")
-    return candidate
+    return candidate, capacity
 
 
 def _accepted_candidate(store):
@@ -99,39 +91,54 @@ def _accepted_candidate(store):
 def delta_provenance(db, body, received):
     """Bind quarantined originals to their exact retained response bytes."""
     current_sha = hashlib.sha256(body).hexdigest()
-    prior_responses = {}
+
+    @lru_cache(maxsize=1)
+    def response(attempt, expected):
+        row = db.execute(
+            "SELECT body FROM responses WHERE attempt=? AND stage='delta'"
+            " AND typeof(body)='blob' AND length(body) BETWEEN 1 AND ?",
+            (attempt, MAX_RESPONSE_BYTES),
+        ).fetchone()
+        if row is None:
+            raise CandidateError("CONFLICTING_UPDATE")
+        (raw,) = row
+        digest = hashlib.sha256(raw).hexdigest()
+        if expected is not None and digest != expected:
+            raise CandidateError("CONFLICTING_UPDATE")
+        return digest, payload_features(strict_json(raw))
+
+    @lru_cache(maxsize=1)
+    def locations(at):
+        direct = {
+            attempt: None
+            for (attempt,) in db.execute(
+                "SELECT attempt FROM responses WHERE stage='delta' AND at=?", (at,)
+            )
+        }
+        # Replacement deltas use the capture receipt's completion time. Cache
+        # their locations rather than holding parsed originals from earlier cycles.
+        for attempt, receipt_body in db.execute(
+            "SELECT attempt,body FROM responses WHERE stage='delta-probe-receipt'"
+        ):
+            receipt = strict_json(receipt_body)
+            if receipt.get("capture_completed_utc") == at:
+                digest = receipt.get("sha256")
+                if not isinstance(digest, str):
+                    raise CandidateError("CONFLICTING_UPDATE")
+                direct[attempt] = digest
+        return direct
 
     def resolve(record):
         at = record["received_utc"]
         if at == received:
             return current_sha
-        if at not in prior_responses:
-            digests = {}
-            responses = db.execute("SELECT body FROM responses WHERE stage='delta' AND at=?", (at,))
-            for (raw,) in responses:
-                digests[hashlib.sha256(raw).hexdigest()] = raw
-            # Replacement deltas use the capture receipt's completion time.
-            for attempt, receipt_body in db.execute(
-                "SELECT attempt,body FROM responses WHERE stage='delta-probe-receipt'"
-            ):
-                receipt = strict_json(receipt_body)
-                if receipt.get("capture_completed_utc") != at:
-                    continue
-                row = db.execute(
-                    "SELECT body FROM responses WHERE attempt=? AND stage='delta'", (attempt,)
-                ).fetchone()
-                if row is None or hashlib.sha256(row[0]).hexdigest() != receipt.get("sha256"):
-                    raise CandidateError("CONFLICTING_UPDATE")
-                digests[receipt["sha256"]] = row[0]
-            prior_responses[at] = {
-                digest: payload_features(strict_json(raw)) for digest, raw in digests.items()
-            }
-        matches = [
-            digest
-            for digest, features in prior_responses[at].items()
-            if record["original_feature"] in features
-        ]
-        return matches[0] if len(matches) == 1 else None
+        matches = set()
+        for attempt, expected in locations(at).items():
+            digest, features = response(attempt, expected)
+            if record["original_feature"] in features:
+                matches.add(digest)
+            del features
+        return next(iter(matches)) if len(matches) == 1 else None
 
     return resolve
 
@@ -183,6 +190,8 @@ def execute_offline_cycle(
             requested_since_utc=prior["watermark"],
             received_utc=accepted_utc,
             request_started_utc=delta_started_utc or accepted_utc,
+            max_bytes=MAX_DELTA_CANDIDATE_BYTES,
+            compact=True,
         )
     else:
         raise CandidateError("INVALID_CANDIDATE")
@@ -229,23 +238,23 @@ def collect_engine(
 
             def check_reservation(db, state, now):
                 nonlocal prior
+                approval = validate_reservation(db, state, now) if validate_reservation else None
                 if mode == "delta":
                     try:
                         prior = accepted_candidate(state)
                     except CandidateError:
                         raise RefreshError("BASELINE_REQUIRED") from None
-                if validate_reservation is not None:
-                    return validate_reservation(db, state, now)
-                return None
+                return approval
 
             prior = None
-            attempt, _ = store.reserve(
+            attempt, reserved_state = store.reserve(
                 db,
                 "bulk" if mode == "baseline" else "delta",
                 clock(),
                 validate_state=check_reservation,
                 production=validate_reservation is not None,
             )
+            del reserved_state
             progress("Request reservation committed.")
             received_at = started = None
 
@@ -345,6 +354,7 @@ def collect_engine(
                     received_utc=stamp(received_at),
                     request_started_utc=stamp(started),
                     max_bytes=MAX_DELTA_CANDIDATE_BYTES,
+                    compact=True,
                     preserve_non_c070_conflicts=preserve_non_c070_conflicts,
                     isolate_revision_conflicts=isolate_revision_conflicts,
                     response_provenance=delta_provenance(db, body, stamp(received_at))

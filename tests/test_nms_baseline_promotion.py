@@ -1,6 +1,5 @@
 """Native private storage, the CLI, and the authoritative acceptance transaction."""
 
-import base64
 from datetime import datetime, timedelta, timezone
 import gzip
 import hashlib
@@ -19,6 +18,7 @@ from tests.test_nms_baseline_candidate import envelope, feature
 
 from capture_global_delta import execute as capture_delta
 from capture_initial_load import execute as capture_initial
+from nms_engine import accepted_candidate
 from nms_refresh import encode
 from nms_refresh_contract import stamp
 from promote_nms_baseline import PromotionError, accept_production_candidate, review_or_promote
@@ -147,10 +147,11 @@ class PromotionTests(unittest.TestCase):
                 self.assertEqual((self.store.root / name).read_bytes(), body)
         with self.store.review_connect() as db:
             state = self.store.load(db)
-        accepted = json.loads(base64.b64decode(state["production_candidate_b64"]))
+        accepted = accepted_candidate(state)
         self.assertEqual(accepted["promotion_approval_sha256"], report["approval_sha256"])
         self.assertEqual(accepted["watermark"], cursor)
-        self.assertEqual(state["catalog"], accepted["catalog"])
+        self.assertEqual(state["catalog"], {})
+        self.assertIn("SYNTHETIC-INITIAL", accepted["catalog"])
         self.assertTrue(state["baseline"])
         snapshot = json.loads(self.store.snapshot())
         self.assertEqual(snapshot["retrieved_utc"], stamp(self.delta_started))
