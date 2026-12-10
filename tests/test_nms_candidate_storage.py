@@ -1,6 +1,7 @@
 """Offline compatibility and resource limits for private candidate storage."""
 
 import base64
+from contextlib import closing
 from copy import deepcopy
 from datetime import timedelta
 import hashlib
@@ -184,7 +185,7 @@ class CandidateStorageTests(unittest.TestCase):
         checksum = hashlib.sha256(raw).hexdigest()
         earlier = stamp(NOW - timedelta(hours=1))
         record = {"received_utc": earlier, "original_feature": observed}
-        with sqlite3.connect(":memory:") as db:
+        with closing(sqlite3.connect(":memory:")) as db:
             db.execute("CREATE TABLE responses(attempt, stage, at, body)")
             db.executemany(
                 "INSERT INTO responses VALUES (?, 'delta', ?, ?)",
