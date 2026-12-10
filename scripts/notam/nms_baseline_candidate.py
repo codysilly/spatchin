@@ -16,42 +16,21 @@ from datetime import timedelta
 import hashlib
 import json
 import re
-import zlib
 
 from c070_notam_partition import load_registry, load_versioned_registry
+from nms_candidate_storage import (
+    MAX_CANDIDATE_BYTES as MAX_CANDIDATE_BYTES,
+    CandidateError as CandidateError,
+    check_compact_size,
+    encode_candidate,
+)
 from nms_refresh import encode, payload_features, source_record
 from nms_refresh_contract import RefreshError, instant, resource_exhausted, stamp
 
 
 MAX_RECORDS = 100_000
-MAX_CANDIDATE_BYTES = 512 * 1024 * 1024
-MAX_DELTA_CANDIDATE_BYTES = 640 * 1024 * 1024
-COMPRESSED_CANDIDATE_PREFIX = "zlib:"
 DISPLAY_LIMIT = 30
 INCOMPLETE_WARNING = "Incomplete — conflicting FAA record withheld."
-
-
-class CandidateError(Exception):
-    CODES = frozenset(
-        (
-            "INVALID_CANDIDATE",
-            "INVALID_RECORD",
-            "RECORD_LIMIT",
-            "OUTPUT_LIMIT",
-            "CANDIDATE_SERIALIZATION_FAILED",
-            "IDENTITY_CONFLICT",
-            "CONFLICTING_UPDATE",
-            "DELTA_GAP",
-            "BASELINE_CUTOVER_REQUIRED",
-            "STORE_STATE_INVALID",
-            "LOCAL_FAILURE",
-            "VALIDATION_REQUIRED",
-        )
-    )
-
-    def __init__(self, code, *, unresolved_pair_sha256=None):
-        super().__init__(code if code in self.CODES else "LOCAL_FAILURE")
-        self.unresolved_pair_sha256 = unresolved_pair_sha256
 
 
 def _one(values):
@@ -332,6 +311,8 @@ def _quarantine_delta(result, features, codes, received, provenance, *, isolate)
                 held["prior_catalog_entry"] = catalog.pop(identity)
         elif prior_entry:
             raise CandidateError("INVALID_CANDIDATE")
+        else:
+            held = quarantine[identity] = {**held, "observations": list(held["observations"])}
 
         observations = held["observations"]
         known = {_feature_key(item["record"]["original_feature"]) for item in observations}
@@ -423,20 +404,20 @@ def _same_logical_notice(initial, delta, airports, association_status):
 
 
 def _delta_current(feature, record, airports, association_status, received):
+    original = copy.deepcopy(feature)
+    original_data = original["properties"]["coreNOTAMData"]
     return {
         "format": "NMS_GEOJSON_DELTA",
         "source_identity": record["id"],
-        "notam": copy.deepcopy(record),
-        "representations": copy.deepcopy(
-            feature.get("properties", {}).get("coreNOTAMData", {}).get("notamTranslation", [])
-        ),
+        "notam": original_data["notam"],
+        "representations": original_data.get("notamTranslation", []),
         "classifications": [record["classification"]]
         if isinstance(record.get("classification"), str)
         else [],
         "last_updated": [record["lastUpdated"]],
         "airport_associations": airports,
         "association_status": association_status,
-        "original_feature": copy.deepcopy(feature),
+        "original_feature": original,
         "received_utc": stamp(received),
     }
 
@@ -635,6 +616,7 @@ def reconcile_delta(
     registry=None,
     max_records=MAX_RECORDS,
     max_bytes=MAX_CANDIDATE_BYTES,
+    compact=False,
     preserve_unresolved_pair=None,
     preserve_non_c070_conflicts=False,
     preserve_unresolved_pairs=None,
@@ -678,7 +660,22 @@ def reconcile_delta(
     features = payload_features(payload)
     if len(features) > max_records:
         raise CandidateError("RECORD_LIMIT")
-    result = copy.deepcopy(candidate)
+    if compact:
+        # Revisions and evidence are immutable during reconciliation. Copy each
+        # container that is modified and each catalog entry when it changes.
+        result = {
+            **candidate,
+            "catalog": candidate["catalog"].copy(),
+            "unresolved_records": list(candidate["unresolved_records"]),
+        }
+        if "revision_quarantine" in candidate:
+            result["revision_quarantine"] = candidate["revision_quarantine"].copy()
+        if "unresolved_revision_conflicts" in candidate:
+            result["unresolved_revision_conflicts"] = list(
+                candidate["unresolved_revision_conflicts"]
+            )
+    else:
+        result = copy.deepcopy(candidate)
     catalog = result["catalog"]
     try:
         quarantined, newly_quarantined = _quarantine_delta(
@@ -740,7 +737,7 @@ def reconcile_delta(
                 catalog[identity] = {
                     "identity": identity,
                     "current": current,
-                    "versions": [copy.deepcopy(current)],
+                    "versions": [current],
                     "lifecycle": "UNINTERPRETED",
                 }
                 audit["inserted"] += 1
@@ -815,8 +812,7 @@ def reconcile_delta(
         old_airports = set(previous.get("airport_associations", []))
         if old_airports and old_airports != set(airports):
             raise CandidateError("CONFLICTING_UPDATE")
-        prior["versions"].append(copy.deepcopy(current))
-        prior["current"] = current
+        catalog[identity] = {**prior, "versions": [*prior["versions"], current], "current": current}
         audit["updated"] += 1
         touched.add(identity)
     if preserve_unresolved_pair is not None:
@@ -846,7 +842,9 @@ def reconcile_delta(
     else:
         result["watermark"] = None
         result["activation_diagnostic"] = "BASELINE_CUTOVER_REQUIRED"
-    if _size(result) > max_bytes:
+    if compact:
+        check_compact_size(result, max_bytes)
+    elif _size(result) > max_bytes:
         raise CandidateError("OUTPUT_LIMIT")
     return result
 
@@ -1011,23 +1009,19 @@ def production_state_values(candidate, *, generated_utc):
     if candidate.get("baseline_established") is not True or candidate.get("watermark") is None:
         raise CandidateError("VALIDATION_REQUIRED")
     snapshot = publication_snapshot(candidate, generated_utc=generated_utc)
-    raw_candidate = _candidate_bytes(candidate)
-    if len(raw_candidate) > MAX_DELTA_CANDIDATE_BYTES:
-        raise CandidateError("OUTPUT_LIMIT")
-    prefix = ""
-    if len(raw_candidate) > MAX_CANDIDATE_BYTES:
-        # Keep the large candidate within SQLite's single-value limit without
-        # discarding originals or changing the existing snapshot representation.
-        raw_candidate = zlib.compress(raw_candidate, level=1)
-        prefix = COMPRESSED_CANDIDATE_PREFIX
-    return {
-        "baseline": True,
-        "watermark": candidate["watermark"],
-        "catalog": candidate["catalog"],
-        "published_b64": base64.b64encode(_candidate_bytes(snapshot)).decode(),
-        "production_candidate_b64": prefix + base64.b64encode(raw_candidate).decode(),
-        "publication_candidate_status": "ACCEPTED_PRIVATE_NOT_PUBLISHED",
-    }, len(snapshot["airports"])
+    stored_candidate, capacity = encode_candidate(candidate)
+    return (
+        {
+            "baseline": True,
+            "watermark": candidate["watermark"],
+            "catalog": {},
+            "published_b64": base64.b64encode(_candidate_bytes(snapshot)).decode(),
+            "production_candidate_b64": stored_candidate,
+            "publication_candidate_status": "ACCEPTED_PRIVATE_NOT_PUBLISHED",
+        },
+        len(snapshot["airports"]),
+        capacity,
+    )
 
 
 def accept_production_candidate(
@@ -1037,7 +1031,7 @@ def accept_production_candidate(
 
     The optional state guard runs under the write lock before any ledger update.
     """
-    values, airports = production_state_values(candidate, generated_utc=generated_utc)
+    values, airports, capacity = production_state_values(candidate, generated_utc=generated_utc)
     if before_accept is not None:
         try:
             before_accept(base64.b64decode(values["published_b64"]))
@@ -1073,6 +1067,7 @@ def accept_production_candidate(
         "watermark": candidate["watermark"],
         "catalog_records": len(candidate["catalog"]),
         "airports": airports,
+        "capacity": capacity,
     }
 
 

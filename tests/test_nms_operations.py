@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -24,6 +25,7 @@ from tests.test_nms_refresh import (
 )
 from tests.test_nms_baseline_candidate import initial
 from nms_baseline_candidate import CandidateError, REQUIRED_ACTIVATION_GATES, reconcile_delta
+from nms_candidate_storage import COMPACT_PREFIX
 from nms_engine import accepted_candidate, execute_offline_cycle
 from nms_operations import EMPTY, Operations, main
 from nms_pages_delivery import PagesDelivery, PublicationError, sha256
@@ -252,6 +254,20 @@ class OperationsTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"OPERATOR_BUSY", result.stderr)
 
+    def test_readiness_and_reservation_share_storage_requirement(self):
+        s = self.scenario
+        status = s.operations.status()
+        required = status["capacity"]["storage_required_bytes"]
+        transport = s.transport()
+        with patch("nms_operations.shutil.disk_usage", return_value=SimpleNamespace(free=required)):
+            self.assertTrue(s.operations.status()["capacity"]["storage_ready"])
+        with patch("nms_operations.shutil.disk_usage", return_value=SimpleNamespace(free=required - 1)):
+            self.assertFalse(s.operations.status()["capacity"]["storage_ready"])
+            with self.assertRaisesRegex(RefreshError, "^PRIVATE_STORAGE_CAPACITY_UNAVAILABLE$"):
+                s.collect(transport)
+        self.assertEqual(transport.requests, [])
+        self.assertEqual(s.operations.status()["accounted_attempts"], status["accounted_attempts"])
+
     def test_malformed_and_conflicting_response_preserve_last_accepted(self):
         s = self.scenario
         t = s.transport()
@@ -343,8 +359,8 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(rows, unchanged_rows)
         self.assertEqual(candidate["unresolved_records"][0]["original_feature"], prior)
         self.assertEqual(candidate["unresolved_revision_conflicts"][0]["incoming"]["original_feature"], incoming)
-        self.assertNotIn("SYNTHETIC-UNRESOLVED", after["catalog"])
-        self.assertIn("SYNTHETIC-NEW", after["catalog"])
+        self.assertNotIn("SYNTHETIC-UNRESOLVED", candidate["catalog"])
+        self.assertIn("SYNTHETIC-NEW", candidate["catalog"])
         self.assertEqual(s.operations.review_publication()["manifest"], review["manifest"])
         self.assertEqual(s.operations.recover_retained_delta(*args, review["approval_sha256"])["status"], "ALREADY_RECOVERED")
         self.assertEqual(read(), (after, rows))
@@ -473,20 +489,18 @@ class OperationsTests(unittest.TestCase):
         args = (attempt, sha256(body), prior["watermark"])
         with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
             s.operations.review_retained_delta(*args)
-        with patch("nms_baseline_candidate.MAX_CANDIDATE_BYTES", 0):
-            review = s.operations.review_retained_delta(*args, isolate=True)
-            self.assertEqual(review["failure"], "CANDIDATE_SIZE_LIMIT")
-            self.assertEqual(s.operations.status(), prior)
-            s.operations.recover_retained_delta(
-                *args, None, review["approval_sha256"], isolate=True
-            )
+        review = s.operations.review_retained_delta(*args, isolate=True)
+        self.assertEqual(review["failure"], "CANDIDATE_SIZE_LIMIT")
+        self.assertEqual(s.operations.status(), prior)
+        s.operations.recover_retained_delta(*args, None, review["approval_sha256"], isolate=True)
         current = s.operations.status()
         self.assertIsNone(current["ledger_recovery"])
         self.assertEqual(current["watermark"], review["watermark"])
         for key in ("accounted_attempts", "accounted_calls", "retained_responses"):
             self.assertEqual(current[key], prior[key])
         state, _ = s.operations._ledger()
-        self.assertTrue(state["production_candidate_b64"].startswith("zlib:"))
+        self.assertTrue(state["production_candidate_b64"].startswith(COMPACT_PREFIX))
+        self.assertEqual(current["capacity"]["candidate_raw_bytes"], review["capacity"]["candidate_raw_bytes"])
         self.assertEqual(accepted_candidate(state)["watermark"], review["watermark"])
         corrupted = {**state, "production_candidate_b64": "zlib:AAAA"}
         with self.assertRaisesRegex(CandidateError, "STORE_STATE_INVALID"):

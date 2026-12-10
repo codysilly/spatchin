@@ -634,7 +634,12 @@ def collect(
     attempt = None
     with store.connect() as db:
         try:
-            attempt, prior = store.reserve(db, mode, clock())
+
+            def check_legacy_state(_db, state, _now):
+                if state.get("production_candidate_b64") is not None:
+                    raise RefreshError("BASELINE_CUTOVER_REQUIRED")
+
+            attempt, prior = store.reserve(db, mode, clock(), validate_state=check_legacy_state)
 
             def send(request, token=None):
                 now = clock()

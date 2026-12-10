@@ -27,6 +27,7 @@ from nms_baseline_candidate import (
     REQUIRED_ACTIVATION_GATES,
 )
 from tests.test_nms_refresh import synthetic_store
+from nms_engine import accepted_candidate
 
 
 NOW = datetime(2026, 11, 16, 13, tzinfo=timezone.utc)
@@ -537,7 +538,8 @@ class CandidateTests(unittest.TestCase):
                 state = store.load(db)
             self.assertTrue(state["baseline"])
             self.assertEqual(state["watermark"], active["watermark"])
-            self.assertIn("ID-1", state["catalog"])
+            self.assertEqual(state["catalog"], {})
+            self.assertEqual(accepted_candidate(state), active)
             self.assertEqual(len(json.loads(store.snapshot())["airports"]), 130)
 
     def test_compatibility_probe_requires_exact_identity_and_reports_field_equality(self):

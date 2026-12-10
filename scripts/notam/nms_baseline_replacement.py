@@ -893,7 +893,7 @@ class Replacement:
             )
             approval_matches(approval, review["approval_sha256"])
             self.ops.delivery.check_current(review["previous"])
-            values, _ = production_state_values(
+            values, _, _ = production_state_values(
                 candidate, generated_utc=review["manifest_without_freshness"]["retrieved_utc"]
             )
             del candidate
