@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-10T19:10:47.986900Z",
+  "updated_utc": "2026-12-10T19:20:48.736850Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -801,20 +801,19 @@
     },
     {
       "icaoId": "KCLT",
-      "receiptTime": "2026-12-10T18:56:29.615Z",
-      "obsTime": 1796928720,
-      "reportTime": "2026-12-10T19:00:00.000Z",
+      "receiptTime": "2026-12-10T19:18:19.204Z",
+      "obsTime": 1796930040,
+      "reportTime": "2026-12-10T19:14:00.000Z",
       "temp": 10,
       "dewp": 8.9,
-      "wdir": 200,
+      "wdir": 180,
       "wspd": 4,
-      "visib": 0.5,
-      "altim": 1008.2,
-      "slp": 1009.6,
+      "visib": 2,
+      "altim": 1007.9,
       "qcField": 4,
       "wxString": "BR",
-      "metarType": "METAR",
-      "rawOb": "METAR KCLT 101852Z 20004KT 1/2SM R01R/P6000FT BR OVC004 10/09 A2977 RMK AO2 SFC VIS 3 SLP096 T01000089",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCLT 101914Z 18004KT 2SM BR BKN004 OVC010 10/09 A2976 RMK AO2 SFC VIS 4 T01000089",
       "lat": 35.2225,
       "lon": -80.9543,
       "elev": 223,
@@ -822,8 +821,12 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "OVC",
+          "cover": "BKN",
           "base": 400
+        },
+        {
+          "cover": "OVC",
+          "base": 1000
         }
       ],
       "fltCat": "LIFR"
@@ -1532,39 +1535,38 @@
     },
     {
       "icaoId": "KGSO",
-      "receiptTime": "2026-12-10T18:58:15.847Z",
-      "obsTime": 1796928840,
-      "reportTime": "2026-12-10T19:00:00.000Z",
-      "temp": 12.2,
+      "receiptTime": "2026-12-10T19:14:18.001Z",
+      "obsTime": 1796929860,
+      "reportTime": "2026-12-10T19:11:00.000Z",
+      "temp": 11.7,
       "dewp": 6.1,
-      "wdir": 0,
-      "wspd": 0,
+      "wdir": 250,
+      "wspd": 4,
       "visib": "10+",
-      "altim": 1007.5,
-      "slp": 1007.1,
+      "altim": 1007.2,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KGSO 101854Z 00000KT 10SM BKN023 BKN044 BKN080 12/06 A2975 RMK AO2 SLP071 T01220061",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGSO 101911Z 25004KT 10SM SCT028 BKN055 OVC085 12/06 A2974 RMK AO2 T01170061",
       "lat": 36.0969,
       "lon": -79.9432,
       "elev": 275,
       "name": "Greensboro Intl, NC, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 2300
+          "cover": "SCT",
+          "base": 2800
         },
         {
           "cover": "BKN",
-          "base": 4400
+          "base": 5500
         },
         {
-          "cover": "BKN",
-          "base": 8000
+          "cover": "OVC",
+          "base": 8500
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KGSP",
@@ -3645,20 +3647,18 @@
     },
     {
       "icaoId": "KSTL",
-      "receiptTime": "2026-12-10T19:00:14.553Z",
-      "obsTime": 1796928660,
-      "reportTime": "2026-12-10T19:00:00.000Z",
-      "temp": 5.6,
+      "receiptTime": "2026-12-10T19:19:05.769Z",
+      "obsTime": 1796930040,
+      "reportTime": "2026-12-10T19:14:00.000Z",
+      "temp": 5,
       "dewp": 2.8,
       "wdir": 300,
       "wspd": 13,
-      "wgst": 23,
       "visib": "10+",
       "altim": 1012.6,
-      "slp": 1013,
       "qcField": 13,
-      "metarType": "METAR",
-      "rawOb": "METAR KSTL 101851Z COR 30013G23KT 10SM OVC015 06/03 A2990 RMK AO2 PK WND 28027/1836 SLP130 T00560028 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSTL 101914Z COR 30013KT 10SM OVC014 05/03 A2990 RMK AO2 T00500028 $",
       "lat": 38.7525,
       "lon": -90.3734,
       "elev": 163,
@@ -3667,7 +3667,7 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 1500
+          "base": 1400
         }
       ],
       "fltCat": "MVFR"
