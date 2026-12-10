@@ -112,6 +112,54 @@ resulting digest and the displayed freshness and coverage. Install and activate
 a capable pinned release only under its separate standing approval. The original
 attempt and response remain accounted.
 
+### SPA-176 indexed storage rehearsal
+
+The indexed candidate keeps catalog entries, individual revisions, unresolved
+records, conflict evidence and quarantine observations in the existing private
+SQLite ledger. Immutable records share content-addressed rows. The raw provider
+responses remain intact in the account ledger. Keeping decoded evidence rows
+alongside the responses allows indexed reads without repeatedly parsing large
+original responses or depending on a future decoder for exact reconstruction.
+Existing raw response provenance and ordering survive migration.
+
+Recurring reconciliation reads current records and the relevant unresolved
+revisions for identities in the incoming delta. Quarantine replay checks use
+indexed fingerprints. Publication streams current catalog records in their
+accepted order and uses the same public and private projection rules. The
+671,088,640-byte recurring limit applies to the logical writes for one accepted
+delta. Status reports the byte count of the last indexed write, the 140-byte
+state marker and the remaining budget for a write of that size. SQLite and the
+raw-response store still grow as evidence accumulates. The existing public
+snapshot size limit and SQLite integrity checks continue to apply.
+
+Rehearse only in a new, access-restricted directory outside the checkout.
+Use `nms_ledger_copy.py <source-directory> <new-private-directory>` to take a
+SQLite online backup. The source opens read-only and the backup releases its
+read lock between steps. SQLite can restart the copy after concurrent commits.
+Keep the original rehearsal snapshot and use the same copy command to create a
+second sealed copy for migration. The copy includes the database and its
+history-import marker, with a fresh protected rollback journal. Production
+operations files and external capture directories stay at their source. Use
+isolated fixtures for tests that also exercise the operations files.
+
+Run `nms_candidate_migration.py <second-sealed-private-copy>` with the supported
+Python runtime. The migration checks the copy seal and verifies ordered
+reconstruction before committing. It preserves the private publication bytes,
+watermark, request accounting and response rows. Keep copies inside the
+protected storage boundary. Following an interrupted rehearsal, use the
+existing journal recovery procedure on the **copy**, then repeat migration.
+Migration requires enough free disk for twice the copied database size and
+still decodes the legacy candidate once. Allow additional working memory and
+system commit for that one-time operation.
+
+The same recurring disk calculation serves status and the pre-reservation
+guard. It reserves space for the incoming response, indexed writes and
+rollback, publication scratch and the existing private handoff. The warning
+appears when available disk falls below 125% of that floor. Track physical
+database, journal, verified backup and publication size independently of the
+per-delta byte limit. Production migration, installation and activation require
+separate authorization.
+
 ## 4. Review the exact publication candidate
 
 ```powershell

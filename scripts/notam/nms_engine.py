@@ -22,6 +22,7 @@ from nms_baseline_candidate import (
     reconcile_delta,
 )
 from nms_candidate_storage import MAX_DELTA_CANDIDATE_BYTES, decode_candidate
+from nms_indexed_candidate import IndexedCandidate, is_indexed
 from nms_publication import PublicationError
 from nms_refresh import payload_features
 from nms_refresh_contract import (
@@ -62,11 +63,17 @@ def _failure_code(error):
     return "INTERNAL_ERROR"
 
 
-def accepted_candidate(state):
-    return accepted_candidate_with_capacity(state)[0]
+def accepted_candidate(state, db=None, *, view="summary"):
+    return accepted_candidate_with_capacity(state, db, view=view)[0]
 
 
-def accepted_candidate_with_capacity(state):
+def accepted_candidate_with_capacity(state, db=None, *, view="summary"):
+    if is_indexed(state):
+        if db is None:
+            raise CandidateError("STORE_STATE_INVALID")
+        candidate = IndexedCandidate(db, state)
+        result = candidate.projection() if view == "publication" else candidate.summary()
+        return result, candidate.capacity
     candidate, capacity = decode_candidate(state.get("production_candidate_b64"))
     compact = capacity["representation"] == "compact-v1"
     if (
@@ -83,9 +90,12 @@ def accepted_candidate_with_capacity(state):
     return candidate, capacity
 
 
-def _accepted_candidate(store):
-    with store.review_connect() as db:
-        return accepted_candidate(store.load(db))
+def prepare_delta(db, state, prior, payload, **options):
+    if is_indexed(state):
+        options.pop("max_bytes", None)  # Indexed writes retain the recurring limit.
+        delta = IndexedCandidate(db, state).delta(payload, **options)
+        return delta.projection, delta
+    return reconcile_delta(prior, payload, compact=True, **options), None
 
 
 def delta_provenance(db, body, received):
@@ -164,6 +174,7 @@ def execute_offline_cycle(
     decode/reconcile/accept functions.
     """
     accepted_utc = stamp(now)
+    indexed_delta = None
     if mode == "baseline":
         if capture_started_utc is None or (initial_records is None) == (initial_body is None):
             raise CandidateError("INVALID_CANDIDATE")
@@ -183,24 +194,41 @@ def execute_offline_cycle(
     elif mode == "delta":
         if delta_payload is None:
             raise CandidateError("INVALID_CANDIDATE")
-        prior = _accepted_candidate(store)
-        candidate = reconcile_delta(
-            prior,
-            delta_payload,
-            requested_since_utc=prior["watermark"],
-            received_utc=accepted_utc,
-            request_started_utc=delta_started_utc or accepted_utc,
-            max_bytes=MAX_DELTA_CANDIDATE_BYTES,
-            compact=True,
-        )
+        with store.review_connect() as db:
+            state = store.load(db)
+            failure = None
+            try:
+                prior = accepted_candidate(state, db)
+                candidate, indexed_delta = prepare_delta(
+                    db,
+                    state,
+                    prior,
+                    delta_payload,
+                    requested_since_utc=prior["watermark"],
+                    received_utc=accepted_utc,
+                    request_started_utc=delta_started_utc or accepted_utc,
+                    max_bytes=MAX_DELTA_CANDIDATE_BYTES,
+                )
+                result = accept_production_candidate(
+                    store,
+                    candidate,
+                    generated_utc=accepted_utc,
+                    before_accept=before_accept,
+                    indexed_delta=indexed_delta,
+                )
+            except CandidateError as error:
+                failure = error
+        if failure is not None:
+            raise failure
     else:
         raise CandidateError("INVALID_CANDIDATE")
-    result = accept_production_candidate(
-        store,
-        candidate,
-        generated_utc=accepted_utc,
-        before_accept=before_accept,
-    )
+    if mode == "baseline":
+        result = accept_production_candidate(
+            store,
+            candidate,
+            generated_utc=accepted_utc,
+            before_accept=before_accept,
+        )
     result["mode"] = mode
     result["transport_invoked"] = False
     result["live_network_authorized"] = False
@@ -237,16 +265,19 @@ def collect_engine(
         try:
 
             def check_reservation(db, state, now):
-                nonlocal prior
+                nonlocal prior, prior_state
                 approval = validate_reservation(db, state, now) if validate_reservation else None
                 if mode == "delta":
                     try:
-                        prior = accepted_candidate(state)
+                        prior = accepted_candidate(state, db)
+                        prior_state = state
                     except CandidateError:
                         raise RefreshError("BASELINE_REQUIRED") from None
                 return approval
 
             prior = None
+            prior_state = None
+            indexed_delta = None
             attempt, reserved_state = store.reserve(
                 db,
                 "bulk" if mode == "baseline" else "delta",
@@ -347,20 +378,22 @@ def collect_engine(
                 except HistoryImportError:
                     raise RefreshError("INVALID_RESPONSE") from None
                 progress("Delta response accounted. Reconciling private state.")
-                candidate = reconcile_delta(
+                candidate, indexed_delta = prepare_delta(
+                    db,
+                    prior_state,
                     prior,
                     payload,
                     requested_since_utc=prior["watermark"],
                     received_utc=stamp(received_at),
                     request_started_utc=stamp(started),
                     max_bytes=MAX_DELTA_CANDIDATE_BYTES,
-                    compact=True,
                     preserve_non_c070_conflicts=preserve_non_c070_conflicts,
                     isolate_revision_conflicts=isolate_revision_conflicts,
                     response_provenance=delta_provenance(db, body, stamp(received_at))
                     if isolate_revision_conflicts or prior.get("revision_quarantine")
                     else None,
                 )
+                del prior_state, payload, body
 
             if validate_candidate is not None:
                 try:
@@ -388,6 +421,7 @@ def collect_engine(
                 before_accept=before_accept,
                 attempt=attempt,
                 validate_state=check_acceptance,
+                indexed_delta=indexed_delta,
             )
             result.update(
                 {
