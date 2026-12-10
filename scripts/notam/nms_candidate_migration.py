@@ -77,6 +77,8 @@ def migrate(store, seal, *, before_commit=None):
         # Bind the import to the exact legacy bytes without copying the input into the index.
         original = hashlib.sha256(state["production_candidate_b64"].encode()).hexdigest()
         state["production_candidate_b64"] = import_candidate(db, legacy, original)
+        # Older envelopes also store the same catalog in the outer state document.
+        state["catalog"] = {}
         indexed = IndexedCandidate(db, state)
         composition = verify_reconstruction(legacy, indexed)
         store.save(db, state)

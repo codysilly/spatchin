@@ -285,10 +285,10 @@ class IndexedCandidate:
         except (KeyError, TypeError, ValueError, zlib.error, RefreshError):
             raise CandidateError("STORE_STATE_INVALID") from None
 
-    def current(self, identity, *, versions=False):
+    def current(self, identity, *, versions=False, archived=False):
         row = self.db.execute(
-            "SELECT details,current FROM nms_catalog WHERE generation=? AND identity=?",
-            (self.generation, identity),
+            "SELECT details,current FROM nms_catalog WHERE generation=? AND identity=? AND active=?",
+            (self.generation, identity, int(not archived)),
         ).fetchone()
         if row is None:
             return None
@@ -340,7 +340,7 @@ class IndexedCandidate:
                 for digest, item, _ in self.history("observation", identity)
             ]
             if "prior_catalog_entry" in entry:
-                entry["prior_catalog_entry"] = self.current(identity, versions=True)
+                entry["prior_catalog_entry"] = self.current(identity, versions=True, archived=True)
         else:
             entry["observations"] = []
         return entry

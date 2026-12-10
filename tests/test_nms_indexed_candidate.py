@@ -1,5 +1,6 @@
 """Offline migration, exact indexed reconciliation, and protected recovery."""
 
+import base64
 from copy import deepcopy
 from datetime import timedelta
 import os
@@ -38,6 +39,25 @@ def indexed_store(store, candidate=None):
 
 
 class IndexedCandidateTests(unittest.TestCase):
+    def test_migration_preserves_the_catalog_from_a_pre_compact_envelope(self):
+        with tempfile.TemporaryDirectory() as parent:
+            s = Scenario(parent)
+            with s.store.connect() as db, s.store.transaction(db):
+                state = s.store.load(db)
+                old = accepted_candidate(state)
+                state["production_candidate_b64"] = base64.b64encode(encode(old)).decode()
+                state["catalog"] = old["catalog"]
+                s.store.save(db, state)
+            destination = (Path(parent) / "legacy-copy").resolve()
+            snapshot(s.store.root, destination)
+            store, seal = copy_store(destination)
+            self.assertEqual(migrate(store, seal)["legacy_capacity"]["representation"], "json")
+            with store.review_connect() as db:
+                state = store.load(db)
+                self.assertEqual(state["catalog"], {})
+                self.assertEqual(encode(IndexedCandidate(db, state).reconstruct()), encode(old))
+            self.assertEqual(store.snapshot(), s.store.snapshot())
+
     def test_online_backup_respects_a_concurrent_writer(self):
         with tempfile.TemporaryDirectory() as parent:
             s = Scenario(parent)
