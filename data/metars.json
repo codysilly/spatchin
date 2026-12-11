@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-11T19:20:47.644397Z",
+  "updated_utc": "2026-12-11T19:31:02.259554Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -3228,19 +3228,20 @@
     },
     {
       "icaoId": "KSEA",
-      "receiptTime": "2026-12-11T18:56:27.035Z",
-      "obsTime": 1797015180,
-      "reportTime": "2026-12-11T19:00:00.000Z",
+      "receiptTime": "2026-12-11T19:28:06.390Z",
+      "obsTime": 1797017100,
+      "reportTime": "2026-12-11T19:25:00.000Z",
       "temp": 5.6,
       "dewp": 2.2,
       "wdir": 160,
-      "wspd": 8,
+      "wspd": 7,
       "visib": "10+",
       "altim": 1019.7,
-      "slp": 1020.5,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KSEA 111853Z 16008KT 10SM BKN013 BKN017 06/02 A3011 RMK AO2 SLP205 T00560022 $",
+      "wxString": "-RA",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSEA 111925Z 16007KT 10SM -RA SCT013 BKN016 BKN024 06/02 A3011 RMK AO2 RAB25 P0000 T00560022 $",
       "lat": 47.4447,
       "lon": -122.3144,
       "elev": 115,
@@ -3248,12 +3249,16 @@
       "cover": "BKN",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 1300
         },
         {
           "cover": "BKN",
-          "base": 1700
+          "base": 1600
+        },
+        {
+          "cover": "BKN",
+          "base": 2400
         }
       ],
       "fltCat": "MVFR"
@@ -3406,40 +3411,37 @@
     },
     {
       "icaoId": "KSLC",
-      "receiptTime": "2026-12-11T19:10:03.942Z",
-      "obsTime": 1797015960,
-      "reportTime": "2026-12-11T19:06:00.000Z",
-      "temp": 0.6,
+      "receiptTime": "2026-12-11T19:22:06.880Z",
+      "obsTime": 1797016740,
+      "reportTime": "2026-12-11T19:19:00.000Z",
+      "temp": 0,
       "dewp": -1.1,
       "wdir": 350,
-      "wspd": 18,
+      "wspd": 14,
       "visib": 0.5,
       "altim": 1014.3,
       "qcField": 12,
-      "wxString": "-SN",
+      "wxString": "SN",
       "precip": 0.005,
+      "vertVis": 13,
       "metarType": "SPECI",
-      "rawOb": "SPECI KSLC 111906Z 35018KT 1/2SM R16L/4000V5000FT -SN BKN017 OVC029 01/M01 A2995 RMK AO2 SFC VIS 3/4 P0000 T00061011 $",
+      "rawOb": "SPECI KSLC 111919Z 35014KT 1/2SM R16L/4500VP6000FT SN VV013 00/M01 A2995 RMK AO2 SFC VIS 3/4 P0000 T00001011 $",
       "lat": 40.7707,
       "lon": -111.965,
       "elev": 1286,
       "name": "Salt Lake City Intl, UT, US",
-      "cover": "OVC",
+      "cover": "OVX",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 1700
-        },
-        {
-          "cover": "OVC",
-          "base": 2900
+          "cover": "OVX",
+          "base": 1300
         }
       ],
       "fltCat": "LIFR"
     },
     {
       "icaoId": "KSMF",
-      "receiptTime": "2026-12-11T19:20:06.030Z",
+      "receiptTime": "2026-12-11T19:20:37.633Z",
       "obsTime": 1797016560,
       "reportTime": "2026-12-11T19:16:00.000Z",
       "temp": 8.3,
