@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-11T14:30:49.171846Z",
+  "updated_utc": "2026-12-11T14:40:47.325433Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1306,36 +1306,34 @@
     },
     {
       "icaoId": "KGEG",
-      "receiptTime": "2026-12-11T13:56:16.990Z",
-      "obsTime": 1796997180,
-      "reportTime": "2026-12-11T14:00:00.000Z",
+      "receiptTime": "2026-12-11T14:38:17.630Z",
+      "obsTime": 1796999700,
+      "reportTime": "2026-12-11T14:35:00.000Z",
       "temp": 0,
       "dewp": -2.2,
       "wdir": 220,
-      "wspd": 11,
-      "wgst": 21,
+      "wspd": 13,
       "visib": "10+",
-      "altim": 1009.6,
-      "slp": 1010.6,
+      "altim": 1009.9,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KGEG 111353Z 22011G21KT 10SM FEW010 OVC090 00/M02 A2981 RMK AO2 SLP106 T00001022",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGEG 111435Z 22013KT 10SM BKN011 BKN080 00/M02 A2982 RMK AO2 T00001022",
       "lat": 47.6217,
       "lon": -117.528,
       "elev": 718,
       "name": "Spokane Intl, WA, US",
-      "cover": "OVC",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 1000
+          "cover": "BKN",
+          "base": 1100
         },
         {
-          "cover": "OVC",
-          "base": 9000
+          "cover": "BKN",
+          "base": 8000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KGFK",
@@ -2669,7 +2667,7 @@
     },
     {
       "icaoId": "KPSM",
-      "receiptTime": "2026-12-11T14:28:07.515Z",
+      "receiptTime": "2026-12-11T14:34:13.147Z",
       "obsTime": 1796997300,
       "reportTime": "2026-12-11T14:00:00.000Z",
       "temp": 1.6,
@@ -3283,26 +3281,32 @@
     },
     {
       "icaoId": "KSKA",
-      "receiptTime": "2026-12-11T13:02:07.143Z",
-      "obsTime": 1796993820,
-      "reportTime": "2026-12-11T13:00:00.000Z",
-      "temp": -0.1,
-      "dewp": -2,
-      "wdir": 220,
-      "wspd": 12,
+      "receiptTime": "2026-12-11T14:32:15.356Z",
+      "obsTime": 1796997300,
+      "reportTime": "2026-12-11T14:00:00.000Z",
+      "temp": -0.3,
+      "dewp": -1.7,
+      "wdir": 210,
+      "wspd": 6,
       "visib": "10+",
-      "altim": 1008.2,
-      "slp": 1009.4,
+      "altim": 1008.9,
+      "slp": 1010.2,
       "qcField": 12,
+      "presTend": 0.8,
       "metarType": "METAR",
-      "rawOb": "METAR KSKA 111257Z 22012KT 10SM CLR M00/M02 A2977 RMK AO2A SLP094 T10011020 $",
+      "rawOb": "METAR KSKA 111355Z 21006KT 10SM OVC008 M00/M02 A2979 RMK AO2A SLP102 T10031017 53008 $",
       "lat": 47.612,
       "lon": -117.679,
       "elev": 754,
       "name": "Spokane/Fairchild AFB, WA, US",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "VFR"
+      "cover": "OVC",
+      "clouds": [
+        {
+          "cover": "OVC",
+          "base": 800
+        }
+      ],
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KSLC",
