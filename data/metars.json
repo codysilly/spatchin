@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-11T20:30:49.092456Z",
+  "updated_utc": "2026-12-11T20:40:55.951205Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1484,26 +1484,37 @@
     },
     {
       "icaoId": "KGTF",
-      "receiptTime": "2026-12-11T19:56:31.949Z",
-      "obsTime": 1797018780,
-      "reportTime": "2026-12-11T20:00:00.000Z",
+      "receiptTime": "2026-12-11T20:34:03.351Z",
+      "obsTime": 1797021000,
+      "reportTime": "2026-12-11T20:30:00.000Z",
       "temp": 2.8,
-      "dewp": -8.3,
-      "wdir": 270,
-      "wspd": 21,
-      "wgst": 29,
+      "dewp": -7.8,
+      "wdir": 330,
+      "wspd": 17,
       "visib": "10+",
-      "altim": 1004.1,
-      "slp": 1006,
+      "altim": 1004.8,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KGTF 111953Z 27021G29KT 10SM CLR 03/M08 A2965 RMK AO2 PK WND 25033/1906 SLP060 T00281083 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGTF 112030Z 33017KT 10SM FEW060 BKN075 OVC090 03/M08 A2967 RMK AO2 PK WND 26027/1955 PRESRR T00281078 $",
       "lat": 47.4733,
       "lon": -111.3828,
       "elev": 1117,
       "name": "Great Falls Intl, MT, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "OVC",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 6000
+        },
+        {
+          "cover": "BKN",
+          "base": 7500
+        },
+        {
+          "cover": "OVC",
+          "base": 9000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -3531,7 +3542,7 @@
     },
     {
       "icaoId": "KSYR",
-      "receiptTime": "2026-12-11T20:29:05.068Z",
+      "receiptTime": "2026-12-11T20:30:05.336Z",
       "obsTime": 1797020760,
       "reportTime": "2026-12-11T20:26:00.000Z",
       "temp": 4.4,
