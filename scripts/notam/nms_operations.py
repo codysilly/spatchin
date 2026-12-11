@@ -26,7 +26,6 @@ from import_nms_history import HistoryImportError, strict_json
 from nms_baseline_candidate import (
     CandidateError,
     production_state_values,
-    reconcile_delta,
 )
 from nms_candidate_storage import MAX_CANDIDATE_BYTES, MAX_DELTA_CANDIDATE_BYTES
 from nms_engine import (
@@ -34,8 +33,10 @@ from nms_engine import (
     accepted_candidate_with_capacity,
     collect_engine,
     delta_provenance,
+    prepare_delta,
 )
 from nms_http import HTTPAdapter
+from nms_indexed_candidate import is_indexed
 from nms_pages_delivery import MAX_PUBLIC_BYTES, PUBLIC_URL, REMOTE, PagesDelivery, sha256, verify
 from nms_publication import PublicationError, build_candidate, retrieval_evidence
 from nms_refresh import Store, encode, replacement_control
@@ -165,23 +166,37 @@ class Operations:
         enforce(control is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
 
     @staticmethod
-    def _attempts(db):
-        return db.execute(
-            "SELECT id,kind,reserved,last_io,status,error FROM attempts ORDER BY id"
-        ).fetchall()
+    def _attempt_rows(db):
+        return db.execute("SELECT id,kind,reserved,last_io,status,error FROM attempts ORDER BY id")
 
     @staticmethod
-    def _health(state, rows, now):
-        candidate, capacity = accepted_candidate_with_capacity(state)
+    def _attempts(db):
+        return list(Operations._attempt_rows(db))
+
+    def _health(self, state, rows, now, db=None):
+        if db is None and is_indexed(state):
+            with self.store.review_connect() as reader:
+                reader.execute("BEGIN")
+                return self._health(state, rows, now, reader)
+        candidate, capacity = accepted_candidate_with_capacity(state, db)
         watermark = state["watermark"]
         deadline = instant(watermark) + LOOKBACK
-        latest = max(
-            instant(state["history_complete_through"]),
-            instant(retrieval_evidence(candidate)),
-            *(instant(row[3]) for row in rows),
-        )
-        ambiguous = sum(row[4] == "IMPORTED_UNCERTAIN" for row in rows)
-        last_attempt = max(rows, key=lambda row: instant(row[3]), default=None)
+        ambiguous = interrupted = 0
+        rollback = False
+        recovery = state["active"] is not None or state["recovery"] is not None
+        last_attempt = last_io = None
+        for row in rows:
+            at = instant(row[3])
+            if last_io is None or at > last_io:
+                last_attempt, last_io = row, at
+            rollback |= instant(row[2]) > at
+            recovery |= row[4] not in ACCOUNTED_STATUSES or row[1] not in (
+                "bulk",
+                "delta",
+                "other-data",
+            )
+            ambiguous += row[4] == "IMPORTED_UNCERTAIN"
+            interrupted += row[5] == "INTERRUPTED_UNCERTAIN"
         last_error = last_attempt[5] if last_attempt else None
         if last_error is not None and last_error not in (
             "INTERRUPTED_UNCERTAIN",
@@ -189,20 +204,21 @@ class Operations:
         ):
             last_error = str(RefreshError(last_error))
         blockers = []
-        if latest > now or any(instant(row[2]) > instant(row[3]) for row in rows):
+        if (
+            rollback
+            or max(
+                instant(state["history_complete_through"]),
+                instant(retrieval_evidence(candidate)),
+                last_io or now,
+            )
+            > now
+        ):
             blockers.append("CLOCK_ROLLBACK")
         if now > deadline:
             blockers.append("DELTA_GAP")
-        if (
-            state["active"] is not None
-            or state["recovery"] is not None
-            or any(
-                row[4] not in ACCOUNTED_STATUSES or row[1] not in ("bulk", "delta", "other-data")
-                for row in rows
-            )
-        ):
+        if recovery:
             blockers.append("RECOVERY_REQUIRED")
-        not_before = max((instant(row[3]) + MIN_INTERVAL for row in rows), default=now)
+        not_before = last_io + MIN_INTERVAL if last_io is not None else now
         if now < not_before:
             blockers.append("BUDGET_WAIT")
         return {
@@ -216,9 +232,7 @@ class Operations:
             "accounted_calls": state["call_count"],
             "retained_responses": state["response_count"],
             "imported_uncertain_attempts": ambiguous,
-            "interrupted_uncertain_attempts": sum(
-                row[5] == "INTERRUPTED_UNCERTAIN" for row in rows
-            ),
+            "interrupted_uncertain_attempts": interrupted,
             "history_complete_through_utc": state["history_complete_through"],
             "latest_accounted_utc": last_attempt[3] if last_attempt else None,
             "latest_attempt_status": last_attempt[4] if last_attempt else None,
@@ -230,25 +244,71 @@ class Operations:
             "capacity": capacity,
         }
 
-    def _storage_capacity(self):
+    def _storage_capacity(self, state=None):
         try:
-            required = (
-                STORAGE_REQUIRED_BYTES + 2 * (self.store.root / "account.sqlite3").stat().st_size
-            )
-            ready = shutil.disk_usage(self.store.root).free >= required
+            database = (self.store.root / "account.sqlite3").stat().st_size
+            indexed = state is not None and is_indexed(state)
+            if indexed:
+                # Response/accounting, new rows and rollback, plus publication scratch.
+                required = (
+                    STORAGE_REQUIRED_BYTES
+                    + 2 * MAX_DELTA_CANDIDATE_BYTES
+                    + 4 * MAX_PUBLIC_BYTES
+                    + 4 * len(state["published_b64"])
+                )
+            else:
+                required = STORAGE_REQUIRED_BYTES + 2 * database
+            free = shutil.disk_usage(self.store.root).free
         except OSError:
             return {"storage_required_bytes": None, "storage_ready": False}
-        return {"storage_required_bytes": required, "storage_ready": ready}
+        result = {"storage_required_bytes": required, "storage_ready": free >= required}
+        if not indexed:
+            return result
+        return {
+            **result,
+            "storage_available_bytes": free,
+            "database_bytes": database,
+            "storage_warning": "PRIVATE_STORAGE_APPROACHING_LIMIT"
+            if 4 * free < 5 * required
+            else None,
+        }
 
     def status(self):
-        state, rows = self._ledger()
-        health = self._health(state, rows, self.clock())
-        health["capacity"].update(self._storage_capacity())
+        with self.store.review_connect() as db:
+            db.execute("BEGIN")
+            state = self.store.load(db)
+            try:
+                health = self._health(state, self._attempt_rows(db), self.clock(), db)
+            except (CandidateError, PublicationError) as error:
+                failure = error
+            else:
+                failure = None
+        if failure is not None:
+            raise failure
+        health["capacity"].update(self._storage_capacity(state))
         operations = self.state()
         return {"status": "READ_ONLY", **health, "publication": operations}
 
-    def _delta_binding(self, state, rows, now, watermark):
-        health = self._health(state, rows, now)
+    def _delta_health(self, state, rows, now, db=None):
+        # Stream the exact approval encoding of [rows, call_count, response_count].
+        ledger = hashlib.sha256(b"[[")
+
+        def bound_rows():
+            for index, row in enumerate(rows):
+                if index:
+                    ledger.update(b",")
+                ledger.update(encode(row))
+                yield row
+
+        health = self._health(state, bound_rows(), now, db)
+        ledger.update(b"]," + encode([state["call_count"], state["response_count"]])[1:])
+        return health, ledger.hexdigest()
+
+    def _delta_binding(self, state, rows, now, watermark, db=None):
+        health, ledger_sha = self._delta_health(state, rows, now, db)
+        return self._bind_delta(state, health, ledger_sha, watermark)
+
+    def _bind_delta(self, state, health, ledger_sha, watermark):
         for code in health["blockers"]:
             raise RefreshError(code)
         enforce(instant(health["watermark"]) == instant(watermark), "APPROVED_WATERMARK_CHANGED")
@@ -257,7 +317,7 @@ class Operations:
             "store_account_sha256": self.scope,
             "watermark": health["watermark"],
             "lookback_expires_utc": health["lookback_expires_utc"],
-            "ledger_sha256": digest([rows, state["call_count"], state["response_count"]]),
+            "ledger_sha256": ledger_sha,
             "history_complete_through_utc": state["history_complete_through"],
             "accepted_state_sha256": sha256(state["production_candidate_b64"].encode()),
             "external_account_attestation_required": True,
@@ -293,7 +353,7 @@ class Operations:
         auth_request(credentials)
 
         def check_reservation(db, state, now):
-            if not self._storage_capacity()["storage_ready"]:
+            if not self._storage_capacity(state)["storage_ready"]:
                 raise RefreshError("PRIVATE_STORAGE_CAPACITY_UNAVAILABLE")
             return guard(db, state, now)
 
@@ -319,7 +379,7 @@ class Operations:
             enforce(self.state() == EMPTY, "PRODUCTION_PUBLICATION_ALREADY_STARTED")
 
             def guard(db, state, now):
-                binding = self._delta_binding(state, self._attempts(db), now, watermark)
+                binding = self._delta_binding(state, self._attempts(db), now, watermark, db)
                 approved(approval, binding["approval_sha256"])
                 return approval
 
@@ -414,7 +474,7 @@ class Operations:
         )
         return evidence, body
 
-    def _retained_publication(self, state, ops, *, prior=None):
+    def _retained_publication(self, state, ops, *, prior=None, db=None):
         if ops == EMPTY:
             return {}
         pending, verified = ops["pending"], ops["verified"]
@@ -426,7 +486,7 @@ class Operations:
             and pending["prior_watermark"] == state["watermark"]
             and instant(verified["retrieved_utc"])
             == instant(
-                retrieval_evidence(prior if prior is not None else accepted_candidate(state))
+                retrieval_evidence(prior if prior is not None else accepted_candidate(state, db))
             ),
             "RECOVERY_PUBLICATION_MISMATCH",
         )
@@ -466,13 +526,27 @@ class Operations:
             state = self.store.load(db)
             # Keep validation errors outside Store's connection error mapping.
             try:
-                evidence, body = self._retained_delta(db, state, attempt, response_sha, watermark)
-            except (PublicationError, RefreshError) as error:
-                result = error
+                result = self._plan_retained_delta(
+                    db,
+                    state,
+                    attempt,
+                    response_sha,
+                    watermark,
+                    preserve_pair,
+                    isolate,
+                )
+            except (CandidateError, PublicationError, RefreshError) as error:
+                failure = error
             else:
-                result = None
-        if result is not None:
-            raise result
+                failure = None
+        if failure is not None:
+            raise failure
+        return result
+
+    def _plan_retained_delta(
+        self, db, state, attempt, response_sha, watermark, preserve_pair, isolate
+    ):
+        evidence, body = self._retained_delta(db, state, attempt, response_sha, watermark)
         if body is None:
             enforce(
                 evidence["preserve_unresolved_pair_sha256"] == preserve_pair,
@@ -483,9 +557,8 @@ class Operations:
                 "RECOVERY_EVIDENCE_CHANGED",
             )
             return {**evidence, "status": "ALREADY_RECOVERED"}, None
-        prior = accepted_candidate(state)
+        prior = accepted_candidate(state, db)
         publication = self._retained_publication(state, self.state(), prior=prior)
-        del state
         if evidence.get("failure") == "CANDIDATE_SIZE_LIMIT":
             enforce(isolate and publication, "RECOVERY_PUBLICATION_MISMATCH")
         enforce(
@@ -502,27 +575,23 @@ class Operations:
             payload = strict_json(body)
         except HistoryImportError:
             raise PublicationError("RECOVERY_RESPONSE_MISMATCH") from None
-        with self.store.review_connect() as db:
-            try:
-                candidate = reconcile_delta(
-                    prior,
-                    payload,
-                    requested_since_utc=evidence["requested_since_utc"],
-                    received_utc=evidence["received_utc"],
-                    request_started_utc=evidence["delta_reserved_utc"],
-                    max_bytes=MAX_DELTA_CANDIDATE_BYTES if publication else MAX_CANDIDATE_BYTES,
-                    compact=True,
-                    preserve_unresolved_pair=preserve_pair,
-                    isolate_revision_conflicts=isolate,
-                    response_provenance=delta_provenance(db, body, evidence["received_utc"])
-                    if isolate or prior.get("revision_quarantine")
-                    else None,
-                )
-            except CandidateError as error:
-                conflict = error
-            else:
-                conflict = None
-        if conflict is not None:
+        try:
+            candidate, indexed_delta = prepare_delta(
+                db,
+                state,
+                prior,
+                payload,
+                requested_since_utc=evidence["requested_since_utc"],
+                received_utc=evidence["received_utc"],
+                request_started_utc=evidence["delta_reserved_utc"],
+                max_bytes=MAX_DELTA_CANDIDATE_BYTES if publication else MAX_CANDIDATE_BYTES,
+                preserve_unresolved_pair=preserve_pair,
+                isolate_revision_conflicts=isolate,
+                response_provenance=delta_provenance(db, body, evidence["received_utc"])
+                if isolate or prior.get("revision_quarantine")
+                else None,
+            )
+        except CandidateError as conflict:
             if preserve_pair is None and conflict.unresolved_pair_sha256 is not None:
                 return {
                     **evidence,
@@ -530,7 +599,7 @@ class Operations:
                     "error": str(conflict),
                     "unresolved_pair_sha256": conflict.unresolved_pair_sha256,
                 }, None
-            raise conflict
+            raise
         enforce(instant(candidate["watermark"]) > instant(watermark), "RECOVERY_CURSOR_INVALID")
         snapshot, manifest, _ = self._project(
             candidate, publication.get("publication_freshness_hours")
@@ -538,7 +607,11 @@ class Operations:
         enforce(len(snapshot["airports"]) == 130, "INVALID_C070_REGISTRY")
         del prior, payload, body
         values, _, capacity = production_state_values(
-            candidate, generated_utc=evidence["received_utc"]
+            candidate,
+            generated_utc=evidence["received_utc"],
+            indexed_storage=(indexed_delta.marker, indexed_delta.capacity)
+            if indexed_delta
+            else None,
         )
         binding = {
             "operation": "REPROCESS_RETAINED_NMS_DELTA_V1",
@@ -577,7 +650,7 @@ class Operations:
                     manifest,
                 ]
             )
-        return review, values
+        return review, (values, indexed_delta)
 
     def review_retained_delta(
         self, attempt, response_sha, watermark, preserve_pair=None, *, isolate=False
@@ -593,13 +666,14 @@ class Operations:
     ):
         self._require_no_replacement()
         options = {"isolate": True} if isolate else {}
-        review, values = self._review_retained_delta(
+        review, plan = self._review_retained_delta(
             attempt, response_sha, watermark, preserve_pair, **options
         )
         enforce(review["status"] != "OWNER_DECISION_REQUIRED", "OWNER_DECISION_REQUIRED")
         approved(approval, review["approval_sha256"])
-        if values is None:
+        if plan is None:
             return review
+        values, indexed_delta = plan
         receipt = {key: value for key, value in review.items() if key != "status"}
         result = None
         with self.lock(), self.store.connect() as db:
@@ -613,7 +687,7 @@ class Operations:
                     if body is None:
                         approved(approval, evidence["approval_sha256"])
                         return {**evidence, "status": "ALREADY_RECOVERED"}
-                    publication = self._retained_publication(state, self.state())
+                    publication = self._retained_publication(state, self.state(), db=db)
                     enforce(
                         all(review[key] == value for key, value in evidence.items())
                         and publication == review.get("recurring_publication", {}),
@@ -623,6 +697,8 @@ class Operations:
                         enforce(
                             self.clock() < instant(receipt["lookback_expires_utc"]), "DELTA_GAP"
                         )
+                    if indexed_delta is not None:
+                        indexed_delta.commit(db, state)
                     state.update(values)
                     state["recovery"] = None
                     state["retained_delta_recovery"] = receipt
@@ -633,16 +709,23 @@ class Operations:
                         "mode": "RETAINED_RESPONSE_RECOVERY",
                     }
                     self.store.save(db, state)
-            except (PublicationError, RefreshError) as error:
+            except (CandidateError, PublicationError, RefreshError) as error:
                 result = error
         if result is not None:
             raise result
         return {**receipt, "status": "ACCEPTED_PRIVATE_NOT_PUBLISHED"}
 
-    def _publication(self, freshness=None, *, state=None):
-        if state is None:
-            state, _ = self._ledger()
-        candidate = accepted_candidate(state)
+    def _publication(self, freshness=None):
+        with self.store.review_connect(snapshot=True) as db:
+            state = self.store.load(db)
+            try:
+                return self._project_publication(state, freshness, db)
+            except (CandidateError, PublicationError, RefreshError) as error:
+                failure = error
+        raise failure
+
+    def _project_publication(self, state, freshness, db):
+        candidate = accepted_candidate(state, db, view="publication")
         enforce(
             state["active"] is None and state["recovery"] is None,
             "RECOVERY_REQUIRED",
@@ -816,7 +899,6 @@ class Operations:
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         auth_request(credentials)
         with self.lock():
-            self._require_no_replacement()
             ops = self.state()
             enforce(ops["pending"] is None, "RECOVERY_REQUIRED")
             previous = ops["verified"]
@@ -826,9 +908,13 @@ class Operations:
                 == policy["initial_verified_sha256"],
                 "STANDING_APPROVAL_ANCHOR_CHANGED",
             )
-            state, rows = self._ledger()
-            now = self.clock()
-            health = self._health(state, rows, now)
+            with self.store.review_connect(snapshot=True) as db:
+                control = replacement_control(db)
+                if control is None:
+                    state = self.store.load(db)
+                    now = self.clock()
+                    health, ledger_sha = self._delta_health(state, self._attempt_rows(db), now, db)
+            enforce(control is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
             for blocker in health["blockers"]:
                 if blocker != "BUDGET_WAIT":
                     raise RefreshError(blocker)
@@ -838,9 +924,9 @@ class Operations:
             )
             if now < instant(previous["retrieved_utc"]) + timedelta(hours=policy["interval_hours"]):
                 return {"status": "CADENCE_WAIT"}
-            binding = self._delta_binding(state, rows, now, state["watermark"])
+            binding = self._bind_delta(state, health, ledger_sha, state["watermark"])
             self.delivery.check_current(previous, check_write=True)
-            pending = ops["pending"] = {
+            ops["pending"] = {
                 "kind": "recurring",
                 "prior_watermark": state["watermark"],
                 "approval": approval,
@@ -849,7 +935,9 @@ class Operations:
             self._save(ops)
 
             def guard(db, current, at):
-                new = self._delta_binding(current, self._attempts(db), at, state["watermark"])
+                new = self._delta_binding(
+                    current, self._attempt_rows(db), at, state["watermark"], db
+                )
                 approved(binding["approval_sha256"], new["approval_sha256"])
                 return approval
 
@@ -870,8 +958,16 @@ class Operations:
             "NO_PENDING_RECURRING_PUBLICATION",
         )
         policy = pending["policy"]
-        state, _ = self._ledger()
-        binding, _, body = self._publication(policy["freshness_hours"], state=state)
+        with self.store.review_connect(snapshot=True) as db:
+            state = self.store.load(db)
+            try:
+                binding, _, body = self._project_publication(state, policy["freshness_hours"], db)
+            except (CandidateError, PublicationError, RefreshError) as error:
+                failure = error
+            else:
+                failure = None
+        if failure is not None:
+            raise failure
         enforce(
             instant(binding["watermark"]) > instant(pending["prior_watermark"]),
             "DELTA_NOT_ACCEPTED",
@@ -908,7 +1004,7 @@ class Operations:
                 approved(approval, pending["approval"])
             return self._resume_recurring(ops)
 
-    def _reset_binding(self, state, rows, ops):
+    def _reset_binding(self, state, rows, ops, db=None):
         pending, active = ops["pending"], state["active"]
         enforce(state["recovery"] is None, "LEDGER_RECOVERY_REQUIRES_REVIEW")
         enforce(
@@ -925,7 +1021,7 @@ class Operations:
             ),
             "PENDING_PUBLICATION_MUST_BE_RECOVERED",
         )
-        blockers = self._health(state, rows, self.clock())["blockers"]
+        blockers = self._health(state, rows, self.clock(), db)["blockers"]
         enforce("CLOCK_ROLLBACK" not in blockers, "CLOCK_ROLLBACK")
         if active is not None:
             match = [row for row in rows if row[0] == active]
@@ -958,7 +1054,7 @@ class Operations:
             ops = self.state()
             with self.store.connect() as db, self.store.transaction(db):
                 state = self.store.load(db)
-                binding = self._reset_binding(state, self._attempts(db), ops)
+                binding = self._reset_binding(state, self._attempts(db), ops, db)
                 approved(approval, binding["approval_sha256"])
                 active = state["active"]
                 if active is not None:
@@ -1156,7 +1252,8 @@ def main():
                 review = operations.review_delta(args.expect_watermark)
             else:
                 verify_release(args.release_commit)
-                review = operations.standing(
+                review = operations._standing(
+                    operations.state(),
                     args.interval_hours,
                     args.freshness_hours,
                     args.release_commit,

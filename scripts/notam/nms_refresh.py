@@ -139,8 +139,7 @@ class Store:
             db.execute("PRAGMA synchronous=EXTRA")
             if db.execute("PRAGMA user_version").fetchone()[0] != 1:
                 raise ValueError()
-            if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                raise ValueError()
+            self._check_integrity(db)
             # Hot-journal recovery must not silently recreate a less-private file.
             for path in (self.root / "account.sqlite3", self.root / "account.sqlite3-journal"):
                 self.storage.verify_private(path)
@@ -165,7 +164,7 @@ class Store:
                 db.close()
 
     @contextmanager
-    def review_connect(self):
+    def review_connect(self, *, snapshot=False):
         """Open the existing ledger read-only; review must not touch its journal."""
         db = None
         try:
@@ -183,10 +182,11 @@ class Store:
                 timeout=2,
                 isolation_level=None,
             )
+            if snapshot:
+                db.execute("BEGIN")
             if db.execute("PRAGMA user_version").fetchone()[0] != 1:
                 raise ValueError()
-            if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                raise ValueError()
+            self._check_integrity(db)
             yield db
         except RefreshError:
             raise
@@ -197,6 +197,11 @@ class Store:
         finally:
             if db is not None:
                 db.close()
+
+    @staticmethod
+    def _check_integrity(db):
+        if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+            raise ValueError()
 
     @contextmanager
     def transaction(self, db):
@@ -288,8 +293,7 @@ class Store:
                     raise RefreshError("BASELINE_REQUIRED")
                 delta_request(state["watermark"], now)
             approval = validate_state(db, state, now) if validate_state is not None else None
-            rows = db.execute("SELECT kind,reserved,last_io FROM attempts").fetchall()
-            for kind, reserved, last_io in rows:
+            for kind, reserved, last_io in db.execute("SELECT kind,reserved,last_io FROM attempts"):
                 if kind not in ("bulk", "delta", "other-data"):
                     raise RefreshError("HISTORY_OR_STORAGE_UNAVAILABLE")
                 at = max(instant(reserved), instant(last_io))

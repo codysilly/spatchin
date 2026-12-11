@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import zlib
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
@@ -27,7 +28,10 @@ from nms_baseline_candidate import (
     promote_baseline,
     reconcile_delta,
 )
+from nms_candidate_storage import MAX_DELTA_CANDIDATE_BYTES
 from nms_engine import accepted_candidate
+from nms_indexed_candidate import TABLES as INDEXED_TABLES
+from nms_indexed_candidate import import_candidate, is_indexed
 from nms_http import HTTPAdapter
 from nms_operations import DESTINATION, LOOKBACK, MIN_INTERVAL, Operations, digest, verify_release
 from nms_pages_delivery import MAX_PUBLIC_BYTES, verify
@@ -117,6 +121,33 @@ def cursor(at):
     return instant(at).replace(microsecond=0) - timedelta(seconds=1)
 
 
+def bind_blob(result, db, table, column, rowid, *, record_digest=None):
+    chunk_size = 1024 * 1024
+    if record_digest is not None:
+        decoded = hashlib.sha256()
+        inflater = zlib.decompressobj()
+        size = 0
+    with db.blobopen(table, column, rowid, readonly=True) as blob:
+        result.update(encode(len(blob)))
+        while chunk := blob.read(chunk_size):
+            result.update(chunk)
+            if record_digest is not None:
+                try:
+                    while chunk:
+                        raw = inflater.decompress(chunk, chunk_size)
+                        size += len(raw)
+                        require(
+                            size <= MAX_DELTA_CANDIDATE_BYTES and not inflater.unused_data,
+                            "LEDGER_CHANGED",
+                        )
+                        decoded.update(raw)
+                        chunk = inflater.unconsumed_tail
+                except zlib.error:
+                    raise ReplacementError("LEDGER_CHANGED") from None
+    if record_digest is not None:
+        require(inflater.eof and decoded.hexdigest() == record_digest, "LEDGER_CHANGED")
+
+
 def ledger_digest(db, store, *, publishing=False):
     """Bind the ledger contents without copying entire SQLite values into Python."""
     result = hashlib.sha256()
@@ -144,10 +175,22 @@ def ledger_digest(db, store, *, publishing=False):
         for row in db.execute(f"SELECT rowid,{columns} FROM {table} ORDER BY {order}"):
             result.update(encode(row[1:]))
             for column in streamed:
-                with db.blobopen(table, column, row[0], readonly=True) as blob:
-                    result.update(encode(len(blob)))
-                    while chunk := blob.read(1024 * 1024):
-                        result.update(chunk)
+                bind_blob(result, db, table, column, row[0])
+    for table in INDEXED_TABLES:
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+        ).fetchone():
+            continue
+        result.update(encode(table))
+        if table == "nms_record":
+            for rowid, record_digest in db.execute(
+                "SELECT rowid,digest FROM nms_record ORDER BY digest"
+            ):
+                result.update(encode(record_digest))
+                bind_blob(result, db, table, "body", rowid, record_digest=record_digest)
+        else:
+            for row in db.execute(f"SELECT * FROM {table} ORDER BY rowid"):
+                result.update(encode(row))
     result.update(encode(store.import_marker()))
     return result.hexdigest()
 
@@ -248,7 +291,7 @@ class Replacement:
         )
         require(now > instant(state["watermark"]) + LOOKBACK, "REPLACEMENT_NOT_ELIGIBLE")
         require(
-            not accepted_candidate(state).get("revision_quarantine"),
+            not accepted_candidate(state, db).get("revision_quarantine"),
             "UNRESOLVED_REVISION_QUARANTINE",
         )
         require(
@@ -294,12 +337,12 @@ class Replacement:
                 "SUPERSEDED_PUBLICATION_INVALID",
             )
             try:
-                self.ops._retained_publication(state, ops)
+                self.ops._retained_publication(state, ops, db=db)
             except PublicationError:
                 raise ReplacementError("SUPERSEDED_PUBLICATION_INVALID") from None
         else:
             require(
-                instant(retrieval_evidence(accepted_candidate(state)))
+                instant(retrieval_evidence(accepted_candidate(state, db)))
                 == instant(previous["retrieved_utc"]),
                 "SUPERSEDED_PUBLICATION_INVALID",
             )
@@ -893,10 +936,6 @@ class Replacement:
             )
             approval_matches(approval, review["approval_sha256"])
             self.ops.delivery.check_current(review["previous"])
-            values, _, _ = production_state_values(
-                candidate, generated_utc=review["manifest_without_freshness"]["retrieved_utc"]
-            )
-            del candidate
             with self.store.connect() as db, self.store.transaction(db):
                 state = self.store.load(db)
                 control = replacement_control(db)
@@ -919,6 +958,15 @@ class Replacement:
                                SELECT ?,document,?,?,? FROM state WHERE singleton=1""",
                     (approval, encode(prior_ops).decode(), stage, encode(review).decode()),
                 )
+                indexed_storage = None
+                if is_indexed(state):
+                    marker = import_candidate(db, candidate, [approval, review["candidate_sha256"]])
+                    indexed_storage = marker, None
+                values, _, _ = production_state_values(
+                    candidate,
+                    generated_utc=review["manifest_without_freshness"]["retrieved_utc"],
+                    indexed_storage=indexed_storage,
+                )
                 state.update(values, recovery=None)
                 state.pop("last_production_delta", None)
                 state.pop("retained_delta_recovery", None)
@@ -937,10 +985,14 @@ class Replacement:
         require(receipt is not None, "NO_ACCEPTED_REPLACEMENT")
         state = self.store.load(db)
         require(state["active"] is None and state["recovery"] is None, "RECOVERY_REQUIRED")
-        candidate = accepted_candidate(state)
+        candidate = accepted_candidate(state, db, view="publication")
+        if is_indexed(state):
+            generation = digest([control["acceptance"], receipt["candidate_sha256"]])
+            matching = state["production_candidate_b64"].split(":")[1] == generation
+        else:
+            matching = digest(candidate) == receipt["candidate_sha256"]
         require(
-            digest(candidate) == receipt["candidate_sha256"]
-            and state["watermark"] == receipt["proposed_watermark_utc"],
+            matching and state["watermark"] == receipt["proposed_watermark_utc"],
             "LEDGER_CHANGED",
         )
         del state

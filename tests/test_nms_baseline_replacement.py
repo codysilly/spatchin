@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import zlib
 
 from tests.test_initial_load_airport_associations import document, event, member
 from tests.test_nms_baseline_candidate import envelope, feature
@@ -23,9 +24,11 @@ from nms_baseline_replacement import (
     SPA_155_CAPTURE_RELEASE,
     SPA_155_DEADLINE,
     Replacement,
+    ledger_digest,
     save_control,
 )
 from nms_engine import accepted_candidate, execute_offline_cycle
+from nms_indexed_candidate import import_candidate
 from nms_operations import Operations, digest
 from nms_pages_delivery import PublicationError, verify
 from nms_refresh import encode, replacement_control
@@ -294,6 +297,48 @@ class ReplacementTests(unittest.TestCase):
             s.ops.standing(1, 2, RELEASE)["initial_verified_sha256"], pub["manifest"]["sha256"]
         )
         self.assertEqual(len(s.provider.requests), 7)
+
+    def test_indexed_replacement_publication_binds_same_length_historical_records(self):
+        s = self.s
+        with s.store.connect() as db, s.store.transaction(db):
+            state = s.store.load(db)
+            marker = import_candidate(db, accepted_candidate(state), "synthetic predecessor")
+            state.update(production_candidate_b64=marker, catalog={})
+            s.store.save(db, state)
+            old_record, original = db.execute("SELECT digest,body FROM nms_record").fetchone()
+        s.capture_all()
+        s.accept()
+        reviewed = s.replacement.review_publication(2)
+
+        # Change only the zlib compression-level header, preserving the original
+        # DEFLATE bytes, size, and decoded record hash.
+        changed = original[:1] + b"\x9c" + original[2:]
+        self.assertNotEqual(original, changed)
+        self.assertEqual(len(original), len(changed))
+        self.assertEqual(zlib.decompress(original), zlib.decompress(changed))
+        with s.store.connect() as db, s.store.transaction(db):
+            db.execute("UPDATE nms_record SET body=? WHERE digest=?", (changed, old_record))
+        current = s.replacement.review_publication(2)
+        self.assertEqual(reviewed["manifest"], current["manifest"])
+        self.assertNotEqual(reviewed["ledger_sha256"], current["ledger_sha256"])
+        with self.assertRaisesRegex(RefreshError, "APPROVAL_MISMATCH"):
+            s.replacement.publish(2, reviewed["approval_sha256"])
+        self.assertEqual(s.delivery.pushes, 0)
+        self.assertEqual(
+            s.replacement.publish(2, current["approval_sha256"])["status"], "PUBLIC_DIGEST_VERIFIED"
+        )
+
+    def test_ledger_digest_rejects_same_length_invalid_indexed_record(self):
+        s = self.s
+        with s.store.connect() as db, s.store.transaction(db):
+            import_candidate(db, accepted_candidate(s.store.load(db)), "synthetic digest")
+            ledger_digest(db, s.store)
+            (original,) = db.execute("SELECT body FROM nms_record").fetchone()
+            corrupt = original[:-1] + bytes([original[-1] ^ 1])
+            self.assertEqual(len(original), len(corrupt))
+            db.execute("UPDATE nms_record SET body=?", (corrupt,))
+            with self.assertRaisesRegex(RefreshError, "LEDGER_CHANGED"):
+                ledger_digest(db, s.store)
 
     def test_stale_or_missing_approvals_and_account_limits(self):
         s = self.s

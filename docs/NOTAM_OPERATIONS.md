@@ -112,6 +112,118 @@ resulting digest and the displayed freshness and coverage. Install and activate
 a capable pinned release only under its separate standing approval. The original
 attempt and response remain accounted.
 
+### SPA-176 indexed storage rehearsal
+
+The indexed candidate keeps catalog entries, individual revisions, unresolved
+records, conflict evidence and quarantine observations in the existing private
+SQLite ledger. Immutable records share content-addressed rows. The raw provider
+responses remain intact in the account ledger. Keeping decoded evidence rows
+alongside the responses allows indexed reads without repeatedly parsing large
+original responses or depending on a future decoder for exact reconstruction.
+Existing raw response provenance and ordering survive migration.
+
+Recurring reconciliation reads current records and the relevant unresolved
+revisions for identities in the incoming delta. Quarantine replay checks use
+indexed fingerprints. Publication streams current catalog records in their
+accepted order and uses the same public and private projection rules. The
+671,088,640-byte recurring limit applies to the logical writes for one accepted
+delta. Status reports the byte count of the last indexed write, the 140-byte
+state marker and the remaining budget for a write of that size. SQLite and the
+raw-response store still grow as evidence accumulates. The existing public
+snapshot size limit and SQLite integrity checks continue to apply.
+
+Scheduled cycles, manual status, review and recovery run the whole-database
+SQLite `quick_check`, including archived pages. Scheduled preflight groups the
+replacement, state and accounting reads in one checked snapshot. Publication
+likewise reads the accepted state and its indexed projection in one checked
+snapshot. Reservation and private acceptance keep separate checks at their
+write connections. Full checks still take time as the ledger grows. The
+recurring accounting guard streams attempts in ID order to recompute the
+approval digest and checks the exact ledger counts. Older attempts still
+contribute to guard time. Record checksums verify indexed bodies as they are
+read. Replacement reviews also stream and verify bodies from prior generations.
+
+Rehearse only in a new, access-restricted directory outside the checkout.
+Use `nms_ledger_copy.py <source-directory> <new-private-directory>` to take a
+SQLite online backup. The source opens read-only and the backup releases its
+read lock between steps. SQLite can restart the copy after concurrent commits.
+Keep the original rehearsal snapshot and use the same copy command to create a
+second sealed copy for migration. The copy includes the database and its
+history-import marker, with a fresh protected rollback journal. Production
+operations files and external capture directories stay at their source. Use
+isolated fixtures for tests that also exercise the operations files.
+
+Run `nms_candidate_migration.py <second-sealed-private-copy>` with the supported
+Python runtime. The migration checks the copy seal and verifies ordered
+reconstruction before committing. It preserves the private publication bytes,
+watermark, request accounting and response rows. Keep copies inside the
+protected storage boundary. Following an interrupted rehearsal, use the
+existing journal recovery procedure on the **copy**, then repeat migration.
+Migration requires enough free disk for twice the copied database size and
+still decodes the legacy candidate once. Allow additional working memory and
+system commit for that one-time operation.
+
+The same recurring disk calculation serves status and the pre-reservation
+guard. It reserves space for the incoming response, indexed writes and
+rollback, publication scratch and the existing private handoff. The warning
+appears when available disk falls below 125% of that floor. Track physical
+database, journal, verified backup and publication size independently of the
+per-delta byte limit. Production migration, installation and activation require
+separate authorization.
+
+### SPA-176 production migration procedure
+
+1. **Resolve pending publication on the effective release first.** Use
+   section 9 with the pending manifest and original approval. Verify the
+   GitHub source and public bytes, the saved verified receipt, and the
+   cleared pending field. Record the accepted watermark, lookback expiry,
+   accounting and public digest. Stop on an unresolved hold, active or
+   uncertain reservation, replacement operation, or hot journal. If the
+   lookback expires, reconcile continuity with the owner before activation.
+2. **Establish a quiescent rollback point.** Under separate owner approval
+   disable the scheduled task and confirm the collector and other clients
+   are idle. Pin the existing release and approved migration commit, retain
+   the launcher configuration privately, and apply the quiescent NTFS
+   backup verification under section 9's supervised replacement procedure.
+   Preserve the original database, persistent journal, import markers, operations state, staged
+   bytes, receipts and external captures. Record file hashes, ownership,
+   ACLs and ledger status. The SQLite copy utility alone omits some of those
+   files and is insufficient for rollback.
+3. **Size the work before copying.** Budget the complete backup and the
+   complete staged tree on their respective volumes. The sealed working
+   copy consumes approximately one database size before migration and then
+   requires at least twice its current database size in *additional free
+   space* to proceed. Budget each separately retained copy and the existing
+   recurring storage requirement. Check available physical memory and
+   system commit headroom against the peak from a representative native
+   Windows migration with margin. The one-time migration decodes the legacy
+   candidate and has different resource needs from an indexed recurring
+   cycle. Recheck free space after copying and before cutover.
+4. **Migrate a sealed copy on the approved commit.** With the source still
+   quiescent, run `nms_ledger_copy.py` against the frozen source and a fresh
+   protected working directory outside the checkout, then run
+   `nms_candidate_migration.py` against that sealed copy. Preserve the full
+   backup separately. Verify full SQLite `integrity_check`, schema version,
+   exact attempt/call rows and retained response hashes, indexed
+   reconstruction, watermark, hold and reservation, private publication
+   bytes and manifest. Prepare the staged tree with the migrated database
+   and its verified cold journal and the original operation and capture
+   files. Confirm the authoritative tree has not changed since backup.
+5. **Gate cutover and rollback separately.** Under cutover authority, keep
+   tasks disabled and retain the original protected tree. Place the staged
+   tree at the original canonical path on the same NTFS volume, preserving
+   ownership and ACLs. Verify with the approved indexed release at that
+   path, including the verified and empty pending publication state,
+   unchanged accounting and public digest, before any separate install or
+   activation. If verification fails before any new reservation or
+   publication, keep both trees and restore the original tree at the same
+   path with the prior compatible release. Verify the recorded hashes, ACLs,
+   accounting and publication receipt with that release. After any new
+   reservation, publication or uncertain action, stop with collectors
+   disabled and reconcile current accounting and publication before any
+   restoration. Obtain a new release-bound standing approval before
+   installing the launcher and separate authority before activating it.
+
 ## 4. Review the exact publication candidate
 
 ```powershell

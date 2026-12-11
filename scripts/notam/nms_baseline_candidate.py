@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import copy
+from collections.abc import Mapping
 from datetime import timedelta
 import hashlib
 import json
@@ -262,7 +263,7 @@ def _delta_airports(record, codes):
     return sorted(matches), "associated" if matches else "unresolved"
 
 
-def _quarantine_delta(result, features, codes, received, provenance, *, isolate):
+def _quarantine_delta(result, features, codes, received, provenance, *, isolate, history):
     """Hold the whole identity when distinct GeoJSON originals share one revision."""
     quarantine = result.get("revision_quarantine", {})
     if not quarantine and not isolate:
@@ -316,12 +317,13 @@ def _quarantine_delta(result, features, codes, received, provenance, *, isolate)
 
         observations = held["observations"]
         known = {_feature_key(item["record"]["original_feature"]) for item in observations}
+        has_prior, contains = history(identity) if history else (False, lambda _key: False)
         airports = set(held["airport_associations"])
         currents = [
             _delta_current(feature, record, *_delta_airports(record, codes), received)
             for _, feature, record in rows
         ]
-        if prior is not None and not observations:
+        if prior is not None and not observations and not has_prior:
             currents.insert(0, prior)
         for current in currents:
             feature = current["original_feature"]
@@ -337,7 +339,7 @@ def _quarantine_delta(result, features, codes, received, provenance, *, isolate)
                     literal_airports.add(codes[value.strip().upper()])
             airports.update(literal_airports)
             key = _feature_key(feature)
-            if key not in known:
+            if key not in known and not contains(key):
                 if provenance is None:
                     raise CandidateError("CONFLICTING_UPDATE")
                 digest = provenance(current)
@@ -622,6 +624,7 @@ def reconcile_delta(
     preserve_unresolved_pairs=None,
     isolate_revision_conflicts=False,
     response_provenance=None,
+    indexed_history=None,
 ):
     """Reconcile a global GeoJSON delta without deleting absent records."""
     if (
@@ -685,6 +688,7 @@ def reconcile_delta(
             received,
             response_provenance,
             isolate=isolate_revision_conflicts,
+            history=indexed_history,
         )
     except RefreshError:
         raise CandidateError("INVALID_RECORD") from None
@@ -824,7 +828,7 @@ def reconcile_delta(
     if isolate_revision_conflicts or quarantined:
         audit["quarantined_identities_added"] = newly_quarantined
         audit["quarantined_records_withheld"] = len(quarantined)
-    audit["missing_prior_records_preserved"] = len(set(catalog) - touched)
+    audit["missing_prior_records_preserved"] = len(catalog) - len(touched)
     result["delta_candidate"] = {
         "requested_since_utc": stamp(requested),
         "received_utc": stamp(received),
@@ -842,7 +846,10 @@ def reconcile_delta(
     else:
         result["watermark"] = None
         result["activation_diagnostic"] = "BASELINE_CUTOVER_REQUIRED"
-    if compact:
+    if indexed_history is not None:
+        # The indexed caller limits the complete transaction write set.
+        pass
+    elif compact:
         check_compact_size(result, max_bytes)
     elif _size(result) > max_bytes:
         raise CandidateError("OUTPUT_LIMIT")
@@ -930,7 +937,7 @@ def publication_snapshot(candidate, *, generated_utc, registry=None):
     as LOCAL_FORMAT.
     """
     _, _, by_icao = _registry_indexes(registry)
-    if not isinstance(candidate, dict) or not isinstance(candidate.get("catalog"), dict):
+    if not isinstance(candidate, dict) or not isinstance(candidate.get("catalog"), Mapping):
         raise CandidateError("INVALID_CANDIDATE")
     generated = stamp(instant(generated_utc))
     airports = {
@@ -1005,11 +1012,11 @@ def publication_snapshot(candidate, *, generated_utc, registry=None):
     }
 
 
-def production_state_values(candidate, *, generated_utc):
+def production_state_values(candidate, *, generated_utc, indexed_storage=None):
     if candidate.get("baseline_established") is not True or candidate.get("watermark") is None:
         raise CandidateError("VALIDATION_REQUIRED")
     snapshot = publication_snapshot(candidate, generated_utc=generated_utc)
-    stored_candidate, capacity = encode_candidate(candidate)
+    stored_candidate, capacity = indexed_storage or encode_candidate(candidate)
     return (
         {
             "baseline": True,
@@ -1025,13 +1032,24 @@ def production_state_values(candidate, *, generated_utc):
 
 
 def accept_production_candidate(
-    store, candidate, *, generated_utc, before_accept=None, attempt=None, validate_state=None
+    store,
+    candidate,
+    *,
+    generated_utc,
+    before_accept=None,
+    attempt=None,
+    validate_state=None,
+    indexed_delta=None,
 ):
     """Atomically accept catalog, cursor, and private publication handoff.
 
     The optional state guard runs under the write lock before any ledger update.
     """
-    values, airports, capacity = production_state_values(candidate, generated_utc=generated_utc)
+    values, airports, capacity = production_state_values(
+        candidate,
+        generated_utc=generated_utc,
+        indexed_storage=(indexed_delta.marker, indexed_delta.capacity) if indexed_delta else None,
+    )
     if before_accept is not None:
         try:
             before_accept(base64.b64decode(values["published_b64"]))
@@ -1039,6 +1057,7 @@ def accept_production_candidate(
             if resource_exhausted(error):
                 raise RefreshError("RESOURCE_EXHAUSTED") from None
             raise CandidateError("LOCAL_FAILURE") from None
+    from nms_indexed_candidate import is_indexed
     from nms_refresh import replacement_control
 
     with store.connect() as db, store.transaction(db):
@@ -1047,6 +1066,10 @@ def accept_production_candidate(
             raise CandidateError("STORE_STATE_INVALID")
         if validate_state is not None:
             validate_state(db, state)
+        if indexed_delta is not None:
+            indexed_delta.commit(db, state)
+        elif is_indexed(state):
+            raise CandidateError("STORE_STATE_INVALID")
         state.update(values)
         if attempt is not None:
             row = db.execute("SELECT status FROM attempts WHERE id=?", (attempt,)).fetchone()
