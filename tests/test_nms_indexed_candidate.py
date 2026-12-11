@@ -1,10 +1,12 @@
 """Offline migration, exact indexed reconciliation, and protected recovery."""
 
 import base64
+from contextlib import closing
 from copy import deepcopy
 from datetime import timedelta
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -40,7 +42,7 @@ def indexed_store(store, candidate=None):
 
 
 class IndexedCandidateTests(unittest.TestCase):
-    def test_scheduled_cycle_checks_live_state_and_preserves_accounting_binding(self):
+    def test_scheduled_cycle_checks_each_phase_and_preserves_accounting_binding(self):
         with (
             tempfile.TemporaryDirectory() as parent,
             patch("nms_operations.LEGACY", SYNTHETIC_LEGACY),
@@ -56,21 +58,21 @@ class IndexedCandidateTests(unittest.TestCase):
                 if statement.startswith("PRAGMA quick_check") or statement == attempt_query:
                     statements.append(statement)
 
-            def trace_integrity(db, *, recurring):
+            def trace_integrity(db):
                 db.set_trace_callback(trace)
-                check_integrity(db, recurring=recurring)
+                check_integrity(db)
 
             def transport(request, _limit):
                 body = {"access_token": TOKEN} if request.stage == "auth" else envelope([])
                 return 200, {}, encode(body)
 
+            policy = s.operations.standing(1, 2, RELEASE)
             with patch.object(Store, "_check_integrity", side_effect=trace_integrity):
-                policy = s.operations.standing(1, 2, RELEASE, recurring=True)
                 s.now += timedelta(hours=1)
                 result = s.cycle(policy, transport)
             self.assertEqual(result["status"], "PUBLIC_DIGEST_VERIFIED")
-            self.assertIn("PRAGMA quick_check('state')", statements)
-            self.assertNotIn("PRAGMA quick_check", statements)
+            checks = [statement for statement in statements if statement.startswith("PRAGMA")]
+            self.assertEqual(checks, ["PRAGMA quick_check"] * 4)
             self.assertEqual(statements.count(attempt_query), 2)
 
             statements.clear()
@@ -87,6 +89,65 @@ class IndexedCandidateTests(unittest.TestCase):
                     streamed, digest([rows, state["call_count"], state["response_count"]])
                 )
             self.assertIn("PRAGMA quick_check", statements)
+
+    def test_scheduled_cycle_fails_closed_on_corruption_outside_state(self):
+        for object_name, corrupt_after_preflight in (
+            ("nms_record", False),
+            ("sqlite_autoindex_attempts_1", True),
+        ):
+            with (
+                self.subTest(object_name=object_name),
+                tempfile.TemporaryDirectory() as parent,
+                patch("nms_operations.LEGACY", SYNTHETIC_LEGACY),
+            ):
+                s = Scenario(parent)
+                s.first_publish()
+                indexed_store(s.store)
+                policy = s.operations.standing(1, 2, RELEASE)
+                s.now += timedelta(hours=1)
+                previous = s.operations.state()
+                published = s.delivery.deployed()
+                transport = s.transport()
+                path = s.store.root / "account.sqlite3"
+                with s.store.review_connect() as db:
+                    watermark = s.store.load(db)["watermark"]
+                    (page,) = db.execute(
+                        "SELECT rootpage FROM sqlite_master WHERE name=?", (object_name,)
+                    ).fetchone()
+                    (page_size,) = db.execute("PRAGMA page_size").fetchone()
+                self.assertGreater(page, 1)
+                corrupted_digest = None
+
+                def corrupt_page(*_args, **_kwargs):
+                    nonlocal corrupted_digest
+                    with path.open("r+b") as stream:
+                        stream.seek((page - 1) * page_size)
+                        stream.write(b"\x00")  # Invalid SQLite b-tree page type.
+                    corrupted_digest = file_digest(path)
+                    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+                        self.assertEqual(
+                            db.execute("PRAGMA quick_check('state')").fetchall(), [("ok",)]
+                        )
+
+                if not corrupt_after_preflight:
+                    corrupt_page()
+                with (
+                    patch.object(s.delivery, "check_current", side_effect=corrupt_page) as check,
+                    self.assertRaisesRegex(RefreshError, "HISTORY_OR_STORAGE_UNAVAILABLE"),
+                ):
+                    s.cycle(policy, transport)
+                self.assertEqual(check.call_count, int(corrupt_after_preflight))
+                self.assertIsNotNone(corrupted_digest)
+                self.assertEqual(file_digest(path), corrupted_digest)
+                self.assertEqual(transport.requests, [])
+                self.assertEqual(s.delivery.deployed(), published)
+                operation = s.operations.state()
+                self.assertEqual(operation["verified"], previous["verified"])
+                if corrupt_after_preflight:
+                    self.assertEqual(operation["pending"]["prior_watermark"], watermark)
+                    self.assertNotIn("manifest", operation["pending"])
+                else:
+                    self.assertEqual(operation, previous)
 
     def test_migration_preserves_the_catalog_from_a_pre_compact_envelope(self):
         with tempfile.TemporaryDirectory() as parent:

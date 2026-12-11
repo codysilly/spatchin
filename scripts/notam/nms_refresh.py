@@ -99,7 +99,7 @@ class Store:
             raise RefreshError("RECOVERY_REQUIRED") from None
 
     @contextmanager
-    def connect(self, *, archived_hot_journal_sha256=None, recurring=False):
+    def connect(self, *, archived_hot_journal_sha256=None):
         db = None
         try:
             # Missing files/history are never initialized or replaced. PERSIST keeps
@@ -139,7 +139,7 @@ class Store:
             db.execute("PRAGMA synchronous=EXTRA")
             if db.execute("PRAGMA user_version").fetchone()[0] != 1:
                 raise ValueError()
-            self._check_integrity(db, recurring=recurring and not hot)
+            self._check_integrity(db)
             # Hot-journal recovery must not silently recreate a less-private file.
             for path in (self.root / "account.sqlite3", self.root / "account.sqlite3-journal"):
                 self.storage.verify_private(path)
@@ -164,7 +164,7 @@ class Store:
                 db.close()
 
     @contextmanager
-    def review_connect(self, *, recurring=False):
+    def review_connect(self, *, snapshot=False):
         """Open the existing ledger read-only; review must not touch its journal."""
         db = None
         try:
@@ -182,9 +182,11 @@ class Store:
                 timeout=2,
                 isolation_level=None,
             )
+            if snapshot:
+                db.execute("BEGIN")
             if db.execute("PRAGMA user_version").fetchone()[0] != 1:
                 raise ValueError()
-            self._check_integrity(db, recurring=recurring)
+            self._check_integrity(db)
             yield db
         except RefreshError:
             raise
@@ -197,26 +199,8 @@ class Store:
                 db.close()
 
     @staticmethod
-    def _check_integrity(db, *, recurring):
-        # Check the live state on routine indexed cycles. Explicit reviews and
-        # journal recovery still check all pages, including historical evidence.
-        from nms_indexed_candidate import PREFIX
-
-        check = "PRAGMA quick_check"
-        if (
-            recurring
-            and db.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nms_generation'"
-            ).fetchone()
-            and db.execute(
-                "SELECT json_extract(document,'$.production_candidate_b64') GLOB ?"
-                " FROM state WHERE singleton=1",
-                (PREFIX + "*",),
-            ).fetchone()
-            == (1,)
-        ):
-            check = "PRAGMA quick_check('state')"
-        if db.execute(check).fetchall() != [("ok",)]:
+    def _check_integrity(db):
+        if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
             raise ValueError()
 
     @contextmanager

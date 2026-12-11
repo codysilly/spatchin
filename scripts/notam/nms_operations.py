@@ -153,15 +153,15 @@ class Operations:
                 raise PublicationError("OPERATOR_BUSY") from None
             yield
 
-    def _ledger(self, *, recurring=False, include_attempts=True):
-        with self.store.review_connect(recurring=recurring) as db:
+    def _ledger(self):
+        with self.store.review_connect() as db:
             db.execute("BEGIN")
             state = self.store.load(db)
-            rows = self._attempts(db) if include_attempts else None
+            rows = self._attempts(db)
         return state, rows
 
-    def _require_no_replacement(self, *, recurring=False):
-        with self.store.review_connect(recurring=recurring) as db:
+    def _require_no_replacement(self):
+        with self.store.review_connect() as db:
             control = replacement_control(db)
         enforce(control is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
 
@@ -349,7 +349,6 @@ class Operations:
         freshness=None,
         preserve_non_c070_conflicts=False,
         isolate_revision_conflicts=False,
-        recurring=False,
     ):
         auth_request(credentials)
 
@@ -369,7 +368,6 @@ class Operations:
             validate_candidate=lambda candidate: self._project(candidate, freshness),
             preserve_non_c070_conflicts=preserve_non_c070_conflicts,
             isolate_revision_conflicts=isolate_revision_conflicts,
-            recurring=recurring,
             progress=self.progress,
         )
 
@@ -717,22 +715,16 @@ class Operations:
             raise result
         return {**receipt, "status": "ACCEPTED_PRIVATE_NOT_PUBLISHED"}
 
-    def _publication(self, freshness=None, *, state=None, recurring=False):
-        if state is None:
-            state, _ = self._ledger()
-        if is_indexed(state):
-            with self.store.review_connect(recurring=recurring) as db:
-                db.execute("BEGIN")
-                try:
-                    result = self._project_publication(state, freshness, db)
-                except (CandidateError, PublicationError, RefreshError) as error:
-                    failure = error
-                else:
-                    return result
-            raise failure
-        return self._project_publication(state, freshness)
+    def _publication(self, freshness=None):
+        with self.store.review_connect(snapshot=True) as db:
+            state = self.store.load(db)
+            try:
+                return self._project_publication(state, freshness, db)
+            except (CandidateError, PublicationError, RefreshError) as error:
+                failure = error
+        raise failure
 
-    def _project_publication(self, state, freshness, db=None):
+    def _project_publication(self, state, freshness, db):
         candidate = accepted_candidate(state, db, view="publication")
         enforce(
             state["active"] is None and state["recovery"] is None,
@@ -850,9 +842,8 @@ class Operations:
         *,
         preserve_non_c070_conflicts=False,
         isolate_revision_conflicts=False,
-        recurring=False,
     ):
-        self._require_no_replacement(recurring=recurring)
+        self._require_no_replacement()
         return self._standing(
             self.state(),
             interval_hours,
@@ -908,7 +899,6 @@ class Operations:
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         auth_request(credentials)
         with self.lock():
-            self._require_no_replacement(recurring=True)
             ops = self.state()
             enforce(ops["pending"] is None, "RECOVERY_REQUIRED")
             previous = ops["verified"]
@@ -918,11 +908,13 @@ class Operations:
                 == policy["initial_verified_sha256"],
                 "STANDING_APPROVAL_ANCHOR_CHANGED",
             )
-            with self.store.review_connect(recurring=True) as db:
-                db.execute("BEGIN")
-                state = self.store.load(db)
-                now = self.clock()
-                health, ledger_sha = self._delta_health(state, self._attempt_rows(db), now, db)
+            with self.store.review_connect(snapshot=True) as db:
+                control = replacement_control(db)
+                if control is None:
+                    state = self.store.load(db)
+                    now = self.clock()
+                    health, ledger_sha = self._delta_health(state, self._attempt_rows(db), now, db)
+            enforce(control is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
             for blocker in health["blockers"]:
                 if blocker != "BUDGET_WAIT":
                     raise RefreshError(blocker)
@@ -934,7 +926,7 @@ class Operations:
                 return {"status": "CADENCE_WAIT"}
             binding = self._bind_delta(state, health, ledger_sha, state["watermark"])
             self.delivery.check_current(previous, check_write=True)
-            pending = ops["pending"] = {
+            ops["pending"] = {
                 "kind": "recurring",
                 "prior_watermark": state["watermark"],
                 "approval": approval,
@@ -956,21 +948,26 @@ class Operations:
                 freshness=policy["freshness_hours"],
                 preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
                 isolate_revision_conflicts=policy.get("isolate_revision_conflicts") is True,
-                recurring=True,
             )
-            return self._resume_recurring(ops, recurring=True)
+            return self._resume_recurring(ops)
 
-    def _resume_recurring(self, ops, *, recurring=False):
+    def _resume_recurring(self, ops):
         pending = ops["pending"]
         enforce(
             pending is not None and pending["kind"] == "recurring",
             "NO_PENDING_RECURRING_PUBLICATION",
         )
         policy = pending["policy"]
-        state, _ = self._ledger(recurring=recurring, include_attempts=False)
-        binding, _, body = self._publication(
-            policy["freshness_hours"], state=state, recurring=recurring
-        )
+        with self.store.review_connect(snapshot=True) as db:
+            state = self.store.load(db)
+            try:
+                binding, _, body = self._project_publication(state, policy["freshness_hours"], db)
+            except (CandidateError, PublicationError, RefreshError) as error:
+                failure = error
+            else:
+                failure = None
+        if failure is not None:
+            raise failure
         enforce(
             instant(binding["watermark"]) > instant(pending["prior_watermark"]),
             "DELTA_NOT_ACCEPTED",
@@ -1255,14 +1252,14 @@ def main():
                 review = operations.review_delta(args.expect_watermark)
             else:
                 verify_release(args.release_commit)
-                review = operations.standing(
+                review = operations._standing(
+                    operations.state(),
                     args.interval_hours,
                     args.freshness_hours,
                     args.release_commit,
                     args.initial_sha256,
                     preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
                     isolate_revision_conflicts=args.isolate_revision_conflicts,
-                    recurring=True,
                 )
             approved(args.approve, review["approval_sha256"])
             connection = {
