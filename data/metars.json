@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-11T05:10:46.122318Z",
+  "updated_utc": "2026-12-11T05:20:46.206701Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -146,9 +146,9 @@
     },
     {
       "icaoId": "KATW",
-      "receiptTime": "2026-12-11T04:58:26.875Z",
-      "obsTime": 1796964900,
-      "reportTime": "2026-12-11T05:00:00.000Z",
+      "receiptTime": "2026-12-11T05:18:05.881Z",
+      "obsTime": 1796966100,
+      "reportTime": "2026-12-11T05:15:00.000Z",
       "temp": 0,
       "dewp": -3,
       "wdir": 280,
@@ -157,7 +157,7 @@
       "altim": 1011.9,
       "qcField": 6,
       "metarType": "METAR",
-      "rawOb": "METAR KATW 110455Z AUTO 28007KT 10SM CLR 00/M03 A2988 RMK AO2",
+      "rawOb": "METAR KATW 110515Z AUTO 28007KT 10SM CLR 00/M03 A2988 RMK AO2",
       "lat": 44.2519,
       "lon": -88.526,
       "elev": 266,
@@ -1640,22 +1640,20 @@
     },
     {
       "icaoId": "KIAD",
-      "receiptTime": "2026-12-11T04:56:18.985Z",
-      "obsTime": 1796964720,
-      "reportTime": "2026-12-11T05:00:00.000Z",
+      "receiptTime": "2026-12-11T05:16:05.139Z",
+      "obsTime": 1796965920,
+      "reportTime": "2026-12-11T05:12:00.000Z",
       "temp": 5.6,
-      "dewp": 2.8,
-      "wdir": 310,
-      "wspd": 4,
+      "dewp": 3.3,
+      "wdir": 0,
+      "wspd": 0,
       "visib": 9,
-      "altim": 1005.5,
-      "slp": 1005.3,
+      "altim": 1005.2,
       "qcField": 4,
-      "maxT24": 10.6,
-      "minT24": 3.3,
+      "wxString": "-RA",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KIAD 110452Z 31004KT 9SM FEW046 OVC095 06/03 A2969 RMK AO2 RAE0354 SLP053 P0000 T00560028 401060033",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KIAD 110512Z 00000KT 9SM -RA FEW044 BKN055 OVC090 06/03 A2968 RMK AO2 RAB02 P0000 T00560033",
       "lat": 38.9348,
       "lon": -77.4473,
       "elev": 90,
@@ -1664,11 +1662,15 @@
       "clouds": [
         {
           "cover": "FEW",
-          "base": 4600
+          "base": 4400
+        },
+        {
+          "cover": "BKN",
+          "base": 5500
         },
         {
           "cover": "OVC",
-          "base": 9500
+          "base": 9000
         }
       ],
       "fltCat": "VFR"
