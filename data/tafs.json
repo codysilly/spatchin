@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-11T15:08:38.136790Z",
+  "updated_utc": "2026-12-11T15:18:42.229278Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -1737,13 +1737,13 @@
     },
     {
       "icaoId": "KDTW",
-      "rawTAF": "TAF KDTW 111325Z 1113/1218 30010KT P6SM BKN025 OVC070 FM111700 31009G16KT P6SM BKN040 FM120000 23004KT P6SM SKC FM120600 18003KT P6SM BKN100 FM121200 18010KT P6SM SKC",
-      "issueTime": "2026-12-11T13:25:00.000Z",
-      "validTimeFrom": 1796994000,
+      "rawTAF": "TAF KDTW 111510Z 1115/1218 30010KT P6SM BKN020 OVC070 FM111700 31009G16KT P6SM BKN040 FM120000 23004KT P6SM SKC FM120600 18003KT P6SM BKN100 FM121200 18010KT P6SM SKC",
+      "issueTime": "2026-12-11T15:10:00.000Z",
+      "validTimeFrom": 1797001200,
       "validTimeTo": 1797098400,
       "fcsts": [
         {
-          "timeFrom": 1796994000,
+          "timeFrom": 1797001200,
           "timeTo": 1797008400,
           "timeBec": null,
           "fcstChange": null,
@@ -3101,29 +3101,59 @@
     },
     {
       "icaoId": "KJFK",
-      "rawTAF": "TAF KJFK 111125Z 1112/1218 36010KT P6SM FEW035 SCT060 OVC100 FM111800 30014KT P6SM SCT035 BKN060 BKN100 FM121600 28010KT P6SM SCT060",
-      "issueTime": "2026-12-11T11:25:00.000Z",
-      "validTimeFrom": 1796990400,
+      "rawTAF": "TAF KJFK 111506Z 1115/1218 30009KT P6SM BKN100 FM111700 29012KT P6SM SCT035 BKN060 FM112300 29013G21KT P6SM BKN100 FM120100 30014G22KT P6SM SCT040 SCT250 FM121100 30013KT P6SM FEW250 FM121600 28010KT P6SM SCT060",
+      "issueTime": "2026-12-11T15:06:00.000Z",
+      "validTimeFrom": 1797001200,
       "validTimeTo": 1797098400,
       "fcsts": [
         {
-          "timeFrom": 1796990400,
-          "timeTo": 1797012000,
+          "timeFrom": 1797001200,
+          "timeTo": 1797008400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 360,
-          "wspd": 10,
+          "wdir": 300,
+          "wspd": 9,
           "wgst": null
         },
         {
-          "timeFrom": 1797012000,
-          "timeTo": 1797091200,
+          "timeFrom": 1797008400,
+          "timeTo": 1797030000,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 290,
+          "wspd": 12,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1797030000,
+          "timeTo": 1797037200,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 290,
+          "wspd": 13,
+          "wgst": 21
+        },
+        {
+          "timeFrom": 1797037200,
+          "timeTo": 1797073200,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
           "wdir": 300,
           "wspd": 14,
+          "wgst": 22
+        },
+        {
+          "timeFrom": 1797073200,
+          "timeTo": 1797091200,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 300,
+          "wspd": 13,
           "wgst": null
         },
         {
@@ -4812,30 +4842,20 @@
     },
     {
       "icaoId": "KROA",
-      "rawTAF": "TAF KROA 111352Z 1114/1212 25007KT P6SM BKN040 FM111600 29012G22KT P6SM BKN040 FM111800 30018G30KT P6SM SCT050 FM112100 29012KT P6SM FEW250 FM120300 29006KT P6SM SKC",
-      "issueTime": "2026-12-11T13:52:00.000Z",
-      "validTimeFrom": 1796997600,
+      "rawTAF": "TAF KROA 111516Z 1115/1212 29013G26KT P6SM OVC040 FM111800 30018G30KT P6SM SCT050 FM112100 29012KT P6SM FEW250 FM120300 29006KT P6SM SKC",
+      "issueTime": "2026-12-11T15:16:00.000Z",
+      "validTimeFrom": 1797001200,
       "validTimeTo": 1797076800,
       "fcsts": [
         {
-          "timeFrom": 1796997600,
-          "timeTo": 1797004800,
+          "timeFrom": 1797001200,
+          "timeTo": 1797012000,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 250,
-          "wspd": 7,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1797004800,
-          "timeTo": 1797012000,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
           "wdir": 290,
-          "wspd": 12,
-          "wgst": 22
+          "wspd": 13,
+          "wgst": 26
         },
         {
           "timeFrom": 1797012000,
