@@ -99,7 +99,7 @@ class Store:
             raise RefreshError("RECOVERY_REQUIRED") from None
 
     @contextmanager
-    def connect(self, *, archived_hot_journal_sha256=None):
+    def connect(self, *, archived_hot_journal_sha256=None, recurring=False):
         db = None
         try:
             # Missing files/history are never initialized or replaced. PERSIST keeps
@@ -139,8 +139,7 @@ class Store:
             db.execute("PRAGMA synchronous=EXTRA")
             if db.execute("PRAGMA user_version").fetchone()[0] != 1:
                 raise ValueError()
-            if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                raise ValueError()
+            self._check_integrity(db, recurring=recurring and not hot)
             # Hot-journal recovery must not silently recreate a less-private file.
             for path in (self.root / "account.sqlite3", self.root / "account.sqlite3-journal"):
                 self.storage.verify_private(path)
@@ -165,7 +164,7 @@ class Store:
                 db.close()
 
     @contextmanager
-    def review_connect(self):
+    def review_connect(self, *, recurring=False):
         """Open the existing ledger read-only; review must not touch its journal."""
         db = None
         try:
@@ -185,8 +184,7 @@ class Store:
             )
             if db.execute("PRAGMA user_version").fetchone()[0] != 1:
                 raise ValueError()
-            if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                raise ValueError()
+            self._check_integrity(db, recurring=recurring)
             yield db
         except RefreshError:
             raise
@@ -197,6 +195,29 @@ class Store:
         finally:
             if db is not None:
                 db.close()
+
+    @staticmethod
+    def _check_integrity(db, *, recurring):
+        # Check the live state on routine indexed cycles. Explicit reviews and
+        # journal recovery still check all pages, including historical evidence.
+        from nms_indexed_candidate import PREFIX
+
+        check = "PRAGMA quick_check"
+        if (
+            recurring
+            and db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nms_generation'"
+            ).fetchone()
+            and db.execute(
+                "SELECT json_extract(document,'$.production_candidate_b64') GLOB ?"
+                " FROM state WHERE singleton=1",
+                (PREFIX + "*",),
+            ).fetchone()
+            == (1,)
+        ):
+            check = "PRAGMA quick_check('state')"
+        if db.execute(check).fetchall() != [("ok",)]:
+            raise ValueError()
 
     @contextmanager
     def transaction(self, db):
@@ -288,8 +309,7 @@ class Store:
                     raise RefreshError("BASELINE_REQUIRED")
                 delta_request(state["watermark"], now)
             approval = validate_state(db, state, now) if validate_state is not None else None
-            rows = db.execute("SELECT kind,reserved,last_io FROM attempts").fetchall()
-            for kind, reserved, last_io in rows:
+            for kind, reserved, last_io in db.execute("SELECT kind,reserved,last_io FROM attempts"):
                 if kind not in ("bulk", "delta", "other-data"):
                     raise RefreshError("HISTORY_OR_STORAGE_UNAVAILABLE")
                 at = max(instant(reserved), instant(last_io))

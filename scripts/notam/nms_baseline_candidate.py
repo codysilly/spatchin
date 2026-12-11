@@ -1040,6 +1040,7 @@ def accept_production_candidate(
     attempt=None,
     validate_state=None,
     indexed_delta=None,
+    recurring=False,
 ):
     """Atomically accept catalog, cursor, and private publication handoff.
 
@@ -1060,7 +1061,7 @@ def accept_production_candidate(
     from nms_indexed_candidate import is_indexed
     from nms_refresh import replacement_control
 
-    with store.connect() as db, store.transaction(db):
+    with store.connect(recurring=recurring) as db, store.transaction(db):
         state = store.load(db)
         if state["recovery"] is not None or state["active"] != attempt or replacement_control(db):
             raise CandidateError("STORE_STATE_INVALID")

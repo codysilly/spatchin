@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import zlib
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
@@ -27,6 +28,7 @@ from nms_baseline_candidate import (
     promote_baseline,
     reconcile_delta,
 )
+from nms_candidate_storage import MAX_DELTA_CANDIDATE_BYTES
 from nms_engine import accepted_candidate
 from nms_indexed_candidate import TABLES as INDEXED_TABLES
 from nms_indexed_candidate import import_candidate, is_indexed
@@ -119,6 +121,33 @@ def cursor(at):
     return instant(at).replace(microsecond=0) - timedelta(seconds=1)
 
 
+def bind_blob(result, db, table, column, rowid, *, record_digest=None):
+    chunk_size = 1024 * 1024
+    if record_digest is not None:
+        decoded = hashlib.sha256()
+        inflater = zlib.decompressobj()
+        size = 0
+    with db.blobopen(table, column, rowid, readonly=True) as blob:
+        result.update(encode(len(blob)))
+        while chunk := blob.read(chunk_size):
+            result.update(chunk)
+            if record_digest is not None:
+                try:
+                    while chunk:
+                        raw = inflater.decompress(chunk, chunk_size)
+                        size += len(raw)
+                        require(
+                            size <= MAX_DELTA_CANDIDATE_BYTES and not inflater.unused_data,
+                            "LEDGER_CHANGED",
+                        )
+                        decoded.update(raw)
+                        chunk = inflater.unconsumed_tail
+                except zlib.error:
+                    raise ReplacementError("LEDGER_CHANGED") from None
+    if record_digest is not None:
+        require(inflater.eof and decoded.hexdigest() == record_digest, "LEDGER_CHANGED")
+
+
 def ledger_digest(db, store, *, publishing=False):
     """Bind the ledger contents without copying entire SQLite values into Python."""
     result = hashlib.sha256()
@@ -146,10 +175,7 @@ def ledger_digest(db, store, *, publishing=False):
         for row in db.execute(f"SELECT rowid,{columns} FROM {table} ORDER BY {order}"):
             result.update(encode(row[1:]))
             for column in streamed:
-                with db.blobopen(table, column, row[0], readonly=True) as blob:
-                    result.update(encode(len(blob)))
-                    while chunk := blob.read(1024 * 1024):
-                        result.update(chunk)
+                bind_blob(result, db, table, column, row[0])
     for table in INDEXED_TABLES:
         if not db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
@@ -157,9 +183,11 @@ def ledger_digest(db, store, *, publishing=False):
             continue
         result.update(encode(table))
         if table == "nms_record":
-            # The blob checksum is verified when reading any referenced record.
-            for row in db.execute("SELECT digest,length(body) FROM nms_record ORDER BY digest"):
-                result.update(encode(row))
+            for rowid, record_digest in db.execute(
+                "SELECT rowid,digest FROM nms_record ORDER BY digest"
+            ):
+                result.update(encode(record_digest))
+                bind_blob(result, db, table, "body", rowid, record_digest=record_digest)
         else:
             for row in db.execute(f"SELECT * FROM {table} ORDER BY rowid"):
                 result.update(encode(row))

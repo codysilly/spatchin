@@ -249,6 +249,7 @@ def collect_engine(
     validate_candidate=None,
     preserve_non_c070_conflicts=False,
     isolate_revision_conflicts=False,
+    recurring=False,
     progress=lambda _message: None,
 ):
     """Run one ledger-accounted acquisition with injected, single-call transport.
@@ -261,7 +262,7 @@ def collect_engine(
         raise RefreshError("INVALID_REQUEST")
     auth = auth_request(credentials)
     attempt = None
-    with store.connect() as db:
+    with store.connect(recurring=recurring) as db:
         try:
 
             def check_reservation(db, state, now):
@@ -422,6 +423,7 @@ def collect_engine(
                 attempt=attempt,
                 validate_state=check_acceptance,
                 indexed_delta=indexed_delta,
+                recurring=recurring,
             )
             result.update(
                 {

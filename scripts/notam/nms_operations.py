@@ -153,23 +153,25 @@ class Operations:
                 raise PublicationError("OPERATOR_BUSY") from None
             yield
 
-    def _ledger(self):
-        with self.store.review_connect() as db:
+    def _ledger(self, *, recurring=False, include_attempts=True):
+        with self.store.review_connect(recurring=recurring) as db:
             db.execute("BEGIN")
             state = self.store.load(db)
-            rows = self._attempts(db)
+            rows = self._attempts(db) if include_attempts else None
         return state, rows
 
-    def _require_no_replacement(self):
-        with self.store.review_connect() as db:
+    def _require_no_replacement(self, *, recurring=False):
+        with self.store.review_connect(recurring=recurring) as db:
             control = replacement_control(db)
         enforce(control is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
 
     @staticmethod
+    def _attempt_rows(db):
+        return db.execute("SELECT id,kind,reserved,last_io,status,error FROM attempts ORDER BY id")
+
+    @staticmethod
     def _attempts(db):
-        return db.execute(
-            "SELECT id,kind,reserved,last_io,status,error FROM attempts ORDER BY id"
-        ).fetchall()
+        return list(Operations._attempt_rows(db))
 
     def _health(self, state, rows, now, db=None):
         if db is None and is_indexed(state):
@@ -179,13 +181,22 @@ class Operations:
         candidate, capacity = accepted_candidate_with_capacity(state, db)
         watermark = state["watermark"]
         deadline = instant(watermark) + LOOKBACK
-        latest = max(
-            instant(state["history_complete_through"]),
-            instant(retrieval_evidence(candidate)),
-            *(instant(row[3]) for row in rows),
-        )
-        ambiguous = sum(row[4] == "IMPORTED_UNCERTAIN" for row in rows)
-        last_attempt = max(rows, key=lambda row: instant(row[3]), default=None)
+        ambiguous = interrupted = 0
+        rollback = False
+        recovery = state["active"] is not None or state["recovery"] is not None
+        last_attempt = last_io = None
+        for row in rows:
+            at = instant(row[3])
+            if last_io is None or at > last_io:
+                last_attempt, last_io = row, at
+            rollback |= instant(row[2]) > at
+            recovery |= row[4] not in ACCOUNTED_STATUSES or row[1] not in (
+                "bulk",
+                "delta",
+                "other-data",
+            )
+            ambiguous += row[4] == "IMPORTED_UNCERTAIN"
+            interrupted += row[5] == "INTERRUPTED_UNCERTAIN"
         last_error = last_attempt[5] if last_attempt else None
         if last_error is not None and last_error not in (
             "INTERRUPTED_UNCERTAIN",
@@ -193,20 +204,21 @@ class Operations:
         ):
             last_error = str(RefreshError(last_error))
         blockers = []
-        if latest > now or any(instant(row[2]) > instant(row[3]) for row in rows):
+        if (
+            rollback
+            or max(
+                instant(state["history_complete_through"]),
+                instant(retrieval_evidence(candidate)),
+                last_io or now,
+            )
+            > now
+        ):
             blockers.append("CLOCK_ROLLBACK")
         if now > deadline:
             blockers.append("DELTA_GAP")
-        if (
-            state["active"] is not None
-            or state["recovery"] is not None
-            or any(
-                row[4] not in ACCOUNTED_STATUSES or row[1] not in ("bulk", "delta", "other-data")
-                for row in rows
-            )
-        ):
+        if recovery:
             blockers.append("RECOVERY_REQUIRED")
-        not_before = max((instant(row[3]) + MIN_INTERVAL for row in rows), default=now)
+        not_before = last_io + MIN_INTERVAL if last_io is not None else now
         if now < not_before:
             blockers.append("BUDGET_WAIT")
         return {
@@ -220,9 +232,7 @@ class Operations:
             "accounted_calls": state["call_count"],
             "retained_responses": state["response_count"],
             "imported_uncertain_attempts": ambiguous,
-            "interrupted_uncertain_attempts": sum(
-                row[5] == "INTERRUPTED_UNCERTAIN" for row in rows
-            ),
+            "interrupted_uncertain_attempts": interrupted,
             "history_complete_through_utc": state["history_complete_through"],
             "latest_accounted_utc": last_attempt[3] if last_attempt else None,
             "latest_attempt_status": last_attempt[4] if last_attempt else None,
@@ -268,7 +278,7 @@ class Operations:
             db.execute("BEGIN")
             state = self.store.load(db)
             try:
-                health = self._health(state, self._attempts(db), self.clock(), db)
+                health = self._health(state, self._attempt_rows(db), self.clock(), db)
             except (CandidateError, PublicationError) as error:
                 failure = error
             else:
@@ -279,8 +289,26 @@ class Operations:
         operations = self.state()
         return {"status": "READ_ONLY", **health, "publication": operations}
 
+    def _delta_health(self, state, rows, now, db=None):
+        # Stream the exact approval encoding of [rows, call_count, response_count].
+        ledger = hashlib.sha256(b"[[")
+
+        def bound_rows():
+            for index, row in enumerate(rows):
+                if index:
+                    ledger.update(b",")
+                ledger.update(encode(row))
+                yield row
+
+        health = self._health(state, bound_rows(), now, db)
+        ledger.update(b"]," + encode([state["call_count"], state["response_count"]])[1:])
+        return health, ledger.hexdigest()
+
     def _delta_binding(self, state, rows, now, watermark, db=None):
-        health = self._health(state, rows, now, db)
+        health, ledger_sha = self._delta_health(state, rows, now, db)
+        return self._bind_delta(state, health, ledger_sha, watermark)
+
+    def _bind_delta(self, state, health, ledger_sha, watermark):
         for code in health["blockers"]:
             raise RefreshError(code)
         enforce(instant(health["watermark"]) == instant(watermark), "APPROVED_WATERMARK_CHANGED")
@@ -289,7 +317,7 @@ class Operations:
             "store_account_sha256": self.scope,
             "watermark": health["watermark"],
             "lookback_expires_utc": health["lookback_expires_utc"],
-            "ledger_sha256": digest([rows, state["call_count"], state["response_count"]]),
+            "ledger_sha256": ledger_sha,
             "history_complete_through_utc": state["history_complete_through"],
             "accepted_state_sha256": sha256(state["production_candidate_b64"].encode()),
             "external_account_attestation_required": True,
@@ -321,6 +349,7 @@ class Operations:
         freshness=None,
         preserve_non_c070_conflicts=False,
         isolate_revision_conflicts=False,
+        recurring=False,
     ):
         auth_request(credentials)
 
@@ -340,6 +369,7 @@ class Operations:
             validate_candidate=lambda candidate: self._project(candidate, freshness),
             preserve_non_c070_conflicts=preserve_non_c070_conflicts,
             isolate_revision_conflicts=isolate_revision_conflicts,
+            recurring=recurring,
             progress=self.progress,
         )
 
@@ -687,11 +717,11 @@ class Operations:
             raise result
         return {**receipt, "status": "ACCEPTED_PRIVATE_NOT_PUBLISHED"}
 
-    def _publication(self, freshness=None, *, state=None):
+    def _publication(self, freshness=None, *, state=None, recurring=False):
         if state is None:
             state, _ = self._ledger()
         if is_indexed(state):
-            with self.store.review_connect() as db:
+            with self.store.review_connect(recurring=recurring) as db:
                 db.execute("BEGIN")
                 try:
                     result = self._project_publication(state, freshness, db)
@@ -820,8 +850,9 @@ class Operations:
         *,
         preserve_non_c070_conflicts=False,
         isolate_revision_conflicts=False,
+        recurring=False,
     ):
-        self._require_no_replacement()
+        self._require_no_replacement(recurring=recurring)
         return self._standing(
             self.state(),
             interval_hours,
@@ -877,7 +908,7 @@ class Operations:
         enforce(attest, "EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED")
         auth_request(credentials)
         with self.lock():
-            self._require_no_replacement()
+            self._require_no_replacement(recurring=True)
             ops = self.state()
             enforce(ops["pending"] is None, "RECOVERY_REQUIRED")
             previous = ops["verified"]
@@ -887,9 +918,11 @@ class Operations:
                 == policy["initial_verified_sha256"],
                 "STANDING_APPROVAL_ANCHOR_CHANGED",
             )
-            state, rows = self._ledger()
-            now = self.clock()
-            health = self._health(state, rows, now)
+            with self.store.review_connect(recurring=True) as db:
+                db.execute("BEGIN")
+                state = self.store.load(db)
+                now = self.clock()
+                health, ledger_sha = self._delta_health(state, self._attempt_rows(db), now, db)
             for blocker in health["blockers"]:
                 if blocker != "BUDGET_WAIT":
                     raise RefreshError(blocker)
@@ -899,7 +932,7 @@ class Operations:
             )
             if now < instant(previous["retrieved_utc"]) + timedelta(hours=policy["interval_hours"]):
                 return {"status": "CADENCE_WAIT"}
-            binding = self._delta_binding(state, rows, now, state["watermark"])
+            binding = self._bind_delta(state, health, ledger_sha, state["watermark"])
             self.delivery.check_current(previous, check_write=True)
             pending = ops["pending"] = {
                 "kind": "recurring",
@@ -910,7 +943,9 @@ class Operations:
             self._save(ops)
 
             def guard(db, current, at):
-                new = self._delta_binding(current, self._attempts(db), at, state["watermark"], db)
+                new = self._delta_binding(
+                    current, self._attempt_rows(db), at, state["watermark"], db
+                )
                 approved(binding["approval_sha256"], new["approval_sha256"])
                 return approval
 
@@ -921,18 +956,21 @@ class Operations:
                 freshness=policy["freshness_hours"],
                 preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
                 isolate_revision_conflicts=policy.get("isolate_revision_conflicts") is True,
+                recurring=True,
             )
-            return self._resume_recurring(ops)
+            return self._resume_recurring(ops, recurring=True)
 
-    def _resume_recurring(self, ops):
+    def _resume_recurring(self, ops, *, recurring=False):
         pending = ops["pending"]
         enforce(
             pending is not None and pending["kind"] == "recurring",
             "NO_PENDING_RECURRING_PUBLICATION",
         )
         policy = pending["policy"]
-        state, _ = self._ledger()
-        binding, _, body = self._publication(policy["freshness_hours"], state=state)
+        state, _ = self._ledger(recurring=recurring, include_attempts=False)
+        binding, _, body = self._publication(
+            policy["freshness_hours"], state=state, recurring=recurring
+        )
         enforce(
             instant(binding["watermark"]) > instant(pending["prior_watermark"]),
             "DELTA_NOT_ACCEPTED",
@@ -1224,6 +1262,7 @@ def main():
                     args.initial_sha256,
                     preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
                     isolate_revision_conflicts=args.isolate_revision_conflicts,
+                    recurring=True,
                 )
             approved(args.approve, review["approval_sha256"])
             connection = {

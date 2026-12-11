@@ -132,6 +132,14 @@ state marker and the remaining budget for a write of that size. SQLite and the
 raw-response store still grow as evidence accumulates. The existing public
 snapshot size limit and SQLite integrity checks continue to apply.
 
+An indexed scheduled cycle checks the live state table at open and verifies
+record checksums as it reads them. Manual status, review, and recovery still
+check the full database, including archived pages. The recurring accounting
+guard streams attempts in ID order to recompute the same approval digest and
+checks the exact ledger counts. Older attempts still contribute to guard time.
+Replacement reviews stream and verify indexed record bodies, including records
+from prior generations that do not appear in the publication.
+
 Rehearse only in a new, access-restricted directory outside the checkout.
 Use `nms_ledger_copy.py <source-directory> <new-private-directory>` to take a
 SQLite online backup. The source opens read-only and the backup releases its

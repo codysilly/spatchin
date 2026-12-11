@@ -16,15 +16,16 @@ from unittest.mock import patch
 from tests.test_nms_candidate_storage import baseline, delta, NOW as BASELINE_NOW
 from tests.test_nms_baseline_candidate import feature
 from tests.test_nms_operations import RELEASE, SYNTHETIC_LEGACY, Scenario, notice
-from tests.test_nms_refresh import NOW, encode, envelope, synthetic_store
+from tests.test_nms_refresh import NOW, TOKEN, encode, envelope, synthetic_store
 from nms_baseline_candidate import CandidateError, publication_snapshot
 from nms_candidate_migration import copy_store, migrate
 from nms_candidate_storage import encode_candidate
 from nms_engine import accepted_candidate
 from nms_indexed_candidate import IndexedCandidate, import_candidate
 from nms_ledger_copy import file_digest, snapshot
-from nms_operations import Operations
+from nms_operations import Operations, digest
 from nms_pages_delivery import sha256
+from nms_refresh import Store
 from nms_refresh_contract import RefreshError, stamp
 
 
@@ -39,6 +40,54 @@ def indexed_store(store, candidate=None):
 
 
 class IndexedCandidateTests(unittest.TestCase):
+    def test_scheduled_cycle_checks_live_state_and_preserves_accounting_binding(self):
+        with (
+            tempfile.TemporaryDirectory() as parent,
+            patch("nms_operations.LEGACY", SYNTHETIC_LEGACY),
+        ):
+            s = Scenario(parent)
+            s.first_publish()
+            indexed_store(s.store)
+            statements = []
+            check_integrity = Store._check_integrity
+            attempt_query = "SELECT id,kind,reserved,last_io,status,error FROM attempts ORDER BY id"
+
+            def trace(statement):
+                if statement.startswith("PRAGMA quick_check") or statement == attempt_query:
+                    statements.append(statement)
+
+            def trace_integrity(db, *, recurring):
+                db.set_trace_callback(trace)
+                check_integrity(db, recurring=recurring)
+
+            def transport(request, _limit):
+                body = {"access_token": TOKEN} if request.stage == "auth" else envelope([])
+                return 200, {}, encode(body)
+
+            with patch.object(Store, "_check_integrity", side_effect=trace_integrity):
+                policy = s.operations.standing(1, 2, RELEASE, recurring=True)
+                s.now += timedelta(hours=1)
+                result = s.cycle(policy, transport)
+            self.assertEqual(result["status"], "PUBLIC_DIGEST_VERIFIED")
+            self.assertIn("PRAGMA quick_check('state')", statements)
+            self.assertNotIn("PRAGMA quick_check", statements)
+            self.assertEqual(statements.count(attempt_query), 2)
+
+            statements.clear()
+            with (
+                patch.object(Store, "_check_integrity", side_effect=trace_integrity),
+                s.store.review_connect() as db,
+            ):
+                state = s.store.load(db)
+                rows = s.operations._attempts(db)
+                _, streamed = s.operations._delta_health(
+                    state, s.operations._attempt_rows(db), s.now, db
+                )
+                self.assertEqual(
+                    streamed, digest([rows, state["call_count"], state["response_count"]])
+                )
+            self.assertIn("PRAGMA quick_check", statements)
+
     def test_migration_preserves_the_catalog_from_a_pre_compact_envelope(self):
         with tempfile.TemporaryDirectory() as parent:
             s = Scenario(parent)
