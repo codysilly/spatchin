@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-12T02:30:47.644331Z",
+  "updated_utc": "2026-12-12T02:40:45.836093Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -755,19 +755,20 @@
     },
     {
       "icaoId": "KCPR",
-      "receiptTime": "2026-12-12T01:56:31.094Z",
-      "obsTime": 1797040380,
-      "reportTime": "2026-12-12T02:00:00.000Z",
+      "receiptTime": "2026-12-12T02:34:05.151Z",
+      "obsTime": 1797042600,
+      "reportTime": "2026-12-12T02:30:00.000Z",
       "temp": -2.2,
-      "dewp": -6.1,
-      "wdir": 10,
-      "wspd": 10,
-      "visib": "10+",
-      "altim": 1006.2,
-      "slp": 1007.3,
+      "dewp": -5,
+      "wdir": 20,
+      "wspd": 6,
+      "visib": 4,
+      "altim": 1006.5,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KCPR 120153Z 01010KT 10SM BKN036 OVC049 M02/M06 A2971 RMK AO2 SLP073 T10221061",
+      "wxString": "-SN",
+      "precip": 0.01,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCPR 120230Z 02006KT 4SM -SN BKN026 OVC032 M02/M05 A2972 RMK AO2 SNB17 P0001 T10221050",
       "lat": 42.8978,
       "lon": -106.4736,
       "elev": 1623,
@@ -776,14 +777,14 @@
       "clouds": [
         {
           "cover": "BKN",
-          "base": 3600
+          "base": 2600
         },
         {
           "cover": "OVC",
-          "base": 4900
+          "base": 3200
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KCRP",
@@ -2470,39 +2471,39 @@
     },
     {
       "icaoId": "KPDX",
-      "receiptTime": "2026-12-12T01:56:25.613Z",
-      "obsTime": 1797040380,
-      "reportTime": "2026-12-12T02:00:00.000Z",
+      "receiptTime": "2026-12-12T02:32:05.760Z",
+      "obsTime": 1797042540,
+      "reportTime": "2026-12-12T02:29:00.000Z",
       "temp": 5.6,
       "dewp": 3.9,
-      "wdir": 140,
+      "wdir": 120,
       "wspd": 4,
       "visib": "10+",
-      "altim": 1024.1,
-      "slp": 1024.2,
+      "altim": 1024.5,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KPDX 120153Z 14004KT 10SM FEW007 BKN019 OVC033 06/04 A3024 RMK AO2 SLP242 T00560039 $",
+      "precip": 0.01,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KPDX 120229Z 12004KT 10SM FEW007 SCT033 BKN065 06/04 A3025 RMK AO2 RAB0155E12 P0001 T00560039 $",
       "lat": 45.5958,
       "lon": -122.6092,
       "elev": 7,
       "name": "Portland Intl, OR, US",
-      "cover": "OVC",
+      "cover": "BKN",
       "clouds": [
         {
           "cover": "FEW",
           "base": 700
         },
         {
-          "cover": "BKN",
-          "base": 1900
+          "cover": "SCT",
+          "base": 3300
         },
         {
-          "cover": "OVC",
-          "base": 3300
+          "cover": "BKN",
+          "base": 6500
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KPHL",
