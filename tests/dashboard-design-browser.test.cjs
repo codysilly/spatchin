@@ -64,7 +64,7 @@ for(const width of [1440,390])test(`actual app synthetic visual review and brand
   await page.evaluate(()=>{const label=document.createElement('div');label.className='synthetic-banner';label.textContent='SYNTHETIC VISUAL TEST — NOT LIVE AVIATION DATA';document.querySelector('.wip-banner').after(label);});
   assert.equal(await page.locator('.wip-banner > span').innerText(),'WORK IN PROGRESS');
   assert.match(await page.title(),/v0\.9$/);assert.match(await page.locator('.version').innerText(),/v0\.9/);
-  const brand=page.getByRole('button',{name:'Reload Spatchin'});
+  const brand=page.getByRole('button',{name:'Spatchin Button'});
   assert.equal(await brand.locator('.brand-wordmark').textContent(),'SPATCHIN');
   await assertBranding(page,18);
   await page.locator('.brand').screenshot({path:join(screenshots,`dashboard-brand-${width}.png`)});

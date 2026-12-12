@@ -10,7 +10,10 @@ if(dismiss){
  try{banner.hidden=localStorage.getItem('spatchin-wip-dismissed')==='true';}catch{}
  dismiss.addEventListener('click',()=>{banner.hidden=true;try{localStorage.setItem('spatchin-wip-dismissed','true');}catch{}document.querySelector('.brand-reload')?.focus();});
 }
-document.querySelector?.('.brand-reload')?.addEventListener('click',()=>window.location.reload());
+document.querySelector?.('.brand-reload')?.addEventListener('click',()=>{
+ // Refresh published weather only. Each reader guards its own in-flight request.
+ void Promise.all([refresh(),refreshTafs(),refreshAtis()]);
+});
 const runwayPairs={ORD:['04L/22R','04R/22L','09L/27R','09R/27L','09C/27C','10L/28R','10C/28C','10R/28L'],LAX:['06L/24R','06R/24L','07L/25R','07R/25L'],JFK:['04L/22R','04R/22L','13L/31R','13R/31L']};
 const approvedCatalog=typeof AirportCatalog==='undefined'?Object.keys({MEM:1,ORD:1,LAX:1,JFK:1}):AirportCatalog;
 const airportInfo=typeof AirportMetadata==='undefined'?{ORD:{name:'Chicago O’Hare',icao:'KORD'},LAX:{name:'Los Angeles International',icao:'KLAX'},JFK:{name:'John F. Kennedy International',icao:'KJFK'},MEM:{name:'Memphis International Airport',icao:'KMEM'}}:AirportMetadata;

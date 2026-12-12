@@ -434,10 +434,22 @@ test('custom text and background apply independently, persist and reset for all 
   assert.ok(saved.marks.every(mark => mark.text === '#000000' && mark.background === '#ff0000'));
 });
 
-test('brand reloads current page and preserves airport preferences',async()=>{
+test('Spatchin Button refreshes published weather by keyboard and preserves airport preferences',async()=>{
   const before=page.url();
-  await Promise.all([page.waitForEvent('load'),page.locator('.brand-reload').press('Enter')]);
-  assert.equal(page.url(),before);
-  await page.waitForFunction(()=>typeof render==='function');
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('spatchin-airports'))),['ORD','LAX','JFK']);
+  const requests=[];
+  const record=request=>requests.push(new URL(request.url()).pathname);
+  page.on('request',record);
+  await page.evaluate(()=>{window.spatchinRefreshSentinel=true;});
+  const responses=['metars','tafs','atis'].map(feed=>page.waitForResponse(response=>new URL(response.url()).pathname===`/data/${feed}.json`));
+  try{
+    await page.getByRole('button',{name:'Spatchin Button'}).press('Enter');
+    await Promise.all(responses);
+    await page.waitForLoadState('networkidle');
+    assert.equal(page.url(),before);
+    assert.equal(await page.evaluate(()=>window.spatchinRefreshSentinel),true,'no page reload');
+    assert.deepEqual(requests.filter(path=>path.startsWith('/data/')).sort(),['/data/atis.json','/data/metars.json','/data/tafs.json']);
+    assert.ok(!requests.includes('/api/live-refresh'));
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('spatchin-airports'))),['ORD','LAX','JFK']);
+    assert.deepEqual(await page.locator('.icao').allTextContents(),['ORD','LAX','JFK']);
+  }finally{page.off('request',record);}
 });
