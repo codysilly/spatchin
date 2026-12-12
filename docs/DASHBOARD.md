@@ -192,7 +192,7 @@ Source limitations: ATIS is an unofficial snapshot; do not use it for real-world
 
 ## December 1 UI changes
 
-The runway wind selector lists Current (METAR), prevailing UTC ranges and each decoded FM, TEMPO, PROB and BECMG group. There is no BASE label, slider or separate Current button. Conditional wind scenarios are selectable and identified as conditional; BECMG wind transitions retain uncertainty. Collapsed airport cards show the complete METAR body before RMK; expanding reveals remarks in the existing muted style. NOTAM SCAN remains dashboard-wide and supports saved text and background colors. Zero literal matches are represented by NOTAMs (0), without a duplicate caption. The logo and wordmark reload the current page; the version label is unchanged.
+The runway wind selector lists Current (METAR), prevailing UTC ranges and each decoded FM, TEMPO, PROB and BECMG group. There is no BASE label, slider or separate Current button. Conditional wind scenarios are selectable and identified as conditional; BECMG wind transitions retain uncertainty. Collapsed airport cards show the complete METAR body before RMK; expanding reveals remarks in the existing muted style. NOTAM SCAN remains dashboard-wide and supports saved text and background colors. Zero literal matches are represented by NOTAMs (0), without a duplicate caption. The Spatchin Button (logo and wordmark) refreshes the published METAR, TAF and ATIS snapshots without reloading the page or requesting NOTAM data. The collapsed METAR body uses a 1rem font size (16px at the default root size). The version label is unchanged.
 
 ## December 3 UI changes
 
