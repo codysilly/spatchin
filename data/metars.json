@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-12T02:10:47.230583Z",
+  "updated_utc": "2026-12-12T02:30:47.644331Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -3345,21 +3345,20 @@
     },
     {
       "icaoId": "KSYR",
-      "receiptTime": "2026-12-12T01:58:21.546Z",
-      "obsTime": 1797040440,
-      "reportTime": "2026-12-12T02:00:00.000Z",
+      "receiptTime": "2026-12-12T02:30:15.352Z",
+      "obsTime": 1797042420,
+      "reportTime": "2026-12-12T02:27:00.000Z",
       "temp": 3.3,
       "dewp": 1.7,
-      "wdir": 290,
-      "wspd": 8,
-      "visib": 5,
-      "altim": 1011.3,
-      "slp": 1011.2,
+      "wdir": 260,
+      "wspd": 9,
+      "visib": "10+",
+      "altim": 1011.6,
       "qcField": 4,
-      "wxString": "RA BR",
-      "precip": 0.09,
-      "metarType": "METAR",
-      "rawOb": "METAR KSYR 120154Z 29008KT 5SM RA BR BKN009 OVC020 03/02 A2986 RMK AO2 SLP112 P0009 T00330017",
+      "wxString": "-RA",
+      "precip": 0.01,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSYR 120227Z 26009KT 10SM -RA SCT009 BKN023 OVC049 03/02 A2987 RMK AO2 P0001 T00330017",
       "lat": 43.1111,
       "lon": -76.1038,
       "elev": 125,
@@ -3367,15 +3366,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 900
         },
         {
+          "cover": "BKN",
+          "base": 2300
+        },
+        {
           "cover": "OVC",
-          "base": 2000
+          "base": 4900
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KTLH",
