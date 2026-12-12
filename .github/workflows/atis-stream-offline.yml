@@ -1,0 +1,32 @@
+name: ATIS streaming offline checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/atis_stream/**'
+      - 'scripts/c070_station_registry.py'
+      - 'docs/reference/c070-airport-registry.json'
+      - 'docs/reference/c070-airports.csv'
+      - 'tests/test_atis_stream*.py'
+      - '.github/workflows/atis-stream-offline.yml'
+permissions:
+  contents: read
+jobs:
+  stream-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run synthetic streaming, recovery and native process tests
+        run: python -B -m unittest discover -s tests -p 'test_atis_stream*.py' -v
+      - name: Run existing offline ATIS collector tests
+        run: python -B -m unittest discover -s tests -p 'test_update_atis.py'
