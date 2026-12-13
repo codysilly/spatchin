@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-13T00:30:51.789889Z",
+  "updated_utc": "2026-12-13T00:40:45.153529Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2714,25 +2714,20 @@
     },
     {
       "icaoId": "KMSY",
-      "receiptTime": "2026-12-12T23:56:43.140Z",
-      "obsTime": 1797119580,
-      "reportTime": "2026-12-13T00:00:00.000Z",
+      "receiptTime": "2026-12-13T00:36:07.818Z",
+      "obsTime": 1797121920,
+      "reportTime": "2026-12-13T00:32:00.000Z",
       "temp": 16.7,
       "dewp": 15.6,
-      "wdir": 60,
-      "wspd": 9,
-      "visib": 6,
-      "altim": 1016.3,
-      "slp": 1016.5,
+      "wdir": 70,
+      "wspd": 11,
+      "visib": 7,
+      "altim": 1016,
       "qcField": 12,
-      "wxString": "-RA BR",
-      "presTend": 0.3,
-      "maxT": 20.6,
-      "minT": 16.7,
-      "precip": 0.09,
-      "pcp6hr": 0.09,
-      "metarType": "METAR",
-      "rawOb": "METAR KMSY 122353Z 06009KT 6SM -RA BR OVC028 17/16 A3001 RMK AO2 RAB25 TSB31E48 SLP165 P0009 60009 T01670156 10206 20167 53003 $",
+      "wxString": "-RA",
+      "precip": 0.05,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KMSY 130032Z 07011KT 7SM -RA FEW026 BKN043 OVC055 17/16 A3000 RMK AO2 P0005 T01670156 $",
       "lat": 29.9974,
       "lon": -90.2777,
       "elev": 0,
@@ -2740,11 +2735,19 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "FEW",
+          "base": 2600
+        },
+        {
+          "cover": "BKN",
+          "base": 4300
+        },
+        {
           "cover": "OVC",
-          "base": 2800
+          "base": 5500
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KNQA",
@@ -3869,36 +3872,40 @@
     },
     {
       "icaoId": "KSLC",
-      "receiptTime": "2026-12-13T00:14:05.364Z",
-      "obsTime": 1797120300,
-      "reportTime": "2026-12-13T00:05:00.000Z",
+      "receiptTime": "2026-12-13T00:39:12.124Z",
+      "obsTime": 1797122160,
+      "reportTime": "2026-12-13T00:36:00.000Z",
       "temp": -3.9,
-      "dewp": -5,
-      "wdir": 0,
-      "wspd": 0,
-      "visib": 2,
-      "altim": 1020.7,
-      "qcField": 13,
+      "dewp": -6.1,
+      "wdir": 160,
+      "wspd": 3,
+      "visib": 7,
+      "altim": 1021.1,
+      "qcField": 12,
       "wxString": "-SN",
       "precip": 0.005,
       "metarType": "SPECI",
-      "rawOb": "SPECI KSLC 130005Z COR 00000KT 2SM -SN BKN022 BKN070 M04/M05 A3014 RMK AO2 P0000 T10391050 $",
+      "rawOb": "SPECI KSLC 130036Z 16003KT 7SM -SN FEW009 SCT090 SCT110 M04/M06 A3015 RMK AO2 P0000 T10391061 $",
       "lat": 40.7707,
       "lon": -111.965,
       "elev": 1286,
       "name": "Salt Lake City Intl, UT, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 2200
+          "cover": "FEW",
+          "base": 900
         },
         {
-          "cover": "BKN",
-          "base": 7000
+          "cover": "SCT",
+          "base": 9000
+        },
+        {
+          "cover": "SCT",
+          "base": 11000
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KSMF",
@@ -4000,10 +4007,10 @@
     },
     {
       "icaoId": "KSWF",
-      "receiptTime": "2026-12-12T23:55:49.348Z",
-      "obsTime": 1797119100,
-      "reportTime": "2026-12-13T00:00:00.000Z",
-      "temp": 2,
+      "receiptTime": "2026-12-13T00:39:27.058Z",
+      "obsTime": 1797122700,
+      "reportTime": "2026-12-13T01:00:00.000Z",
+      "temp": 1,
       "dewp": -4,
       "wdir": 0,
       "wspd": 0,
@@ -4011,7 +4018,7 @@
       "altim": 1025.5,
       "qcField": 0,
       "metarType": "METAR",
-      "rawOb": "METAR KSWF 122345Z 00000KT 10SM SCT120 02/M04 A3028",
+      "rawOb": "METAR KSWF 130045Z 00000KT 10SM SCT120 01/M04 A3028",
       "lat": 41.5045,
       "lon": -74.0999,
       "elev": 139,
