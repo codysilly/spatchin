@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-13T03:20:46.695044Z",
+  "updated_utc": "2026-12-13T03:30:50.921763Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2527,7 +2527,7 @@
     },
     {
       "icaoId": "KMSY",
-      "receiptTime": "2026-12-13T03:19:05.543Z",
+      "receiptTime": "2026-12-13T03:20:24.761Z",
       "obsTime": 1797131760,
       "reportTime": "2026-12-13T03:16:00.000Z",
       "temp": 17.2,
@@ -3400,20 +3400,18 @@
     },
     {
       "icaoId": "KSEA",
-      "receiptTime": "2026-12-13T02:56:54.216Z",
-      "obsTime": 1797130380,
-      "reportTime": "2026-12-13T03:00:00.000Z",
+      "receiptTime": "2026-12-13T03:24:09.516Z",
+      "obsTime": 1797132060,
+      "reportTime": "2026-12-13T03:21:00.000Z",
       "temp": 5.6,
-      "dewp": 2.8,
-      "wdir": 180,
-      "wspd": 6,
+      "dewp": 3.3,
+      "wdir": 170,
+      "wspd": 5,
       "visib": "10+",
       "altim": 1027.2,
-      "slp": 1027.9,
       "qcField": 12,
-      "presTend": -1.6,
-      "metarType": "METAR",
-      "rawOb": "METAR KSEA 130253Z 18006KT 10SM BKN010 OVC015 06/03 A3033 RMK AO2 SLP279 T00560028 57016 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSEA 130321Z 17005KT 10SM SCT010 BKN025 OVC035 06/03 A3033 RMK AO2 T00560033 $",
       "lat": 47.4447,
       "lon": -122.3144,
       "elev": 115,
@@ -3421,12 +3419,16 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 1000
         },
         {
+          "cover": "BKN",
+          "base": 2500
+        },
+        {
           "cover": "OVC",
-          "base": 1500
+          "base": 3500
         }
       ],
       "fltCat": "MVFR"
