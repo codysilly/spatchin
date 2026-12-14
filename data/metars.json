@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-14T01:30:47.268898Z",
+  "updated_utc": "2026-12-14T01:40:46.001710Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2118,21 +2118,20 @@
     },
     {
       "icaoId": "KLIT",
-      "receiptTime": "2026-12-14T00:56:36.204Z",
-      "obsTime": 1797209580,
-      "reportTime": "2026-12-14T01:00:00.000Z",
+      "receiptTime": "2026-12-14T01:39:34.437Z",
+      "obsTime": 1797212220,
+      "reportTime": "2026-12-14T01:37:00.000Z",
       "temp": 7.8,
-      "dewp": 6.7,
-      "wdir": 20,
-      "wspd": 5,
-      "visib": 5,
-      "altim": 1011.9,
-      "slp": 1012.1,
+      "dewp": 7.2,
+      "wdir": 50,
+      "wspd": 11,
+      "visib": 1.75,
+      "altim": 1011.3,
       "qcField": 4,
-      "wxString": "-RA BR",
-      "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KLIT 140053Z 02005KT 5SM -RA BR OVC005 08/07 A2988 RMK AO2 RAB46 SLP121 P0000 T00780067",
+      "wxString": "RA BR",
+      "precip": 0.13,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KLIT 140137Z 05011KT 1 3/4SM RA BR BKN005 BKN010 OVC023 08/07 A2986 RMK AO2 P0013 T00780072",
       "lat": 34.7273,
       "lon": -92.2358,
       "elev": 77,
@@ -2140,8 +2139,16 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "OVC",
+          "cover": "BKN",
           "base": 500
+        },
+        {
+          "cover": "BKN",
+          "base": 1000
+        },
+        {
+          "cover": "OVC",
+          "base": 2300
         }
       ],
       "fltCat": "IFR"
@@ -3264,32 +3271,30 @@
     },
     {
       "icaoId": "KSAT",
-      "receiptTime": "2026-12-14T00:54:04.413Z",
-      "obsTime": 1797209460,
-      "reportTime": "2026-12-14T01:00:00.000Z",
-      "temp": 11.1,
+      "receiptTime": "2026-12-14T01:36:03.093Z",
+      "obsTime": 1797211920,
+      "reportTime": "2026-12-14T01:32:00.000Z",
+      "temp": 10,
       "dewp": 6.1,
       "wdir": 340,
-      "wspd": 11,
-      "wgst": 18,
+      "wspd": 10,
       "visib": "10+",
-      "altim": 1010.2,
-      "slp": 1009.2,
+      "altim": 1010.9,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KSAT 140051Z 34011G18KT 10SM FEW021 11/06 A2983 RMK AO2 SLP092 T01110061 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSAT 140132Z 34010KT 10SM BKN020 10/06 A2985 RMK AO2 T01000061 $",
       "lat": 29.5443,
       "lon": -98.4839,
       "elev": 246,
       "name": "San Antonio Intl, TX, US",
-      "cover": "FEW",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 2100
+          "cover": "BKN",
+          "base": 2000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KSAV",
