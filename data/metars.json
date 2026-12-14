@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-14T01:20:52.843430Z",
+  "updated_utc": "2026-12-14T01:30:47.268898Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -933,7 +933,7 @@
     },
     {
       "icaoId": "KDAY",
-      "receiptTime": "2026-12-14T01:20:36.590Z",
+      "receiptTime": "2026-12-14T01:22:05.346Z",
       "obsTime": 1797211080,
       "reportTime": "2026-12-14T01:18:00.000Z",
       "temp": 6.1,
@@ -1796,22 +1796,21 @@
     },
     {
       "icaoId": "KIDA",
-      "receiptTime": "2026-12-14T00:56:34.852Z",
-      "obsTime": 1797209580,
-      "reportTime": "2026-12-14T01:00:00.000Z",
-      "temp": -3.9,
+      "receiptTime": "2026-12-14T01:26:23.545Z",
+      "obsTime": 1797211380,
+      "reportTime": "2026-12-14T01:23:00.000Z",
+      "temp": -4.4,
       "dewp": -6.7,
-      "wdir": 200,
+      "wdir": 190,
       "wspd": 13,
-      "wgst": 27,
-      "visib": 5,
+      "wgst": 21,
+      "visib": 4,
       "altim": 1020.1,
-      "slp": 1024.7,
       "qcField": 4,
-      "wxString": "-SN",
+      "wxString": "-SN BR",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KIDA 140053Z 20013G27KT 5SM -SN OVC036 M04/M07 A3012 RMK AO2 PK WND 21030/0024 SNB49 SLP247 P0000 T10391067",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KIDA 140123Z 19013G21KT 4SM -SN BR BKN011 BKN019 OVC035 M04/M07 A3012 RMK AO2 P0000 T10441067",
       "lat": 43.5204,
       "lon": -112.0675,
       "elev": 1444,
@@ -1819,8 +1818,16 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "BKN",
+          "base": 1100
+        },
+        {
+          "cover": "BKN",
+          "base": 1900
+        },
+        {
           "cover": "OVC",
-          "base": 3600
+          "base": 3500
         }
       ],
       "fltCat": "MVFR"
