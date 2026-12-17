@@ -951,6 +951,26 @@ async function loadForecastModules(){
  // Forecast availability must not delay the initial cards or the other feeds.
  if(forecastReader)refreshTafs();
 }
+function setupCardColumns(){
+ const select=document.getElementById('card-column-count');
+ if(!select)return;
+ const cards=document.getElementById('cards'),key='spatchin-card-columns';
+ const normalize=value=>['auto','1','2','3','4'].includes(value)?value:'auto';
+ const apply=value=>{
+  airportMasonry?.reset();
+  cards.dataset.columns=normalize(value);
+  select.value=cards.dataset.columns;
+  airportMasonry?.observe();
+ };
+ let saved='auto';
+ try{saved=normalize(localStorage.getItem(key));}catch{}
+ apply(saved);
+ select.addEventListener('change',()=>{
+  apply(select.value);
+  try{localStorage.setItem(key,select.value);}catch{}
+ });
+}
+setupCardColumns();
 startDashboard();
 if(enableForecast)loadForecastModules();
 return {render,refreshNotams:()=>notamSnapshots?.refresh()};

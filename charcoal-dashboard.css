@@ -471,7 +471,7 @@ header{min-height:22px;padding-top:1px;padding-bottom:1px}
  display:block;grid-column:2/3;grid-row:2;min-width:0;
  color:var(--muted);font:400 0.875rem/1.35 var(--font-data,Consolas,monospace);
 }
-.collapsed-metar-body{font-size:1rem}
+.collapsed-metar-body{font-size:1rem;font-weight:700}
 .collapsed-metar-warning{color:var(--amber);font-size:0.75rem;overflow-wrap:anywhere}
 /* The separator stays in the SCAN text stream without creating a visual line. */
 .metar-panel .metar-raw:has(.metar-body){white-space:normal}
@@ -574,3 +574,21 @@ header.ui16-topbar{
 .scan-color-row input[type=color]{width:30px;height:26px;padding:2px;min-width:0}
 
 .collapsed-metar-body{color:var(--text)}
+
+/* SPA-178: optional column count; retain readable responsive limits. */
+.card-layout-control{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.card-layout-control label{font-size:12px}
+.card-layout-control select{min-height:36px;padding:4px 8px}
+#cards[data-columns="1"]{grid-template-columns:minmax(0,1fr)}
+@media(min-width:761px){
+ #cards[data-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1121px){
+ #cards[data-columns="3"],#cards[data-columns="4"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:1560px){
+ #cards[data-columns="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .card-layout-control select{min-height:44px}
+}
