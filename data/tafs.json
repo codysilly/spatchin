@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-18T13:38:59.202306Z",
+  "updated_utc": "2026-12-18T13:58:33.045664Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -200,24 +200,24 @@
     },
     {
       "icaoId": "KATL",
-      "rawTAF": "TAF KATL 181123Z 1812/1918 31005KT 6SM BR FEW003 TEMPO 1812/1814 1/2SM FG BKN002 FM181600 32006KT P6SM FEW250 FM191000 32009KT P6SM SCT120",
-      "issueTime": "2026-12-18T11:23:00.000Z",
-      "validTimeFrom": 1797595200,
+      "rawTAF": "TAF KATL 181357Z 1814/1918 32006KT 6SM BR FEW003 FEW250 TEMPO 1814/1815 1/2SM FG BKN002 FM181600 32006KT P6SM FEW250 FM191000 32009KT P6SM SCT120",
+      "issueTime": "2026-12-18T13:57:00.000Z",
+      "validTimeFrom": 1797602400,
       "validTimeTo": 1797703200,
       "fcsts": [
         {
-          "timeFrom": 1797595200,
+          "timeFrom": 1797602400,
           "timeTo": 1797609600,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 310,
-          "wspd": 5,
+          "wdir": 320,
+          "wspd": 6,
           "wgst": null
         },
         {
-          "timeFrom": 1797595200,
-          "timeTo": 1797602400,
+          "timeFrom": 1797602400,
+          "timeTo": 1797606000,
           "timeBec": null,
           "fcstChange": "TEMPO",
           "probability": null,
@@ -629,19 +629,39 @@
     },
     {
       "icaoId": "KBOI",
-      "rawTAF": "TAF KBOI 181123Z 1812/1912 13007KT P6SM BKN080 PROB30 1823/1902 -SHRA OVC040 FM190200 13010KT P6SM OVC030",
-      "issueTime": "2026-12-18T11:23:00.000Z",
-      "validTimeFrom": 1797595200,
+      "rawTAF": "TAF KBOI 181351Z 1814/1912 13007KT P6SM OVC070 TEMPO 1814/1816 -SHRA OVC050 FM181600 13010KT P6SM OVC050 PROB30 1823/1902 -SHRA OVC040 FM190200 13010KT P6SM OVC030",
+      "issueTime": "2026-12-18T13:51:00.000Z",
+      "validTimeFrom": 1797602400,
       "validTimeTo": 1797681600,
       "fcsts": [
         {
-          "timeFrom": 1797595200,
-          "timeTo": 1797645600,
+          "timeFrom": 1797602400,
+          "timeTo": 1797609600,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
           "wdir": 130,
           "wspd": 7,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1797602400,
+          "timeTo": 1797609600,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": null,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1797609600,
+          "timeTo": 1797645600,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 130,
+          "wspd": 10,
           "wgst": null
         },
         {
