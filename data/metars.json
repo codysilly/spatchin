@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-18T02:20:50.301111Z",
+  "updated_utc": "2026-12-18T02:30:46.483996Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -699,21 +699,20 @@
     },
     {
       "icaoId": "KCLE",
-      "receiptTime": "2026-12-18T01:54:10.530Z",
-      "obsTime": 1797558660,
-      "reportTime": "2026-12-18T02:00:00.000Z",
+      "receiptTime": "2026-12-18T02:24:07.412Z",
+      "obsTime": 1797560400,
+      "reportTime": "2026-12-18T02:20:00.000Z",
       "temp": 2.2,
       "dewp": 0.6,
       "wdir": 210,
       "wspd": 7,
       "visib": "10+",
       "altim": 1015.3,
-      "slp": 1017.4,
       "qcField": 12,
       "wxString": "-RA",
-      "precip": 0.01,
-      "metarType": "METAR",
-      "rawOb": "METAR KCLE 180151Z 21007KT 10SM -RA OVC016 02/01 A2998 RMK AO2 SLP174 P0001 T00220006 $",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCLE 180220Z 21007KT 10SM -RA SCT015 BKN038 OVC049 02/01 A2998 RMK AO2 P0000 T00220006 $",
       "lat": 41.4057,
       "lon": -81.8519,
       "elev": 237,
@@ -721,11 +720,19 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "SCT",
+          "base": 1500
+        },
+        {
+          "cover": "BKN",
+          "base": 3800
+        },
+        {
           "cover": "OVC",
-          "base": 1600
+          "base": 4900
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KCLT",
@@ -1568,7 +1575,7 @@
     },
     {
       "icaoId": "KHTS",
-      "receiptTime": "2026-12-18T02:20:31.190Z",
+      "receiptTime": "2026-12-18T02:22:10.718Z",
       "obsTime": 1797560280,
       "reportTime": "2026-12-18T02:18:00.000Z",
       "temp": 2.8,
