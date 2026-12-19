@@ -115,6 +115,9 @@ async function render(width,name,revision,dataRevision,pagePath='/'){
  if(name==='preview-error'){
   await app.page.locator('#preview-state').selectOption('error');
   await app.page.waitForFunction(()=>document.querySelector('#coverage-KMEM')?.textContent.includes('Showing retained snapshot')&&document.querySelector('[data-notam-reload="MEM"]')?.getAttribute('aria-disabled')==='false');
+  // The error render replaces the cards before SCAN's debounced refresh.
+  // A mark outside the cards survives that render and cannot signal readiness.
+  await app.page.waitForSelector('#cards mark[data-scan-match]',{state:'attached'});
  }
  const png=await imageOf(app.page);
  const computed=await app.page.evaluate(()=>{

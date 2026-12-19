@@ -24,19 +24,23 @@ from nms_baseline_candidate import (
     InitialCandidateSink,
     MAX_CANDIDATE_BYTES,
     REQUIRED_ACTIVATION_GATES,
+    _feature_key,
+    _registry_indexes,
+    incomplete_airports,
+    literal_airports,
     production_state_values,
     promote_baseline,
     reconcile_delta,
 )
 from nms_candidate_storage import MAX_DELTA_CANDIDATE_BYTES
-from nms_engine import accepted_candidate
+from nms_engine import accepted_candidate, delta_provenance
 from nms_indexed_candidate import TABLES as INDEXED_TABLES
-from nms_indexed_candidate import import_candidate, is_indexed
+from nms_indexed_candidate import IndexedCandidate, import_candidate, is_indexed
 from nms_http import HTTPAdapter
 from nms_operations import DESTINATION, LOOKBACK, MIN_INTERVAL, Operations, digest, verify_release
 from nms_pages_delivery import MAX_PUBLIC_BYTES, verify
 from nms_publication import PublicationError, retrieval_evidence
-from nms_refresh import Store, encode, replacement_control
+from nms_refresh import Store, encode, replacement_control, source_record
 from nms_refresh_contract import (
     RefreshError,
     auth_request,
@@ -69,6 +73,7 @@ class ReplacementError(PromotionError):
         EXTERNAL_ACCOUNT_ATTESTATION_REQUIRED PRIVATE_STORAGE_CAPACITY_UNAVAILABLE
         PUBLICATION_PREDECESSOR_REQUIRED SUPERSEDED_PUBLICATION_INVALID
         REPLACEMENT_COMPATIBILITY_INVALID REPLACEMENT_COMPATIBILITY_APPROVAL_REQUIRED
+        UNRESOLVED_REVISION_QUARANTINE QUARANTINE_EVIDENCE_INVALID
     """.split()
     )
 
@@ -213,8 +218,133 @@ def save_control(db, control):
     )
 
 
+def _check_held_initials(db, expected):
+    """Bind prior held Initial Loads to both accepted evidence and their retained receipts."""
+    if not expected:
+        return
+    invalid = "QUARANTINE_EVIDENCE_INVALID"
+    for approval, accepted in db.execute(f"SELECT approval,accepted FROM {ARCHIVE_TABLE}"):
+        review = json.loads(accepted)
+        initial = review["evidence"]["initial"]
+        key = (initial["completed_utc"], initial["sha256"])
+        if key not in expected:
+            continue
+        saved_approval = review.pop("approval_sha256")
+        require(saved_approval == approval == digest(review), invalid)
+        receipt, info, _ = _capture(db, initial["attempt"], initial=True)
+        require(
+            info[1] == initial["receipt_sha256"]
+            and (receipt["capture_completed_utc"], receipt["sha256"]) == key,
+            invalid,
+        )
+        expected.remove(key)
+    require(not expected, invalid)
+
+
+def _initial_warning_airports(record):
+    # A conflicting location and linked AirportHeliport have no accepted
+    # association. Both literal C070 locations still need incomplete warnings.
+    return set(record["airport_associations"]).union(record["association_evidence"])
+
+
+def reviewed_quarantine(db, state, candidate):
+    """Only rehydrate held identities. Check their original response and warning evidence."""
+    entries = (
+        IndexedCandidate(db, state).iter_quarantine()
+        if is_indexed(state)
+        else candidate.get("revision_quarantine", {}).items()
+    )
+    _, codes, _ = _registry_indexes(None)
+    held, observations, initials = {}, [], set()
+    total = 0
+    invalid = "QUARANTINE_EVIDENCE_INVALID"
+    for identity, entry in entries:
+        total += len(encode(entry))
+        require(total <= MAX_CANDIDATE_BYTES, "CANDIDATE_SIZE_LIMIT")
+        airports = set()
+        revisions = {}
+        for item in entry["observations"]:
+            record = item["record"]
+            feature = record["original_feature"]
+            source = source_record(feature)
+            when = instant(record["received_utc"])
+            require(
+                identity == source["id"] == record["source_identity"]
+                and item["literal_airports"] == literal_airports(record, codes),
+                invalid,
+            )
+            airports.update(item["literal_airports"])
+            revisions.setdefault(instant(source["lastUpdated"]), set()).add(_feature_key(feature))
+            observations.append((when, item))
+        for evidence in entry.get("replacement_initials", []):
+            record = evidence["record"]
+            require(
+                record["format"] == "AIXM_5_1_INITIAL_LOAD"
+                and record["source_identity"] == record["source_message_id"] == identity,
+                invalid,
+            )
+            initials.add((evidence["received_utc"], evidence["response_sha256"]))
+            airports.update(_initial_warning_airports(record))
+        require(
+            entry["conflicting_revisions_utc"]
+            and all(
+                len(revisions.get(instant(at), ())) >= 2
+                for at in entry["conflicting_revisions_utc"]
+            )
+            and sorted(airports) == entry["airport_associations"],
+            invalid,
+        )
+        held[identity] = entry
+    require(len(held) == len(candidate.get("revision_quarantine", ())), invalid)
+    _check_held_initials(db, initials)
+    # The resolver caches one decoded response. Group checks by retrieval time.
+    resolve = delta_provenance(db, b"", None)
+    for _, item in sorted(observations, key=lambda pair: pair[0]):
+        require(resolve(item["record"]) == item["response_sha256"], invalid)
+    return held
+
+
+def carry_quarantine(candidate, held, initial):
+    """Do not treat absence, a new Initial Load, or an AIXM match as resolution."""
+    if not held:
+        return
+    candidate["revision_quarantine"] = held
+    unresolved = []
+    for current in candidate["unresolved_records"]:
+        identity = current["source_identity"]
+        if identity not in held:
+            unresolved.append(current)
+        else:
+            hold_initial(held[identity], current, initial)
+    candidate["unresolved_records"] = unresolved
+    for identity, entry in held.items():
+        match = candidate["catalog"].pop(identity, None)
+        if match is not None:
+            hold_initial(entry, match["current"], initial)
+
+
+def hold_initial(entry, current, initial):
+    entry.setdefault("replacement_initials", []).append(
+        {
+            "record": current,
+            "response_sha256": initial["sha256"],
+            "received_utc": initial["capture_completed_utc"],
+        }
+    )
+    entry["airport_associations"] = sorted(
+        set(entry["airport_associations"]) | _initial_warning_airports(current)
+    )
+
+
 class Replacement:
-    def __init__(self, operations, release):
+    def __init__(
+        self,
+        operations,
+        release,
+        *,
+        isolate_revision_conflicts=False,
+        archive_expired_pending=False,
+    ):
         require(
             isinstance(release, str) and re.fullmatch("[0-9a-f]{40}", release), "INVALID_REQUEST"
         )
@@ -222,6 +352,8 @@ class Replacement:
         self.store = operations.store
         self.clock = operations.clock
         self.release = release
+        self.isolate = isolate_revision_conflicts
+        self.archive_pending = archive_expired_pending
 
     def _stage_bytes(self):
         path = self.ops.root / "candidate.json"
@@ -290,8 +422,9 @@ class Replacement:
             "BASELINE_REQUIRED",
         )
         require(now > instant(state["watermark"]) + LOOKBACK, "REPLACEMENT_NOT_ELIGIBLE")
+        candidate = accepted_candidate(state, db)
         require(
-            not accepted_candidate(state, db).get("revision_quarantine"),
+            self.isolate or not candidate.get("revision_quarantine"),
             "UNRESOLVED_REVISION_QUARANTINE",
         )
         require(
@@ -326,9 +459,24 @@ class Replacement:
         )
         require(instant(previous["retrieved_utc"]) <= now, "CLOCK_ROLLBACK")
         pending = ops["pending"]
-        if pending is not None:
-            # Only the unaccepted recurring case can be superseded here. A cycle
-            # already accepted or with a manifest must use its own recovery.
+        extra = {}
+        if self.archive_pending:
+            require(
+                isinstance(pending, dict) and state["recovery"] is None,
+                "SUPERSEDED_PUBLICATION_INVALID",
+            )
+            try:
+                _, manifest = self.ops.accepted_stage(db, state, ops)
+            except (PublicationError, CandidateError, StorageError, OSError):
+                raise ReplacementError("SUPERSEDED_PUBLICATION_INVALID") from None
+            require(
+                now
+                >= instant(manifest["retrieved_utc"])
+                + timedelta(hours=pending["policy"]["freshness_hours"]),
+                "SUPERSEDED_PUBLICATION_INVALID",
+            )
+            extra["archive_expired_pending"] = manifest
+        elif pending is not None:
             require(
                 isinstance(pending, dict)
                 and pending.keys() == {"kind", "prior_watermark", "policy", "approval"}
@@ -342,8 +490,7 @@ class Replacement:
                 raise ReplacementError("SUPERSEDED_PUBLICATION_INVALID") from None
         else:
             require(
-                instant(retrieval_evidence(accepted_candidate(state, db)))
-                == instant(previous["retrieved_utc"]),
+                instant(retrieval_evidence(candidate)) == instant(previous["retrieved_utc"]),
                 "SUPERSEDED_PUBLICATION_INVALID",
             )
         conflict = None
@@ -382,14 +529,31 @@ class Replacement:
                 "REPLACEMENT_NOT_ELIGIBLE",
             )
             conflict = {"attempt": attempt, "received_utc": received, "bytes": responses[0][2]}
-        return {
-            "prior_watermark": state["watermark"],
-            "prior_hold": state["recovery"],
-            "legacy_conflict": conflict,
-            "prior_operations_sha256": digest(ops),
-            "previous": previous,
-            "destination": DESTINATION,
-        }, rows
+        quarantine = {}
+        if self.isolate:
+            quarantine = reviewed_quarantine(db, state, candidate)
+            extra["isolate_revision_conflicts"] = True
+            extra["prior_quarantine"] = {
+                "sha256": digest(quarantine),
+                "identities": len(quarantine),
+                "observations": sum(len(item["observations"]) for item in quarantine.values()),
+                "incomplete_airports": sorted(
+                    incomplete_airports({"revision_quarantine": quarantine})
+                ),
+            }
+        return (
+            {
+                "prior_watermark": state["watermark"],
+                "prior_hold": state["recovery"],
+                "legacy_conflict": conflict,
+                "prior_operations_sha256": digest(ops),
+                "previous": previous,
+                "destination": DESTINATION,
+                **extra,
+            },
+            rows,
+            quarantine,
+        )
 
     def _evidence(self, db, attempt, phase, *, interrupted=False):
         initial = phase == "initial"
@@ -416,7 +580,7 @@ class Replacement:
 
     def _capture_review(self, db, state, now, phase, candidate_sha=None):
         require(phase in PHASES, "INVALID_REQUEST")
-        predecessor, rows = self._predecessor(db, state, self.ops.state(), now)
+        predecessor, rows, quarantine = self._predecessor(db, state, self.ops.state(), now)
         control = replacement_control(db)
         captures = {} if control is None else control["captures"]
         require(control is None or "acceptance" not in control, "REPLACEMENT_PHASE_MISMATCH")
@@ -489,7 +653,7 @@ class Replacement:
             "request_contract_sha256": request,
             "external_account_attestation_required": True,
         }
-        return {**binding, "approval_sha256": digest(binding)}, predecessor, captures
+        return {**binding, "approval_sha256": digest(binding)}, predecessor, captures, quarantine
 
     @staticmethod
     def _status(db, attempt):
@@ -499,13 +663,15 @@ class Replacement:
         receipts, bodies = {}, {}
         with self.store.review_connect() as db:
             db.execute("BEGIN")
-            review, _, captures = self._capture_review(db, self.store.load(db), self.clock(), phase)
+            review, _, captures, quarantine = self._capture_review(
+                db, self.store.load(db), self.clock(), phase
+            )
             for earlier in PHASES[: PHASES.index(phase)]:
                 receipts[earlier], _, _, bodies[earlier] = self._evidence(
                     db, captures[earlier], earlier
                 )
         if receipts:
-            candidate, _ = self._decode_and_reconcile(receipts, bodies)
+            candidate, _ = self._decode_and_reconcile(receipts, bodies, quarantine)
             review.pop("approval_sha256")
             review["prior_candidate_sha256"] = digest(candidate)
             review["approval_sha256"] = digest(review)
@@ -535,7 +701,7 @@ class Replacement:
             self.ops.delivery.check_current(review["previous"])
 
             def reserve(db, state, now, attempt):
-                binding, predecessor, captures = self._capture_review(
+                binding, predecessor, captures, _ = self._capture_review(
                     db, state, now, phase, review["prior_candidate_sha256"]
                 )
                 approval_matches(approval, binding["approval_sha256"])
@@ -576,7 +742,9 @@ class Replacement:
             "NO_REPLACEMENT_RESERVATION",
         )
         require(control["release"] == self.release, "REPLACEMENT_RELEASE_CHANGED")
-        predecessor, _ = self._predecessor(db, state, self.ops.state(), self.clock(), active=active)
+        predecessor, _, _ = self._predecessor(
+            db, state, self.ops.state(), self.clock(), active=active
+        )
         require(predecessor == control["predecessor"], "REPLACEMENT_PUBLICATION_CHANGED")
         phase = next(phase for phase, attempt in control["captures"].items() if attempt == active)
         receipt_stage = "initial-load-receipt" if phase == "initial" else "delta-probe-receipt"
@@ -701,7 +869,7 @@ class Replacement:
 
     def _acceptance_inputs(self, db, state, reviewed, *, reviewed_pairs=None):
         ops = self.ops.state()
-        predecessor, _ = self._predecessor(db, state, ops, self.clock())
+        predecessor, _, quarantine = self._predecessor(db, state, ops, self.clock())
         control = replacement_control(db)
         require(
             control is not None and set(control["captures"]) == set(PHASES),
@@ -712,7 +880,9 @@ class Replacement:
         else:
             reviewed_pairs = reviewed_pair_digests(reviewed_pairs)
             require(
-                control["release"] == SPA_155_CAPTURE_RELEASE
+                not self.isolate
+                and not self.archive_pending
+                and control["release"] == SPA_155_CAPTURE_RELEASE
                 and control["release"] != self.release
                 and "acceptance" not in control,
                 "REPLACEMENT_RELEASE_CHANGED",
@@ -741,6 +911,12 @@ class Replacement:
         require(self.clock() < deadline, "STALE_APPROVAL")
         _check_files(self.store, files)
         staged = self._stage_bytes()
+        if self.archive_pending:
+            require(
+                hashlib.sha256(staged).hexdigest()
+                == predecessor["archive_expired_pending"]["sha256"],
+                "SUPERSEDED_PUBLICATION_INVALID",
+            )
         binding = {
             "operation": "NMS_REPLACEMENT_ACCEPT_V1",
             "release": self.release,
@@ -774,9 +950,9 @@ class Replacement:
                 "catch_up_pair_sha256": reviewed_pairs,
             }
             binding["compatibility"] = {**compatibility, "approval_sha256": digest(compatibility)}
-        return binding, receipts, bodies, ops, staged
+        return binding, receipts, bodies, ops, staged, quarantine
 
-    def _decode_and_reconcile(self, receipts, bodies, *, reviewed_pairs=None):
+    def _decode_and_reconcile(self, receipts, bodies, quarantine, *, reviewed_pairs=None):
         initial = receipts["initial"]
         directory = self.store.root / "initial-load-evidence" / initial["attempt"]
         started = initial["capture_started_utc"]
@@ -793,23 +969,30 @@ class Replacement:
         candidate.update(
             initial_load_validation=report, capture_completed_utc=initial["capture_completed_utc"]
         )
+        carry_quarantine(candidate, quarantine, initial)
         audits = {}
+        provenance = {}
         for phase in (item for item in PHASES[1:] if item in receipts):
             receipt = receipts[phase]
+            received = stamp(instant(receipt["capture_completed_utc"]))
+            require(received not in provenance, "EVIDENCE_INVALID")
+            provenance[received] = receipt["sha256"]
             candidate = reconcile_delta(
                 candidate,
                 strict_json(bodies.pop(phase)),
                 requested_since_utc=receipt["requested_since_utc"],
                 request_started_utc=receipt["capture_started_utc"],
                 received_utc=receipt["capture_completed_utc"],
+                isolate_revision_conflicts=self.isolate,
+                response_provenance=lambda record: provenance.get(record["received_utc"]),
                 preserve_unresolved_pairs=reviewed_pairs if phase == "catch-up" else None,
             )
             audits[phase] = candidate["delta_candidate"]["audit"]
         return candidate, audits
 
-    def _build_candidate(self, receipts, bodies, reviewed, *, reviewed_pairs=None):
+    def _build_candidate(self, receipts, bodies, reviewed, quarantine, *, reviewed_pairs=None):
         candidate, audits = self._decode_and_reconcile(
-            receipts, bodies, reviewed_pairs=reviewed_pairs
+            receipts, bodies, quarantine, reviewed_pairs=reviewed_pairs
         )
         accepted = promote_baseline(
             candidate,
@@ -819,12 +1002,13 @@ class Replacement:
         accepted["watermark"] = stamp(cursor(receipts["catch-up"]["capture_started_utc"]))
         return accepted, audits
 
-    def _project_acceptance(self, binding, receipts, bodies, reviewed):
+    def _project_acceptance(self, binding, receipts, bodies, reviewed, quarantine):
         compatibility = binding.get("compatibility")
         candidate, audits = self._build_candidate(
             receipts,
             bodies,
             reviewed,
+            quarantine,
             reviewed_pairs=compatibility["catch_up_pair_sha256"] if compatibility else None,
         )
         body = encode(candidate)
@@ -847,6 +1031,9 @@ class Replacement:
             audits=audits,
             catalog_records=len(candidate["catalog"]),
         )
+        if self.isolate:
+            projection["quarantined_identities"] = len(candidate.get("revision_quarantine", {}))
+            projection["incomplete_airports"] = sorted(incomplete_airports(candidate))
         return projection, candidate
 
     def review_compatibility(self, reviewed_pairs):
@@ -854,10 +1041,10 @@ class Replacement:
         reviewed = self.clock()
         with self.store.review_connect() as db:
             db.execute("BEGIN")
-            binding, receipts, bodies, _, _ = self._acceptance_inputs(
+            binding, receipts, bodies, _, _, quarantine = self._acceptance_inputs(
                 db, self.store.load(db), reviewed, reviewed_pairs=reviewed_pairs
             )
-        self._project_acceptance(binding, receipts, bodies, reviewed)
+        self._project_acceptance(binding, receipts, bodies, reviewed, quarantine)
         return binding["compatibility"]
 
     def _review_acceptance(self, reviewed, *, reviewed_pairs=None, compatibility_approval=None):
@@ -867,12 +1054,14 @@ class Replacement:
         )
         with self.store.review_connect() as db:
             db.execute("BEGIN")
-            binding, receipts, bodies, _, _ = self._acceptance_inputs(
+            binding, receipts, bodies, _, _, quarantine = self._acceptance_inputs(
                 db, self.store.load(db), reviewed, reviewed_pairs=reviewed_pairs
             )
         if reviewed_pairs is not None:
             approval_matches(compatibility_approval, binding["compatibility"]["approval_sha256"])
-        projection, candidate = self._project_acceptance(binding, receipts, bodies, reviewed)
+        projection, candidate = self._project_acceptance(
+            binding, receipts, bodies, reviewed, quarantine
+        )
         binding.update(projection)
         return {**binding, "approval_sha256": digest(binding)}, candidate
 
@@ -943,7 +1132,7 @@ class Replacement:
                     control is not None and "acceptance" not in control,
                     "REPLACEMENT_PHASE_MISMATCH",
                 )
-                binding, _, bodies, prior_ops, stage = self._acceptance_inputs(
+                binding, _, bodies, prior_ops, stage, _ = self._acceptance_inputs(
                     db,
                     state,
                     instant(reviewed_utc),
@@ -973,8 +1162,14 @@ class Replacement:
                 self.store.save(db, state)
                 control["acceptance"] = approval
                 save_control(db, control)
-                if reviewed_pairs is not None:
-                    require(self.clock() < instant(review["expires_utc"]), "STALE_APPROVAL")
+                if self.archive_pending:
+                    # Generation import may take minutes. The external outbox must
+                    # still be exactly the evidence archived by this transaction.
+                    require(
+                        self.ops.state() == prior_ops and self._stage_bytes() == stage,
+                        "SUPERSEDED_PUBLICATION_INVALID",
+                    )
+                require(self.clock() < instant(review["expires_utc"]), "STALE_APPROVAL")
             return {**review, "status": "ACCEPTED_PRIVATE_NOT_PUBLISHED"}
 
     def _publication(self, db, freshness_hours):
@@ -988,7 +1183,13 @@ class Replacement:
         candidate = accepted_candidate(state, db, view="publication")
         if is_indexed(state):
             generation = digest([control["acceptance"], receipt["candidate_sha256"]])
-            matching = state["production_candidate_b64"].split(":")[1] == generation
+            # A valid older revision for the same identity still passes the
+            # record checksum and generation checks. Bind the actual projection
+            # to acceptance before applying the separately approved freshness.
+            matching = (
+                state["production_candidate_b64"].split(":")[1] == generation
+                and self.ops._project(candidate, None)[1] == receipt["manifest_without_freshness"]
+            )
         else:
             matching = digest(candidate) == receipt["candidate_sha256"]
         require(
@@ -1151,6 +1352,8 @@ def main():
     parser.add_argument("--store", required=True)
     parser.add_argument("--account", required=True)
     parser.add_argument("--release-commit", required=True)
+    parser.add_argument("--isolate-revision-conflicts", action="store_true")
+    parser.add_argument("--archive-expired-pending", action="store_true")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in (
         "review-capture",
@@ -1194,6 +1397,8 @@ def main():
                 progress=lambda message: print(message, file=sys.stderr, flush=True),
             ),
             args.release_commit,
+            isolate_revision_conflicts=args.isolate_revision_conflicts,
+            archive_expired_pending=args.archive_expired_pending,
         )
         if args.command == "capture":
             settings = initial_capture if args.phase == "initial" else delta_capture

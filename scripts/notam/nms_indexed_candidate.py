@@ -89,6 +89,23 @@ def _aggregate(candidate):
     ]
 
 
+def _record_bytes(body, digest, limit):
+    try:
+        inflater = zlib.decompressobj()
+        raw = inflater.decompress(body, limit + 1)
+        if (
+            len(raw) > limit
+            or not inflater.eof
+            or inflater.unused_data
+            or inflater.unconsumed_tail
+            or hashlib.sha256(raw).hexdigest() != digest
+        ):
+            raise ValueError()
+        return raw
+    except (TypeError, ValueError, zlib.error):
+        raise CandidateError("STORE_STATE_INVALID") from None
+
+
 class Writer:
     """The same ordered row writes define the reviewed digest and the committed change."""
 
@@ -117,14 +134,16 @@ class Writer:
         digest = hashlib.sha256(raw).hexdigest()
         if digest not in self.records:
             self.charge(raw)
-            if (
-                self.db is not None
-                and self.db.execute("SELECT 1 FROM nms_record WHERE digest=?", (digest,)).fetchone()
-                is None
-            ):
-                self.db.execute(
-                    "INSERT INTO nms_record VALUES (?,?)", (digest, zlib.compress(raw, 1))
-                )
+            if self.db is not None:
+                row = self.db.execute(
+                    "SELECT body FROM nms_record WHERE digest=?", (digest,)
+                ).fetchone()
+                if row is None:
+                    self.db.execute(
+                        "INSERT INTO nms_record VALUES (?,?)", (digest, zlib.compress(raw, 1))
+                    )
+                elif _record_bytes(row[0], digest, len(raw)) != raw:
+                    raise CandidateError("STORE_STATE_INVALID")
             # The one-time import need not retain a set proportional to history.
             if self.limit is not None:
                 self.records.add(digest)
@@ -260,29 +279,45 @@ class IndexedCandidate:
             or self.metadata.get("baseline_established") is not True
             or self.metadata.get("watermark") != state.get("watermark")
             or not {"catalog", "unresolved_records"} <= self.metadata.keys()
+            or type(size) is not int
             or not 0 <= size <= MAX_DELTA_CANDIDATE_BYTES
-            or any(count < 0 for count in self.counts)
+            or any(type(count) is not int or count < 0 for count in self.counts)
+            or (self.counts[2] and "revision_quarantine" not in self.metadata)
+        ):
+            raise CandidateError("STORE_STATE_INVALID")
+        # SQLite's page checks cannot detect a missing logical row or a held identity
+        # that also appears in the public catalog. Use the generation indexes.
+        actual = db.execute(
+            "SELECT (SELECT count(*) FROM nms_catalog WHERE generation=?1 AND active=1),"
+            " (SELECT count(*) FROM nms_history WHERE generation=?1 AND kind='unresolved'),"
+            " (SELECT count(*) FROM nms_quarantine WHERE generation=?1)",
+            (self.generation,),
+        ).fetchone()
+        if (
+            tuple(self.counts) != actual
+            or db.execute(
+                "SELECT 1 FROM nms_quarantine q LEFT JOIN nms_catalog c USING(generation,identity)"
+                " WHERE q.generation=? AND (c.active=1 OR json_type(q.details,'$.airport_associations') IS NOT 'array'"
+                " OR (c.active IS 0) != (json_type(q.details,'$.prior_catalog_entry') IS NOT NULL)"
+                " OR (SELECT count(*) FROM nms_history h WHERE h.generation=q.generation"
+                " AND h.identity=q.identity AND h.kind='observation') < 2) LIMIT 1",
+                (self.generation,),
+            ).fetchone()
         ):
             raise CandidateError("STORE_STATE_INVALID")
         self.capacity = _capacity(size, len(self.marker), "indexed-v1", MAX_DELTA_CANDIDATE_BYTES)
 
-    def record(self, digest):
+    def record(self, digest, identity=None):
         row = self.db.execute("SELECT body FROM nms_record WHERE digest=?", (digest,)).fetchone()
         if row is None:
             raise CandidateError("STORE_STATE_INVALID")
         try:
-            inflater = zlib.decompressobj()
-            raw = inflater.decompress(row[0], MAX_DELTA_CANDIDATE_BYTES + 1)
-            if (
-                len(raw) > MAX_DELTA_CANDIDATE_BYTES
-                or not inflater.eof
-                or inflater.unused_data
-                or inflater.unconsumed_tail
-                or hashlib.sha256(raw).hexdigest() != digest
-            ):
+            raw = _record_bytes(row[0], digest, MAX_DELTA_CANDIDATE_BYTES)
+            record = _unpack_record(json.loads(raw))
+            if identity is not None and record["source_identity"] != identity:
                 raise ValueError()
-            return _unpack_record(json.loads(raw))
-        except (KeyError, TypeError, ValueError, zlib.error, RefreshError):
+            return record
+        except (KeyError, TypeError, ValueError, RefreshError):
             raise CandidateError("STORE_STATE_INVALID") from None
 
     def current(self, identity, *, versions=False, archived=False):
@@ -297,9 +332,13 @@ class IndexedCandidate:
 
     def catalog_entry(self, identity, details, digest, *, versions):
         entry = json.loads(details)
-        entry["current"] = self.record(digest)
+        if entry["identity"] != identity:
+            raise CandidateError("STORE_STATE_INVALID")
+        entry["current"] = self.record(digest, identity)
         entry["versions"] = (
-            [self.record(row[0]) for row in self.history("version", identity)] if versions else []
+            [self.record(row[0], identity) for row in self.history("version", identity)]
+            if versions
+            else []
         )
         return entry
 
@@ -336,11 +375,13 @@ class IndexedCandidate:
         entry = json.loads(details)
         if observations:
             entry["observations"] = [
-                {**json.loads(item), "record": self.record(digest)}
+                {**json.loads(item), "record": self.record(digest, identity)}
                 for digest, item, _ in self.history("observation", identity)
             ]
             if "prior_catalog_entry" in entry:
                 entry["prior_catalog_entry"] = self.current(identity, versions=True, archived=True)
+                if entry["prior_catalog_entry"] is None:
+                    raise CandidateError("STORE_STATE_INVALID")
         else:
             entry["observations"] = []
         return entry
@@ -372,8 +413,11 @@ class IndexedCandidate:
             yield identity, self.catalog_entry(identity, details, digest, versions=True)
 
     def iter_unresolved(self):
-        for digest, _, _ in self.history("unresolved"):
-            yield self.record(digest)
+        for identity, digest in self.db.execute(
+            "SELECT identity,digest FROM nms_history WHERE generation=? AND kind='unresolved' ORDER BY position",
+            (self.generation,),
+        ):
+            yield self.record(digest, identity)
 
     def iter_quarantine(self):
         for identity, details in self.db.execute(
@@ -406,6 +450,28 @@ class IndexedCandidate:
         metadata = self.metadata if candidate is None else candidate
         changed = {} if candidate is None else candidate["catalog"]
         new_warnings = {} if candidate is None else candidate.get("revision_quarantine", {})
+        # A valid SQLite file can still have a missing warning. Check the
+        # retained literal locations without loading the original records.
+        if (
+            self.counts[2]
+            and self.db.execute(
+                """SELECT identity, airport.value FROM nms_history, json_each(details,'$.literal_airports') airport
+               WHERE generation=?1 AND kind='observation'
+               UNION
+               SELECT identity, airport.value FROM nms_quarantine, json_each(details,'$.replacement_initials') initial,
+                    json_each(initial.value,'$.record.airport_associations') airport
+               WHERE generation=?1
+               UNION
+               SELECT identity, airport.key FROM nms_quarantine, json_each(details,'$.replacement_initials') initial,
+                    json_each(initial.value,'$.record.association_evidence') airport
+               WHERE generation=?1
+               EXCEPT
+               SELECT identity, airport.value FROM nms_quarantine, json_each(details,'$.airport_associations') airport
+               WHERE generation=?1 LIMIT 1""",
+                (self.generation,),
+            ).fetchone()
+        ):
+            raise CandidateError("STORE_STATE_INVALID")
         warnings = {
             code
             for (code,) in self.db.execute(
@@ -481,7 +547,7 @@ class IndexedCandidate:
                             (*key, revision),
                         )
                     )
-            unresolved.extend(self.record(digest) for _, digest in sorted(rows.items()))
+            unresolved.extend(self.record(digest, identity) for _, digest in sorted(rows.items()))
 
         prior = {**self.metadata, "catalog": catalog, "unresolved_records": unresolved}
         if quarantine or "revision_quarantine" in self.metadata:
@@ -545,7 +611,14 @@ class Delta:
         return writer.finish(self.result, self.counts)
 
     def commit(self, db, state):
-        if not db.in_transaction or self.previous != state.get("production_candidate_b64"):
+        if (
+            not db.in_transaction
+            or self.previous != state.get("production_candidate_b64")
+            or db.execute(
+                "SELECT marker FROM nms_generation WHERE generation=?", (self.generation,)
+            ).fetchone()
+            != (self.previous,)
+        ):
             raise CandidateError("STORE_STATE_INVALID")
         if self.write(db)[0] != self.marker:
             raise CandidateError("STORE_STATE_INVALID")
@@ -581,7 +654,7 @@ class ProjectionCatalog(Mapping):
             (self.source.generation,),
         ):
             if identity not in self.touched:
-                yield identity, {"current": self.source.record(digest)}
+                yield identity, {"current": self.source.record(digest, identity)}
             elif identity in self.changed:
                 existing.add(identity)
                 yield identity, self.changed[identity]

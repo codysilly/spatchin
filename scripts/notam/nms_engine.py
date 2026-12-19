@@ -278,6 +278,7 @@ def collect_engine(
             prior = None
             prior_state = None
             indexed_delta = None
+            response_sha256 = None
             attempt, reserved_state = store.reserve(
                 db,
                 "bulk" if mode == "baseline" else "delta",
@@ -378,6 +379,7 @@ def collect_engine(
                 except HistoryImportError:
                     raise RefreshError("INVALID_RESPONSE") from None
                 progress("Delta response accounted. Reconciling private state.")
+                response_sha256 = hashlib.sha256(body).hexdigest()
                 candidate, indexed_delta = prepare_delta(
                     db,
                     prior_state,
@@ -422,6 +424,7 @@ def collect_engine(
                 attempt=attempt,
                 validate_state=check_acceptance,
                 indexed_delta=indexed_delta,
+                response_sha256=response_sha256,
             )
             result.update(
                 {

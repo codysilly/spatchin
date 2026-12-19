@@ -263,6 +263,17 @@ def _delta_airports(record, codes):
     return sorted(matches), "associated" if matches else "unresolved"
 
 
+def literal_airports(current, codes):
+    """Include both literal locations even if ordinary association is withheld."""
+    record = source_record(current["original_feature"])
+    airports = set(current["airport_associations"])
+    for field in ("location", "icaoLocation"):
+        value = record.get(field)
+        if isinstance(value, str) and value.strip().upper() in codes:
+            airports.add(codes[value.strip().upper()])
+    return sorted(airports)
+
+
 def _quarantine_delta(result, features, codes, received, provenance, *, isolate, history):
     """Hold the whole identity when distinct GeoJSON originals share one revision."""
     quarantine = result.get("revision_quarantine", {})
@@ -327,17 +338,10 @@ def _quarantine_delta(result, features, codes, received, provenance, *, isolate,
             currents.insert(0, prior)
         for current in currents:
             feature = current["original_feature"]
-            record = source_record(feature)
             if current["association_status"] == "invalid" or feature.get("type") != "Feature":
                 raise CandidateError("INVALID_RECORD")
-            # Each literal location contributes its own warning, even if the
-            # two source fields disagree and ordinary association is withheld.
-            literal_airports = set(current["airport_associations"])
-            for field in ("location", "icaoLocation"):
-                value = record.get(field)
-                if isinstance(value, str) and value.strip().upper() in codes:
-                    literal_airports.add(codes[value.strip().upper()])
-            airports.update(literal_airports)
+            locations = literal_airports(current, codes)
+            airports.update(locations)
             key = _feature_key(feature)
             if key not in known and not contains(key):
                 if provenance is None:
@@ -349,7 +353,7 @@ def _quarantine_delta(result, features, codes, received, provenance, *, isolate,
                     {
                         "record": current,
                         "response_sha256": digest,
-                        "literal_airports": sorted(literal_airports),
+                        "literal_airports": locations,
                     }
                 )
                 known.add(key)
@@ -1040,6 +1044,7 @@ def accept_production_candidate(
     attempt=None,
     validate_state=None,
     indexed_delta=None,
+    response_sha256=None,
 ):
     """Atomically accept catalog, cursor, and private publication handoff.
 
@@ -1083,6 +1088,8 @@ def accept_production_candidate(
                     "approval_sha256": state.pop("production_active_approval", None),
                     "watermark": candidate["watermark"],
                 }
+                if response_sha256 is not None:
+                    state["last_production_delta"]["response_sha256"] = response_sha256
         store.save(db, state)
     return {
         "status": "ACCEPTED_PRIVATE_NOT_PUBLISHED",
