@@ -59,3 +59,48 @@ for(const width of [1440,390])test('persistent whole-card and WIP preferences at
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test('SPA-178 column preference preserves masonry, order and responsive limits',async()=>{
+ const context=await browser.newContext({viewport:{width:1800,height:1000}}),page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+ const now=new Date(),stamp=now.toISOString(),epoch=Math.floor(+now/1000);
+ await context.route('**/data/metars.json*',r=>r.fulfill({json:{updated_utc:stamp,metars:['KMEM','KIND','KORD','KATL'].map(icaoId=>({icaoId,obsTime:epoch,wdir:180,wspd:8,fltCat:'VFR',rawOb:'METAR '+icaoId+' SYNTHETICCARD 18008KT 10SM CLR 10/05 A3000 RMK TEST'}))}}));
+ await context.addInitScript(()=>{
+  if(localStorage.getItem('spatchin-airports')===null)localStorage.setItem('spatchin-airports','["MEM","IND","ORD","ATL"]');
+ });
+ const columns=page.locator('#card-column-count'),cards=page.locator('#cards');
+ const order=()=>cards.locator(':scope > .airport').evaluateAll(els=>els.map(el=>el.dataset.airport));
+ async function tracks(n){
+  await page.waitForFunction(expected=>{
+   const grid=document.getElementById('cards');
+   return getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length===expected&&grid.hasAttribute('data-masonry')===(expected>1);
+  },n);
+ }
+ try{
+  await page.goto(base+'/');await cards.locator('.airport').first().waitFor();
+  assert.equal(await columns.inputValue(),'auto');await tracks(3);
+  const original=await order();assert.deepEqual(original,['MEM','IND','ORD','ATL']);
+  for(const count of [1,2,3,4]){
+   await columns.selectOption(String(count));await tracks(count);
+   assert.deepEqual(await order(),original);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('spatchin-card-columns')),String(count));
+  }
+  await page.reload();await cards.locator('.airport').first().waitFor();assert.equal(await columns.inputValue(),'4');await tracks(4);
+  mkdirSync('screenshots',{recursive:true});
+  await page.locator('.collapsed-metar-body').first().waitFor();
+  await page.screenshot({path:'screenshots/spa-178-columns-1800.png'});
+  await page.setViewportSize({width:1100,height:900});await tracks(2);
+  await page.setViewportSize({width:390,height:900});await tracks(1);
+  assert.equal(await columns.inputValue(),'4');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:'screenshots/spa-178-columns-390.png'});
+  await page.setViewportSize({width:1800,height:1000});await tracks(4);
+  const collapsed=cards.locator('.collapsed-metar-body').first();await collapsed.waitFor();
+  assert.equal(await collapsed.evaluate(el=>getComputedStyle(el).fontWeight),'700');
+  await columns.selectOption('auto');await tracks(3);
+  await page.evaluate(()=>localStorage.setItem('spatchin-card-columns','invalid'));
+  await page.reload();await cards.locator('.airport').first().waitFor();assert.equal(await columns.inputValue(),'auto');await tracks(3);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
