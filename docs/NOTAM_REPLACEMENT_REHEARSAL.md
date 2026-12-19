@@ -19,6 +19,21 @@ Artificial padding is deterministic ASCII in non-C070 notice text and in a valid
 
 SQLite write totals count successful `xWrite` bytes at the SQLite VFS, including repeated writes to the same pages. Database and rollback-journal counts are independent of the peak on-disk file lengths. They do not include NTFS metadata, physical device write amplification or Git writes. Temporary disk is the largest sampled logical size of the synthetic tree including the backup and Git scratch. Some measured function times are nested within larger phases.
 
+## December 19, 2026 continuity checks
+
+The four commands above completed on native Windows build 26300 with CPython 3.13.6, SQLite 3.50.4 and Git 2.56.0. The smaller runs exercised intermediate SPA-176 working copies. The full run used the source and tests committed in `d44f735f97e6c6cf18e8c32ee2f7ab4d5fba2e55`. The system volume had less than the full run's 14,369,685,504-byte admission floor. Only the benchmark process used an existing secondary NTFS scratch volume for that run. All memory, commit and storage guards remained active.
+
+| Synthetic identities | Decoded MiB | Verified backup MiB | Sampled peak working set MiB | Peak job commit MiB | Peak scratch MiB | Public bytes | Seconds |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 4.11 | 24.04 | 93.19 | 98.30 | 50.27 | 75,591 | 12.43 |
+| 10,000 | 39.29 | 165.18 | 277.07 | 288.63 | 350.40 | 595,288 | 69.10 |
+| 30,000 | 123.56 | 495.48 | 834.74 | 840.73 | 1,053.96 | 1,754,815 | 188.89 |
+| 107,417 | 442.69 | 1,773.61 | 2,932.97 | 2,937.75 | 3,772.63 | 6,246,586 | 646.38 |
+
+The full run used 12,820 C070-associated identities, three synthetic attempts and seven simulated calls including continuation. It verified all 130 entries, local Git delivery and exact bytes. The minimum available system commit, physical memory and disk were 13.14, 14.38 and 175.07 GiB respectively. The benchmark exercises the earlier unaccepted conflict path. It uses synthetic history and cannot establish the cost of scanning a populated indexed ledger or forecast the next live public snapshot size.
+
+Run `python -B -m unittest tests.test_nms_continuity tests.test_nms_indexed_candidate tests.test_nms_operations -v` for the indexed scenarios. These use newly created protected stores, injected transports and local Git. They cover a staged accepted cycle, concurrent writers, expiry, interruption, rollback, quarantine carry-forward, archival, exact delivery and later deltas. Keep any rehearsal using protected evidence outside every checkout. Never use its approvals for production. See [the operator runbook](NOTAM_OPERATIONS.md#windows-restoration-after-the-lookback-expires) for the separate live gates.
+
 ## December 4, 2026 results
 
 Native Windows 11 build 26300, x64 CPython 3.13.6 and SQLite 3.50.4. The full run used the collector and benchmark code in `bdd6f1b25eb06a95acd89d72dbcb63e3ac76f5a6`. It completed all three synthetic attempts, atomic acceptance and local Git delivery with exact public-byte verification. The 1,000-identity end-to-end run was repeated on `ae016ee8ac06c3282f3da29fd58f4ea4f5f2da8d`, which includes first-delivery predecessor verification, standalone budget-review fencing and protected hot-journal recovery. The full-size result covers the earlier revision. The end-to-end repeat and regression suite cover the later checks.
