@@ -23,7 +23,7 @@ from nms_baseline_candidate import CandidateError, publication_snapshot
 from nms_candidate_migration import copy_store, migrate
 from nms_candidate_storage import encode_candidate
 from nms_engine import accepted_candidate
-from nms_indexed_candidate import IndexedCandidate, import_candidate
+from nms_indexed_candidate import IndexedCandidate, Writer, import_candidate
 from nms_ledger_copy import file_digest, snapshot
 from nms_operations import Operations, digest
 from nms_pages_delivery import sha256
@@ -42,6 +42,49 @@ def indexed_store(store, candidate=None):
 
 
 class IndexedCandidateTests(unittest.TestCase):
+    def test_logical_corruption_with_healthy_sqlite_pages_stops_publication_or_commit(self):
+        prior = delta(baseline(), [notice("SYNTHETIC-A"), notice("SYNTHETIC-B")])
+        with tempfile.TemporaryDirectory() as parent:
+            store = synthetic_store(parent)
+            indexed_store(store, prior)
+            with store.connect() as db, store.transaction(db):
+                state = store.load(db)
+                source = IndexedCandidate(db, state)
+                plan = source.delta(
+                    envelope([notice("SYNTHETIC-C")]),
+                    requested_since_utc=state["watermark"],
+                    received_utc=stamp(BASELINE_NOW + timedelta(hours=4)),
+                )
+                original = source.current("SYNTHETIC-A")["current"]
+                for defect, mutation in (
+                    ("count", "UPDATE nms_generation SET catalog_count=catalog_count+1"),
+                    (
+                        "identity",
+                        "UPDATE nms_catalog SET current=(SELECT current FROM nms_catalog "
+                        "WHERE identity='SYNTHETIC-B') WHERE identity='SYNTHETIC-A'",
+                    ),
+                    (
+                        "reference",
+                        "UPDATE nms_record SET body=x'01' WHERE digest=(SELECT current "
+                        "FROM nms_catalog WHERE identity='SYNTHETIC-A')",
+                    ),
+                    ("marker", "UPDATE nms_generation SET marker='stale'"),
+                ):
+                    with self.subTest(defect=defect):
+                        db.execute("SAVEPOINT fault")
+                        db.execute(mutation)
+                        self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+                        with self.assertRaisesRegex(CandidateError, "STORE_STATE_INVALID"):
+                            if defect == "marker":
+                                plan.commit(db, state)
+                            elif defect == "reference":
+                                Writer(source.generation, source.marker, db).record(original)
+                            else:
+                                Operations._project(IndexedCandidate(db, state).projection(), 2)
+                        db.execute("ROLLBACK TO fault")
+                        db.execute("RELEASE fault")
+                self.assertEqual(encode(IndexedCandidate(db, state).reconstruct()), encode(prior))
+
     def test_scheduled_cycle_checks_each_phase_and_preserves_accounting_binding(self):
         with (
             tempfile.TemporaryDirectory() as parent,
@@ -356,6 +399,28 @@ class IndexedCandidateTests(unittest.TestCase):
                         encode(IndexedCandidate(db, state).reconstruct()), encode(legacy)
                     )
                 prior = legacy
+
+            with store.connect() as db, store.transaction(db):
+                state = store.load(db)
+                for defect, mutation in (
+                    (
+                        "missing warning",
+                        "UPDATE nms_quarantine SET details=json_set(details,'$.airport_associations',json('[]'))",
+                    ),
+                    (
+                        "missing variant",
+                        "DELETE FROM nms_history WHERE position IN (SELECT position FROM nms_history WHERE kind='observation' ORDER BY position LIMIT 2)",
+                    ),
+                    ("missing archived record", "DELETE FROM nms_catalog WHERE identity='HELD'"),
+                ):
+                    with self.subTest(defect=defect):
+                        db.execute("SAVEPOINT fault")
+                        db.execute(mutation)
+                        self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+                        with self.assertRaisesRegex(CandidateError, "STORE_STATE_INVALID"):
+                            IndexedCandidate(db, state).projection()
+                        db.execute("ROLLBACK TO fault")
+                        db.execute("RELEASE fault")
 
     def test_sealed_backup_migration_and_interrupted_transaction(self):
         with tempfile.TemporaryDirectory() as parent:

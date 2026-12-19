@@ -19,6 +19,7 @@ BRANCH = "refs/heads/main"
 SNAPSHOT = "data/notams.json"
 MAX_PUBLIC_BYTES = 50 * 1024 * 1024
 REMOTE_NAME = "pages-source"
+MAX_PUSH_ATTEMPTS = 3
 
 
 def sha256(body):
@@ -92,12 +93,15 @@ class PagesDelivery:
     def _fetch(self, directory):
         self._git(directory, "init", "--bare", "--quiet")
         self._git(directory, "remote", "add", REMOTE_NAME, self.remote)
+        return self._refresh(directory)
+
+    def _refresh(self, directory, *, depth=1):
         expected_url = os.fsencode(self.remote)
         for flags in (("--all",), ("--push", "--all")):
             configured = self._git(directory, "remote", "get-url", *flags, REMOTE_NAME)
             if configured.splitlines() != [expected_url]:
                 raise PublicationError("GIT_DESTINATION_CHANGED")
-        self._git(directory, "fetch", "--depth=1", "--no-tags", REMOTE_NAME, BRANCH)
+        self._git(directory, "fetch", f"--depth={depth}", "--no-tags", REMOTE_NAME, BRANCH)
         head = self._git(directory, "rev-parse", "FETCH_HEAD").strip().decode("ascii")
         spec = f"{head}:{SNAPSHOT}"
         if int(self._git(directory, "cat-file", "-s", spec)) > MAX_PUBLIC_BYTES:
@@ -113,56 +117,78 @@ class PagesDelivery:
                 self._git(directory, "push", "--dry-run", REMOTE_NAME, f"{head}:{BRANCH}")
         return head
 
-    def publish(self, body, manifest, previous, *, progress, wait_checks=30):
+    def _commit(self, directory, head, body):
+        self._git(directory, "read-tree", head)
+        blob = self._git(directory, "hash-object", "-w", "--stdin", body=body).strip().decode()
+        self._git(directory, "update-index", "--add", "--cacheinfo", f"100644,{blob},{SNAPSHOT}")
+        tree = self._git(directory, "write-tree").strip().decode()
+        commit = (
+            self._git(
+                directory, "commit-tree", tree, "-p", head, "-m", "Update NMS-API NOTAM snapshot"
+            )
+            .strip()
+            .decode()
+        )
+        changed = self._git(
+            directory, "diff-tree", "--no-commit-id", "--name-only", "-r", head, commit
+        )
+        if changed.splitlines() != [SNAPSHOT.encode()]:
+            raise PublicationError("PUBLICATION_SCOPE_MISMATCH")
+        return commit
+
+    def _publish_source(self, directory, body, previous, progress, before_push):
+        head, current = self._fetch(directory)
+        for attempt in range(MAX_PUSH_ATTEMPTS):
+            if current == body:
+                progress("The exact candidate is already on the Pages source branch.")
+                return head
+            verify(current, previous)
+            verify(self.read_public(), previous)
+            commit = self._commit(directory, head, body)
+            if before_push is not None:
+                before_push()
+            try:
+                self._git(directory, "push", REMOTE_NAME, f"{commit}:{BRANCH}")
+            except PublicationError as error:
+                if str(error) != "GIT_DELIVERY_FAILED":
+                    raise
+                # A lost acknowledgement may already have delivered the exact bytes.
+                # Rebuild only on proven forward progress with the same predecessor.
+                new_head, current = self._refresh(directory, depth=4)
+                if new_head == head:
+                    raise
+                self._git(directory, "merge-base", "--is-ancestor", head, new_head)
+                if current == body:
+                    return new_head
+                verify(current, previous)
+                if attempt + 1 == MAX_PUSH_ATTEMPTS:
+                    raise PublicationError("GIT_PUBLICATION_RACE") from None
+                head = new_head
+                progress("Pages source advanced. Rechecking the approved predecessor.")
+            else:
+                progress("Pages source updated. Waiting for public digest verification.")
+                return commit
+
+    def publish(self, body, manifest, previous, *, progress, wait_checks=30, before_push=None):
         verify(body, manifest)
         if not 0 < len(body) <= MAX_PUBLIC_BYTES:
             raise PublicationError("PUBLIC_SNAPSHOT_SIZE_LIMIT")
         if instant(manifest["retrieved_utc"]) <= instant(previous["retrieved_utc"]):
             raise PublicationError("OLDER_OR_CONFLICTING_SNAPSHOT")
         with tempfile.TemporaryDirectory(prefix="git-", dir=self.scratch) as directory:
-            head, current = self._fetch(directory)
-            if current == body:
-                progress("The exact candidate is already on the Pages source branch.")
-            else:
-                verify(current, previous)
-                verify(self.read_public(), previous)
-                self._git(directory, "read-tree", head)
-                blob = (
-                    self._git(directory, "hash-object", "-w", "--stdin", body=body).strip().decode()
-                )
-                self._git(
-                    directory, "update-index", "--add", "--cacheinfo", f"100644,{blob},{SNAPSHOT}"
-                )
-                tree = self._git(directory, "write-tree").strip().decode()
-                commit = (
-                    self._git(
-                        directory,
-                        "commit-tree",
-                        tree,
-                        "-p",
-                        head,
-                        "-m",
-                        "Update NMS-API NOTAM snapshot",
-                    )
-                    .strip()
-                    .decode()
-                )
-                changed = self._git(
-                    directory, "diff-tree", "--no-commit-id", "--name-only", "-r", head, commit
-                )
-                if changed.splitlines() != [SNAPSHOT.encode()]:
-                    raise PublicationError("PUBLICATION_SCOPE_MISMATCH")
-                # A normal fast-forward push fails if another writer advances
-                # main. Recovery fetches again and preserves that writer's tree.
-                self._git(directory, "push", REMOTE_NAME, f"{commit}:{BRANCH}")
-                head = commit
-                progress("Pages source updated. Waiting for public digest verification.")
-
-        for attempt in range(wait_checks):
-            try:
-                verify(self.read_public(), manifest)
-                return head
-            except PublicationError:
-                if attempt + 1 < wait_checks:
-                    self.wait(20)
+            head = self._publish_source(directory, body, previous, progress, before_push)
+            for attempt in range(wait_checks):
+                try:
+                    verify(self.read_public(), manifest)
+                except PublicationError:
+                    if attempt + 1 < wait_checks:
+                        self.wait(20)
+                    continue
+                # A delayed deployment can serve the candidate after Git has moved on.
+                # Source drift is a hard stop, outside the public polling retry loop.
+                current_head, current = self._refresh(directory, depth=4)
+                verify(current, manifest)
+                if current_head != head:
+                    self._git(directory, "merge-base", "--is-ancestor", head, current_head)
+                return current_head
         raise PublicationError("PUBLIC_DEPLOYMENT_UNVERIFIED")

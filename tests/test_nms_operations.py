@@ -54,7 +54,10 @@ class LocalPages(PagesDelivery):
     def __init__(self, parent, *, predecessor=PUBLIC_BEFORE):
         self.fail_public = False
         self.fail_push = False
-        self.race = False
+        self.race = 0
+        self.lose_ack = False
+        self.push_attempts = 0
+        self.wait_checks = 1
         self.last_good = predecessor
         self.pushes = 0
         remote = parent / "remote"
@@ -78,20 +81,24 @@ class LocalPages(PagesDelivery):
 
     def _git(self, cwd, *args, body=None):
         if args[0] == "push" and "--dry-run" not in args:
+            self.push_attempts += 1
             if self.fail_push:
                 raise PublicationError("GIT_DELIVERY_FAILED")
             if self.race:
-                self.race = False
-                (self.remote / "data/metars.json").write_bytes(b"weather from concurrent commit")
+                self.race -= 1
+                weather = b"weather from concurrent commit" + b"!" * self.race
+                (self.remote / "data/metars.json").write_bytes(weather)
                 self.git("add", "data/metars.json")
                 self.git("commit", "-m", "Concurrent weather update")
             result = super()._git(cwd, *args, body=body)
             self.pushes += 1
+            if self.lose_ack:
+                raise PublicationError("GIT_DELIVERY_FAILED")
             return result
         return super()._git(cwd, *args, body=body)
 
     def publish(self, *args, **kwargs):
-        return super().publish(*args, **kwargs, wait_checks=1)
+        return super().publish(*args, **kwargs, wait_checks=self.wait_checks)
 
 
 class Scenario:
@@ -983,6 +990,108 @@ class OperationsTests(unittest.TestCase):
         with s.store.review_connect() as db:
             self.assertEqual(accepted_candidate(s.store.load(db)), accepted)
 
+    def test_two_weather_advances_rebuild_only_the_snapshot_on_latest_tree(self):
+        s = self.scenario
+        s.first_publish()
+        policy = s.operations.standing(1, 2, RELEASE)
+        s.now += timedelta(hours=1)
+        t = s.transport(notice("SYNTHETIC-NEW"))
+        s.delivery.race = 2
+        result = s.cycle(policy, t)
+        self.assertEqual(s.delivery.push_attempts, 4)
+        self.assertEqual(s.delivery.pushes, 2)
+        self.assertEqual([r.stage for r in t.requests], ["auth", "delta"])
+        self.assertEqual(result["sha256"], sha256(s.delivery.deployed()))
+        self.assertEqual(s.delivery.git("rev-parse", "HEAD").strip().decode(), result["git_commit"])
+        self.assertEqual(
+            s.delivery.git("diff", "--name-only", "HEAD^", "HEAD").splitlines(),
+            [b"data/notams.json"],
+        )
+        self.assertEqual(
+            s.delivery.git("show", "HEAD:data/metars.json"), b"weather from concurrent commit"
+        )
+        self.assertIsNone(s.operations.state()["pending"])
+
+    def test_unchanged_ref_stops_and_lost_ack_verifies_without_duplicate_push(self):
+        s = self.scenario
+        s.first_publish()
+        policy = s.operations.standing(1, 2, RELEASE)
+        s.now += timedelta(hours=1)
+        t = s.transport()
+        s.delivery.fail_push = True
+        with self.assertRaisesRegex(PublicationError, "GIT_DELIVERY_FAILED"):
+            s.cycle(policy, t)
+        self.assertEqual(s.delivery.push_attempts, 2)
+        s.delivery.fail_push = False
+        s.delivery.lose_ack = True
+        result = s.operations.recover_publication(policy["approval_sha256"])
+        self.assertEqual(s.delivery.push_attempts, 3)
+        self.assertEqual(result["sha256"], sha256(s.delivery.deployed()))
+        self.assertEqual([r.stage for r in t.requests], ["auth", "delta"])
+
+    def delayed_pages_update(self, filename):
+        s = self.scenario
+        self.previous = s.first_publish()
+        self.policy = s.operations.standing(1, 2, RELEASE)
+        s.now += timedelta(hours=1)
+        pages = s.delivery
+        pages.wait_checks = 3
+        pages.fail_public = True
+        self.transport = s.transport()
+        self.waits = []
+
+        def deploy_then_advance(seconds):
+            self.waits.append(seconds)
+            pages.last_good = pages.git("show", "HEAD:data/notams.json")
+            (pages.remote / "data" / filename).write_bytes(b"concurrent change")
+            pages.git("add", "data/" + filename)
+            pages.git("commit", "-m", "Concurrent source update during deployment")
+
+        pages.wait = deploy_then_advance
+        return s.cycle(self.policy, self.transport)
+
+    def test_delayed_pages_accepts_later_weather_commit_with_exact_candidate(self):
+        result = self.delayed_pages_update("metars.json")
+        pages = self.scenario.delivery
+        self.assertEqual(self.waits, [20])
+        self.assertEqual(pages.push_attempts, 2)
+        self.assertEqual(result["git_commit"], pages.git("rev-parse", "HEAD").strip().decode())
+        self.assertEqual(sha256(pages.last_good), result["sha256"])
+
+    def test_delayed_pages_does_not_verify_candidate_replaced_in_git(self):
+        with self.assertRaisesRegex(PublicationError, "PUBLIC_DIGEST_MISMATCH"):
+            self.delayed_pages_update("notams.json")
+        s = self.scenario
+        ops = s.operations.state()
+        self.assertEqual(self.waits, [20])
+        self.assertEqual(sha256(s.delivery.last_good), ops["pending"]["manifest"]["sha256"])
+        self.assertEqual(ops["verified"]["sha256"], self.previous["sha256"])
+        self.assertEqual(s.delivery.git("show", "HEAD:data/notams.json"), b"concurrent change")
+        self.assertEqual(s.delivery.push_attempts, 2)
+        self.assertEqual([r.stage for r in self.transport.requests], ["auth", "delta"])
+
+    def test_concurrent_notam_change_is_never_overwritten(self):
+        s = self.scenario
+        previous = s.first_publish()
+        policy = s.operations.standing(1, 2, RELEASE)
+        s.now += timedelta(hours=1)
+        commit = s.delivery._commit
+
+        def compete(*args):
+            candidate = commit(*args)
+            (s.delivery.remote / "data/notams.json").write_bytes(b"competing NOTAM source")
+            s.delivery.git("add", "data/notams.json")
+            s.delivery.git("commit", "-m", "Concurrent NOTAM change")
+            return candidate
+
+        with patch.object(s.delivery, "_commit", side_effect=compete):
+            with self.assertRaisesRegex(PublicationError, "PUBLIC_DIGEST_MISMATCH"):
+                s.cycle(policy, s.transport())
+        self.assertEqual(s.delivery.deployed(), b"competing NOTAM source")
+        self.assertEqual(s.delivery.push_attempts, 2)
+        self.assertEqual(s.operations.state()["verified"]["sha256"], previous["sha256"])
+        self.assertIsNotNone(s.operations.state()["pending"])
+
     def test_github_race_and_failed_deployment_recover_without_reacquisition(self):
         s = self.scenario
         first = s.first_publish()
@@ -997,9 +1106,10 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(t.requests, [])
         self.assertEqual(s.delivery.pushes, 1)
         s.now += timedelta(minutes=15)
-        s.delivery.race = True
-        with self.assertRaisesRegex(PublicationError, "GIT_DELIVERY_FAILED"):
+        s.delivery.race = 3
+        with self.assertRaisesRegex(PublicationError, "GIT_PUBLICATION_RACE"):
             s.cycle(policy, t)
+        self.assertEqual(s.delivery.push_attempts, 4)
         self.assertEqual(
             s.operations.status()["publication"]["verified"]["sha256"], first["sha256"]
         )

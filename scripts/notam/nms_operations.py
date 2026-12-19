@@ -60,6 +60,22 @@ LOOKBACK = timedelta(hours=24)
 MIN_INTERVAL = timedelta(minutes=3)
 DESTINATION = {"repository": REMOTE, "branch": "main", "url": PUBLIC_URL}
 EMPTY = {"schema": 1, "verified": None, "pending": None}
+DELIVERY_ERRORS = frozenset(
+    {
+        "GIT_DELIVERY_FAILED",
+        "GIT_PUBLICATION_RACE",
+        "GIT_DESTINATION_CHANGED",
+        "PUBLIC_VERIFICATION_UNAVAILABLE",
+        "PUBLIC_DIGEST_MISMATCH",
+        "PUBLIC_DEPLOYMENT_UNVERIFIED",
+        "REPOSITORY_SNAPSHOT_TOO_LARGE",
+        "PUBLIC_SNAPSHOT_SIZE_LIMIT",
+        "OLDER_OR_CONFLICTING_SNAPSHOT",
+        "PUBLICATION_SCOPE_MISMATCH",
+        "PENDING_PUBLICATION_EXPIRED",
+        "RECOVERY_PUBLICATION_MISMATCH",
+    }
+)
 
 
 def enforce(condition, code):
@@ -287,6 +303,18 @@ class Operations:
             raise failure
         health["capacity"].update(self._storage_capacity(state))
         operations = self.state()
+        pending = operations["pending"] or {}
+        manifest = pending.get("manifest") or operations["verified"]
+        if manifest:
+            size = manifest["bytes"]
+            health["capacity"].update(
+                public_snapshot_bytes=size,
+                public_snapshot_limit_bytes=MAX_PUBLIC_BYTES,
+                public_snapshot_remaining_bytes=MAX_PUBLIC_BYTES - size,
+                public_snapshot_warning="PUBLIC_SNAPSHOT_APPROACHING_LIMIT"
+                if 5 * size >= 4 * MAX_PUBLIC_BYTES
+                else None,
+            )
         return {"status": "READ_ONLY", **health, "publication": operations}
 
     def _delta_health(self, state, rows, now, db=None):
@@ -490,6 +518,14 @@ class Operations:
             ),
             "RECOVERY_PUBLICATION_MISMATCH",
         )
+        policy = self._pending_policy(ops)
+        return {
+            "publication_state_sha256": digest(ops),
+            "publication_freshness_hours": policy["freshness_hours"],
+        }
+
+    def _pending_policy(self, ops):
+        pending = ops["pending"]
         policy = pending["policy"]
         enforce(
             isinstance(policy, dict)
@@ -505,6 +541,7 @@ class Operations:
             policy["release_commit"],
             preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
             isolate_revision_conflicts=policy.get("isolate_revision_conflicts") is True,
+            resume_staged_publication=policy.get("resume_staged_publication") is True,
         )
         enforce(
             policy == expected
@@ -512,10 +549,82 @@ class Operations:
             and pending["approval"] == expected["approval_sha256"],
             "RECOVERY_PUBLICATION_MISMATCH",
         )
-        return {
-            "publication_state_sha256": digest(ops),
-            "publication_freshness_hours": policy["freshness_hours"],
-        }
+        return policy
+
+    def accepted_stage(self, db, state, ops):
+        """Verify the exact outbox of a normal accepted cycle, excluding manual recoveries."""
+        pending = ops["pending"]
+        mismatch = "RECOVERY_PUBLICATION_MISMATCH"
+        enforce(
+            isinstance(pending, dict)
+            and pending.keys() - {"first_delivery_failure"}
+            == {"kind", "prior_watermark", "approval", "policy", "manifest"}
+            and pending["kind"] == "recurring"
+            and state["recovery"] is None
+            and state.get("production_active_attempt") is None
+            and state.get("production_active_approval") is None
+            and state.get("retained_delta_recovery", {}).get("watermark") != state["watermark"],
+            mismatch,
+        )
+        policy = self._pending_policy(ops)
+        receipt = state.get("last_production_delta")
+        enforce(
+            isinstance(receipt, dict)
+            and receipt["approval_sha256"] == pending["approval"]
+            and receipt["watermark"] == state["watermark"],
+            mismatch,
+        )
+        candidate = accepted_candidate(state, db, view="publication")
+        delta = candidate["delta_candidate"]
+        attempt = receipt["attempt"]
+        row = db.execute(
+            "SELECT a.reserved,a.last_io,auth.at,c.at,r.at,length(r.body),r.rowid FROM attempts a"
+            " JOIN calls auth ON auth.attempt=a.id AND auth.stage='auth'"
+            " JOIN calls c ON c.attempt=a.id AND c.stage='delta'"
+            " JOIN responses r ON r.attempt=a.id AND r.stage='delta' AND typeof(r.body)='blob'"
+            " AND (SELECT count(*) FROM calls WHERE attempt=a.id)=2"
+            " AND (SELECT count(*) FROM responses WHERE attempt=a.id)=1"
+            " WHERE a.id=? AND a.kind='delta' AND a.status='ACCEPTED' AND a.error IS NULL",
+            (attempt,),
+        ).fetchone()
+        enforce(row is not None, mismatch)
+        reserved, accounted, auth, started, received, size, rowid = row
+        enforce(
+            0 < size <= MAX_RESPONSE_BYTES
+            and instant(pending["prior_watermark"]) == instant(delta["requested_since_utc"])
+            and instant(ops["verified"]["retrieved_utc"])
+            < instant(reserved)
+            <= instant(auth)
+            <= instant(started)
+            <= instant(received)
+            == instant(accounted)
+            <= self.clock()
+            and instant(started) == instant(delta["request_started_utc"])
+            and instant(started) - instant(pending["prior_watermark"]) <= LOOKBACK
+            and instant(received) == instant(delta["received_utc"])
+            and instant(state["watermark"])
+            == instant(started).replace(microsecond=0) - timedelta(seconds=1)
+            and instant(state["watermark"]) > instant(pending["prior_watermark"]),
+            mismatch,
+        )
+        # Older receipts predate the opt-in delivery policy. They can be reviewed
+        # for archival but cannot authorize an automatic delivery-only tick.
+        if policy.get("resume_staged_publication") or "response_sha256" in receipt:
+            checksum = hashlib.sha256()
+            with db.blobopen("responses", "body", rowid, readonly=True) as response:
+                while chunk := response.read(1024 * 1024):
+                    checksum.update(chunk)
+            enforce(checksum.hexdigest() == receipt.get("response_sha256"), mismatch)
+        _, manifest, body = self._project(candidate, policy["freshness_hours"])
+        enforce(pending["manifest"] == manifest, mismatch)
+        self._verify_stage(body)
+        return body, manifest
+
+    def _verify_stage(self, body):
+        path = self.root / "candidate.json"
+        self._private(path)
+        with path.open("rb") as stream:
+            enforce(stream.read(MAX_PUBLIC_BYTES + 1) == body, "RECOVERY_PUBLICATION_MISMATCH")
 
     def _review_retained_delta(
         self, attempt, response_sha, watermark, preserve_pair, *, isolate=False
@@ -786,14 +895,46 @@ class Operations:
         approved(expected_sha, binding["manifest"]["sha256"])
         serve_review(body)
 
-    def _deliver(self, ops, pending, body, manifest):
+    def _require_fresh(self, manifest, policy):
+        retrieved = instant(manifest["retrieved_utc"])
+        deadline = retrieved + timedelta(hours=policy["freshness_hours"])
+        enforce(retrieved <= self.clock() < deadline, "PENDING_PUBLICATION_EXPIRED")
+
+    def _deliver(self, ops, pending, body, manifest, *, staged=False):
         saved = pending.get("manifest")
         enforce(saved is None or saved == manifest, "PENDING_PUBLICATION_CHANGED")
-        pending["manifest"] = manifest
-        self._save(ops)
-        self._stage(body, manifest)
+        if not staged:
+            pending["manifest"] = manifest
+            self._save(ops)
+            self._stage(body, manifest)
         previous = ops["verified"] or LEGACY
-        commit = self.delivery.publish(body, manifest, previous, progress=self.progress)
+
+        def before_push():
+            enforce(self.state() == ops, "RECOVERY_PUBLICATION_MISMATCH")
+            self._verify_stage(body)
+            self._require_fresh(manifest, pending["policy"])
+
+        recurring = pending["kind"] == "recurring"
+        options = {"before_push": before_push} if recurring else {}
+        try:
+            commit = self.delivery.publish(
+                body, manifest, previous, progress=self.progress, **options
+            )
+            if recurring:
+                enforce(self.state() == ops, "RECOVERY_PUBLICATION_MISMATCH")
+                self._verify_stage(body)
+        except PublicationError as error:
+            # A windowless launcher has no durable stderr. Preserve only fixed codes.
+            if not recurring:
+                raise
+            code = str(error) if str(error) in DELIVERY_ERRORS else "DELIVERY_FAILED"
+            if "first_delivery_failure" not in pending and self.state() == ops:
+                pending["first_delivery_failure"] = {
+                    "code": code,
+                    "utc": stamp(self.clock()),
+                }
+                self._save(ops)
+            raise PublicationError(code) from None
         verified = {**manifest, "git_commit": commit}
         if pending["kind"] == "recurring":
             verified["standing_anchor"] = pending["policy"]["initial_verified_sha256"]
@@ -842,6 +983,7 @@ class Operations:
         *,
         preserve_non_c070_conflicts=False,
         isolate_revision_conflicts=False,
+        resume_staged_publication=False,
     ):
         self._require_no_replacement()
         return self._standing(
@@ -852,6 +994,7 @@ class Operations:
             anchor,
             preserve_non_c070_conflicts=preserve_non_c070_conflicts,
             isolate_revision_conflicts=isolate_revision_conflicts,
+            resume_staged_publication=resume_staged_publication,
         )
 
     def _standing(
@@ -864,6 +1007,7 @@ class Operations:
         *,
         preserve_non_c070_conflicts=False,
         isolate_revision_conflicts=False,
+        resume_staged_publication=False,
     ):
         enforce(
             1 <= interval_hours <= 12
@@ -891,7 +1035,32 @@ class Operations:
             policy["preserve_non_c070_conflicts"] = True
         if isolate_revision_conflicts:
             policy["isolate_revision_conflicts"] = True
+        if resume_staged_publication:
+            policy["resume_staged_publication"] = True
         return {**policy, "approval_sha256": digest(policy)}
+
+    def _resume_staged(self, ops, policy):
+        pending = ops["pending"]
+        enforce(
+            policy.get("resume_staged_publication") is True
+            and pending.get("policy") == policy
+            and "manifest" in pending,
+            "RECOVERY_REQUIRED",
+        )
+        with self.store.review_connect(snapshot=True) as db:
+            state = self.store.load(db)
+            try:
+                enforce(replacement_control(db) is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
+                enforce(state["active"] is None, "RECOVERY_REQUIRED")
+                body, manifest = self.accepted_stage(db, state, ops)
+            except (CandidateError, PublicationError) as error:
+                failure = error
+            else:
+                failure = None
+        if failure is not None:
+            raise failure
+        self._require_fresh(manifest, policy)
+        return self._deliver(ops, pending, body, manifest, staged=True)
 
     def recurring(self, policy, approval, *, attest, credentials, transport):
         approved(approval, policy["approval_sha256"])
@@ -900,7 +1069,9 @@ class Operations:
         auth_request(credentials)
         with self.lock():
             ops = self.state()
-            enforce(ops["pending"] is None, "RECOVERY_REQUIRED")
+            if ops["pending"] is not None:
+                # An explicitly approved delivery-only tick never enters acquisition.
+                return self._resume_staged(ops, policy)
             previous = ops["verified"]
             enforce(previous is not None, "INITIAL_PUBLICATION_REQUIRED")
             enforce(
@@ -925,6 +1096,8 @@ class Operations:
             if now < instant(previous["retrieved_utc"]) + timedelta(hours=policy["interval_hours"]):
                 return {"status": "CADENCE_WAIT"}
             binding = self._bind_delta(state, health, ledger_sha, state["watermark"])
+            if not self._storage_capacity(state)["storage_ready"]:
+                raise RefreshError("PRIVATE_STORAGE_CAPACITY_UNAVAILABLE")
             self.delivery.check_current(previous, check_write=True)
             ops["pending"] = {
                 "kind": "recurring",
@@ -974,7 +1147,11 @@ class Operations:
         )
         receipt = state.get("retained_delta_recovery")
         if receipt and receipt["watermark"] == binding["watermark"]:
-            original_pending = {key: value for key, value in pending.items() if key != "manifest"}
+            original_pending = {
+                key: value
+                for key, value in pending.items()
+                if key not in ("manifest", "first_delivery_failure")
+            }
             enforce(
                 receipt.get("recurring_publication", {}).get("publication_state_sha256")
                 == digest({**ops, "pending": original_pending})
@@ -1144,6 +1321,8 @@ def task_configuration(store, policy):
     )
     if policy.get("isolate_revision_conflicts"):
         conflict_args.append("--isolate-revision-conflicts")
+    if policy.get("resume_staged_publication"):
+        conflict_args.append("--resume-staged-publication")
     return {
         "task_name": "Spatchin-NMS-Production",
         "working_directory": str(ROOT),
@@ -1229,6 +1408,7 @@ def main():
     sub["stage-review"].add_argument("--sha256", required=True)
     sub["serve-review"].add_argument("--sha256", required=True)
     for name in ("review-standing", "cycle", "task-config"):
+        sub[name].add_argument("--resume-staged-publication", action="store_true")
         sub[name].add_argument("--interval-hours", type=int, default=6)
         sub[name].add_argument("--freshness-hours", type=int, default=12)
         sub[name].add_argument("--release-commit", required=True)
@@ -1260,6 +1440,7 @@ def main():
                     args.initial_sha256,
                     preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
                     isolate_revision_conflicts=args.isolate_revision_conflicts,
+                    resume_staged_publication=args.resume_staged_publication,
                 )
             approved(args.approve, review["approval_sha256"])
             connection = {
@@ -1283,6 +1464,7 @@ def main():
                 args.release_commit,
                 preserve_non_c070_conflicts=args.preserve_non_c070_conflicts,
                 isolate_revision_conflicts=args.isolate_revision_conflicts,
+                resume_staged_publication=args.resume_staged_publication,
             )
             if command == "task_config":
                 approved(args.approve, result["approval_sha256"])

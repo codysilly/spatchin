@@ -6,7 +6,7 @@
 
 ```powershell
 $Python = (Get-Command python.exe -ErrorAction Stop).Source
-$Ledger = Join-Path $env:LOCALAPPDATA 'Spatchin\private-faa\ledger'
+$Ledger = 'G:\Spatchin-private-notam-production-ledger'
 $Nms = @('-E', '-s', '-B', 'scripts/notam/nms_operations.py', '--store', $Ledger, '--account', 'FAA_NMS_PRODUCTION')
 $Task = 'Spatchin-NMS-Production'
 
@@ -16,7 +16,9 @@ git rev-parse HEAD
 Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue | Select-Object TaskName, State
 ```
 
-Compare the installed commit against the reviewed release. Review the clock, latest accounted attempt, three-minute interval, active reservation, recovery state, watermark, and other clients. Confirm directly that all other clients using this logical account remain paused and account for any activity outside this ledger. Report any unknown accounting to the owner. Keep credentials out of the outputs. The preflight does not check credential presence.
+The designated Windows collector uses the existing protected G: ledger above. Verify its canonical path, owner, DACL, account and history-import marker against the protected installation record. Stop on any discrepancy. Never initialize an empty ledger, switch to the former LocalAppData default, or use a diagnostic copy for a live operation.
+
+Compare the installed commit against the reviewed release. Review the clock, latest accounted attempt, three-minute interval, active reservation, recovery state, watermark and other clients. Confirm directly that all other clients using this logical account remain paused and account for any activity outside this ledger. Report any unknown accounting to the owner. Keep credentials out of the outputs. The preflight does not check credential presence.
 
 The `lookback_expires_utc` field is the 24-hour wire lookback deadline. Allow time for OAuth and the delta response before that boundary. If continuity expires, report `DELTA_GAP` and stop. The accepted cursor stays in place. A new Initial Load would require a separate decision.
 
@@ -174,12 +176,13 @@ separate authorization.
 ### SPA-176 production migration procedure
 
 1. **Resolve pending publication on the effective release first.** Use
-   section 9 with the pending manifest and original approval. Verify the
-   GitHub source and public bytes, the saved verified receipt, and the
-   cleared pending field. Record the accepted watermark, lookback expiry,
-   accounting and public digest. Stop on an unresolved hold, active or
-   uncertain reservation, replacement operation, or hot journal. If the
-   lookback expires, reconcile continuity with the owner before activation.
+   section 9 only for a still-fresh pending manifest with its original approval.
+   Verify Git source, public bytes, the saved verified receipt and cleared pending
+   field. Record the watermark, lookback expiry, accounting and public digest.
+   Stop on an unresolved hold, active or uncertain reservation, replacement
+   operation or hot journal. If the cursor has expired with a staged publication,
+   leave the pending evidence intact and follow the supervised replacement
+   procedure in section 9. Never publish an expired stage to clear a guard.
 2. **Establish a quiescent rollback point.** Under separate owner approval
    disable the scheduled task and confirm the collector and other clients
    are idle. Pin the existing release and approved migration commit, retain
@@ -273,7 +276,10 @@ Set the acquisition interval and Pages publication cadence to **one elapsed hour
 
 ```powershell
 $Release = (git rev-parse HEAD).Trim()
-$Standing = & $Python @Nms review-standing --release-commit $Release --interval-hours 1 --freshness-hours 2 | ConvertFrom-Json
+$Policy = @('--release-commit', $Release, '--interval-hours', 1, '--freshness-hours', 2,
+            '--isolate-revision-conflicts')
+# Append '--resume-staged-publication' only when reviewing that additional policy.
+$Standing = & $Python @Nms review-standing @Policy | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Standing review failed' }
 $Standing | ConvertTo-Json -Depth 8
 ```
@@ -290,7 +296,15 @@ Distinct GeoJSON originals for the same source identity and revision instant tri
 
 For offline recovery of a retained `CONFLICT` response, use the existing exact-attempt, digest and watermark arguments with `review-retained-delta --isolate-revision-conflicts`. Privately review the affected airports, unchanged request history, new cursor, lookback deadline and proposed publication manifest. The reviewed recovery digest binds the policy, retained evidence and candidate bytes. Apply it only with separate owner authorization using `recover-retained-delta --isolate-revision-conflicts` and the same evidence. The recovered cursor must still be inside the 24-hour lookback when acceptance runs. For a pending recurring publication, use `recover-publication` with the separate `publication_approval_sha256` from that review, after the owner approves those exact bytes. The new reader code must be deployed before any snapshot with incomplete coverage is published.
 
-Replays, later revisions, missing identities and restarts leave quarantine open. Resolving it requires documented authoritative FAA evidence establishing the correct record or disposition for that exact source identity, review against the preserved originals and their response digests, and explicit owner approval of the resulting state and publication. This release has no operator command that clears quarantine. Baseline replacement stops while quarantine remains open. Keep any release that reads this ledger capable of honoring quarantine.
+Replays, later revisions, missing identities and restarts leave quarantine open. Resolving it requires authoritative FAA evidence for the exact identity, review against the preserved originals and response digests, and explicit owner approval of the resulting state and publication. The supervised procedure in section 9 can carry the open quarantine across a replacement with a separate isolation approval. It never chooses a variant or clears a hold. Keep any release that reads this ledger capable of honoring quarantine.
+
+### Optional delivery of an already staged recurring snapshot
+
+The default remains a stop on pending publication. To review a delivery-only tick, append `--resume-staged-publication` to `$Policy` **before** both `review-standing` and `task-config`. Obtain a new owner-approved digest for the exact release and flags. The new option cannot be applied retroactively to an earlier pending cycle. It does not authorize another acquisition or change the interval, freshness, budget or provider retry policy.
+
+On a pending tick the operator checks the original approval, active reservation, holds, replacement control, accepted delta receipt, accounting times, retained response checksum, watermark, projected manifest and exact private stage. A normal accepted recurring cycle with the same opted-in policy can deliver those bytes while fresh. A manual retained-delta recovery or an interrupted acquisition still needs its own review. A successful delivery-only tick ends without requesting a delta. The next scheduled tick observes the existing cadence.
+
+Git delivery uses at most three ordinary push attempts per invocation. A failed push causes a refetch. An unchanged head stops the attempt. A forward change with the exact predecessor still present in Git and on Pages permits a rebuild of only `data/notams.json`. Every recurring push rechecks the pending record, stage and freshness. A matching candidate already in Git requires verification only. After Pages returns the exact candidate, the operator fetches Git again, checks the bytes and requires a proven forward history for a changed head. A changed snapshot, unknown ancestry or unverified deployment leaves the pending evidence in place.
 
 ### Optional private revision-conflict preservation
 
@@ -302,34 +316,20 @@ The transaction and publication guards still apply. If any other reconciliation 
 
 ## 8. Install disabled, then activate
 
-Run this section after the owner has authorized the schedule and its credential handling. Use the collector owner's existing Windows logon. The credential input is local Task Scheduler registration, and the task's command contains no credential values.
+Obtain installation authority and a new standing approval for the pinned release first. Use the same `$Policy` reviewed in section 7. Treat the following as a private comparison of the intended collector arguments.
 
 ```powershell
 $ApprovedStanding = Read-Host 'Owner-approved recurring operation SHA-256'
 if ($ApprovedStanding -cne $Standing.approval_sha256) { throw 'Digest differs from reviewed operation' }
-$Config = & $Python @Nms task-config --release-commit $Release --interval-hours 1 --freshness-hours 2 --approve $ApprovedStanding | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0) { throw 'Task configuration failed' }
-if (Get-ScheduledTask -TaskName $Config.task_name -ErrorAction SilentlyContinue) { throw 'Task already exists' }
-$TaskAction = New-ScheduledTaskAction -Execute $Config.executable -Argument $Config.arguments -WorkingDirectory $Config.working_directory
-$Trigger = New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(5)) -RepetitionInterval (New-TimeSpan -Minutes $Config.scheduler_tick_minutes)
-$Settings = New-ScheduledTaskSettingsSet -Disable -StartWhenAvailable -RunOnlyIfNetworkAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 45)
-$Owner = [Security.Principal.WindowsIdentity]::GetCurrent()
-$Logon = Get-Credential -UserName $Owner.Name -Message 'Use the existing Windows collector account'
-if (([Security.Principal.NTAccount]$Logon.UserName).Translate([Security.Principal.SecurityIdentifier]) -ne $Owner.User) { throw 'Task identity differs from ledger owner' }
-try {
-    Register-ScheduledTask -TaskName $Config.task_name -Action $TaskAction -Trigger $Trigger -Settings $Settings -User $Logon.UserName -Password ($Logon.GetNetworkCredential().Password) -RunLevel Limited | Out-Null
-} finally {
-    Remove-Variable Logon -ErrorAction SilentlyContinue
-}
-Get-ScheduledTask -TaskName $Task | Select-Object TaskName, State, @{Name='LogonType';Expression={$_.Principal.LogonType}}
+$Config = & $Python @Nms task-config @Policy --approve $ApprovedStanding | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $Config.initial_state -ne 'Disabled') { throw 'Task configuration failed' }
+$Existing = @(Get-ScheduledTask -TaskName $Task -ErrorAction Stop)
+if ($Existing.Count -ne 1 -or $Existing[0].State -ne 'Disabled') { throw 'Expected one disabled task' }
 ```
 
-Verify `Disabled`, password logon, the exact executable/working directory, the approved digest, and one task before enabling. Task Scheduler can skip ticks when offline. On reconnect it checks continuity and runs a single eligible cycle. Provider calls have no immediate retry. After acceptance, the publisher verifies the exact bytes; unresolved delivery prevents another acquisition.
+Use the existing protected launcher and bootstrap under `G:\Spatchin-private-notam-SPA176-20261211.install-proposal` on the designated host. Verify the installation record, hashes, ACLs, original Windows principal, logon method, executable, action and working directory privately. Under the specific installation approval, update the existing disabled registration through the protected launcher procedure. Compare its effective collector arguments with `$Config`, including the explicit G: store, account, release, initial anchor, standing digest and flags. Preserve protected credential inheritance and noninteractive Git authentication. Never register a second task or replace the protected launcher with a direct Python task action. Stop if these controls cannot be verified.
 
-```powershell
-Enable-ScheduledTask -TaskName $Task
-Get-ScheduledTaskInfo -TaskName $Task | Select-Object LastRunTime, LastTaskResult, NextRunTime
-```
+Confirm one disabled registration, a 15-minute trigger, one elapsed hour between eligible acquisitions, two-hour freshness and no concurrent instances. Keep it disabled until separate activation approval. Recheck status, exclusive ownership, headroom, continuity, accounting, published bytes and the absence of pending work before enabling. Observe the first naturally eligible cycle through verified delivery.
 
 ## 9. Status, stop, and recovery
 
@@ -343,7 +343,7 @@ Disable-ScheduledTask -TaskName $Task
 Disable prevents new starts. Let a running task settle and inspect its status. Use `Stop-ScheduledTask -TaskName $Task` only if an immediate stop is necessary, and then inspect the durable reservation. If the task cannot start in its noninteractive environment, validate the exact principal and required credential presence under the authorized session. For network outages check Pages and continuity before resuming.
 
 - **Initial publication pending**. Re-run `& $Python @Nms publish-initial --approve $ApprovedPublication` with the original digest. A moved branch is fetched again. Identical repository bytes skip the push and proceed to deployment verification.
-- **Recurring publication pending after acceptance**. Run `& $Python @Nms recover-publication --approve $ApprovedStanding` for the existing pending cycle. It uses the accepted state and makes zero provider requests. If Pages reports failure for a source commit already present, investigate and rerun the existing authorized Pages deployment before repeating verification. Preserve the last confirmed digest.
+- **Recurring publication pending after acceptance**. Inspect `status`, including `publication.pending.first_delivery_failure` when present. Its fixed code and UTC time record the first observed delivery failure. Absence of a code can mean interruption before persistence. Compare the pending manifest, stage, original standing approval, accepted cursor, account history, Git source and Pages. If fresh and separately authorized, use `& $Python @Nms recover-publication --approve $ApprovedStanding` for the existing cycle or the already approved delivery-only policy in section 7. Apply the separate approval requirements for a retained-delta recovery. These paths make zero FAA requests. If a deployment is pending, check its status before any separately authorized workflow action. Keep the last verified digest. Never push a stale candidate to clear the pending record. After lookback expires use the supervised replacement path below.
 - **Interrupted acquisition or failed cycle without an accepted delta**. Disable the task, confirm no collector runs, and use the commands below after separate approval of the recovery digest and external account attestation. The interrupted attempt remains accounted. A clock rollback, conflicting provider revision, or other unresolved ledger evidence is a hold for owner review.
 
 ```powershell
@@ -362,6 +362,8 @@ If a hot SQLite rollback journal prevents a read-only open after a crash, verify
 
 The launcher returns a fixed diagnostic on stderr and exits unsuccessfully. `status` reports `latest_attempt_status`, `latest_attempt_error`, the ledger hold and any pending publication. A reconciliation failure after the response was retained leaves the attempt `FAILED_ACCOUNTED`, keeps the last accepted watermark and snapshot, and blocks another acquisition if there is a ledger hold or pending cycle.
 
+Monitor `capacity.public_snapshot_bytes`, `public_snapshot_remaining_bytes` and `public_snapshot_warning`. The pending manifest takes precedence over the last verified one. `PUBLIC_SNAPSHOT_APPROACHING_LIMIT` starts at 80% of the unchanged 50 MiB bound. Track actual bytes and recent growth again after replacement. Estimate remaining updates by dividing remaining bytes by a measured positive mean increase per comparable update. A synthetic replacement size cannot establish the future live growth rate. Check `storage_required_bytes`, available free space, backup size, physical memory and system commit independently. An insufficient disk preflight stops before creating a new recurring pending record. The guard runs again at reservation.
+
 | Code | Meaning |
 | --- | --- |
 | `CONFLICT` | Semantic notice conflict. Older releases also used this code for unrelated candidate errors. |
@@ -375,19 +377,26 @@ The launcher returns a fixed diagnostic on stderr and exits unsuccessfully. `sta
 
 ### Windows restoration after the lookback expires
 
-[SPA-155](https://linear.app/codesilly/issue/SPA-155/restore-interrupted-notam-acquisition) requires separate production authority. The December 1 accepted cursor and the hypothetical retained-response cursor have both expired. Use supervised replacement with a new all-classification Initial Load and two overlapping global deltas. Keep the scheduled task disabled throughout this procedure. The old private baseline, hold, pending publication and last verified public bytes remain in place through capture and review. Acceptance archives the previous private state, operations record and staged public bytes in the same SQLite transaction that installs the replacement. The old public bytes remain the publication predecessor until a separate, verified delivery completes.
+[SPA-155](https://linear.app/codesilly/issue/SPA-155/restore-interrupted-notam-acquisition) and [SPA-176](https://linear.app/codesilly/issue/SPA-176) require separate production authority. Use supervised replacement with a new all-classification Initial Load and two overlapping global deltas after lookback expires. Keep the scheduled task disabled throughout. The old private baseline, hold, pending publication and last verified public bytes remain in place through capture and review. Acceptance archives the previous private state, operations record and staged public bytes in the same SQLite transaction that installs the replacement. The last verified public bytes remain the predecessor until a separate, verified delivery completes.
 
 1. **Establish authority and exclusive ownership.** Obtain owner authorization to run the reviewed release on the designated Windows collector. Pin the clean release SHA, use the existing authoritative local NTFS ledger and account, verify UTC clock and reconcile external activity with the ledger. Disable future starts, let any active task settle, and confirm that all other clients on the account remain paused. Local locking coordinates processes on the same ledger. The owner must establish exclusivity across other ledgers, hosts and older releases. Review the existing schedule, status and verified public bytes with section 1 and `verify-publication`. Obtain separate authorization for credential readiness in the existing authorized principal. The replacement commands never print credential values.
 2. **Verify a protected, quiescent backup.** With the collector stopped, copy the entire protected ledger tree to a separately protected destination using the approved NTFS backup method that preserves owner and DACL. Include the database and persistent journal, operation state, staged files, receipts, partial and complete captures, and publication records. Reject reparse points. Compare sorted sets of relative path, length and SHA-256 on source and copy, and verify owner/DACL and no access inheritance broadening. Open the copy read-only and run `PRAGMA integrity_check` (exact result `ok`), `PRAGMA user_version` (1), `SELECT count(*)` on `attempts`, `calls` and `responses`, and compare counts with the singleton `state.document` counters. Compare the accepted watermark, active/hold values, pending operations record and verified publication manifest with the source. Repeat the file digest manifest after the read-only checks. A backup is evidence of preflight state. After any reservation, preserve current accounting and reconcile it before considering restoration from any copy.
 3. **Check capacity and timing before consuming any attempt.** Confirm the actual host has measured Windows memory, commit and disk headroom for a representative completed rehearsal on the pinned runtime. [Windows rehearsal results](NOTAM_REPLACEMENT_REHEARSAL.md) describe the synthetic coverage and limits. Check available physical memory, system commit headroom and free disk immediately before each capture and acceptance. Code requires free space of at least 1 GiB plus twice the current DB size for the Initial Load, 769 MiB plus twice the current DB size for each delta, and twice the current DB size at acceptance. At a 1.73 GiB database those floors are about 4.46 GiB, 4.21 GiB and 3.46 GiB respectively. In addition allow for the verified backup, other host workload, NTFS/SQLite allocations, the archived baseline, publication staging and Git scratch. Apply the larger measured requirement with operational margin. Schedule operator availability for both three-minute waits, evidence review, acceptance and delivery before the replacement window closes. Do not weaken limits or resource guards.
 
-Use a pinned release on the owner-approved host. Set the variables using section 1 and keep the approvals with the protected operation record.
+Use a pinned release on the owner-approved host. Set the variables using section 1 and keep the approvals with the protected operation record. Review these two independent options for an expired **accepted** pending publication with open quarantine. Supply each applicable, separately authorized option before the subcommand throughout the replacement.
+
+- `--archive-expired-pending` requires an accepted normal recurring delta, an expired cursor **and** expired freshness window, the original bound policy and approval, matching request and response times, and exact agreement between projection, manifest and private staging. Older receipts may predate retained-response checksums. Verify the retained evidence privately. An unaccepted cycle, manual recovery, absent or changed stage, ledger hold, active reservation or unexpected Git/Pages predecessor blocks this path. Preserve the original pending stage. Never deliver it as part of replacement.
+- `--isolate-revision-conflicts` is required to carry an open quarantine. Compare `prior_quarantine` counts, digest and affected airports to the protected evidence. Each held GeoJSON original must match a retained response. A missing identity, later revision or matching Initial Load record leaves the identity withheld. Review new conflicts and warning airports after reconciliation. This option grants no disposition authority.
 
 ```powershell
 $Release = Read-Host 'Reviewed clean release commit SHA'
 $Replace = @('-E', '-s', '-B', 'scripts/notam/nms_baseline_replacement.py', '--store', $Ledger,
              '--account', 'FAA_NMS_PRODUCTION', '--release-commit', $Release)
+# Only for the reviewed expired accepted stage with open quarantine described above.
+$Replace += @('--archive-expired-pending', '--isolate-revision-conflicts')
 ```
+
+For the legacy unaccepted conflict path omit the archive option. For the historical three-pair compatibility path omit both options. Never mix approvals across these paths or use a rehearsal digest in production.
 
 4. **Review, approve and execute each capture separately.** Perform the following sequence three times, first with `$Phase = 'initial'`, then `overlap`, then `catch-up`. Verify that each review binds the approved release, account/physical ledger, current accounting and predecessor. The first delta lower bound is the Initial Load start floored to seconds minus one second. The catch-up lower bound is the overlapping delta data-call reservation time floored to seconds minus one second. The next capture review validates the previous evidence and binds the candidate digest so an invalid Initial Load or conflicting overlap blocks the following request. Review the UTC times, response bytes, SHA-256, receipts and remaining window. Only the reviewed legacy `CONFLICT` with an accounted failed delta, retained response and matching unaccepted recurring publication can be passed while a hold exists. The hold remains in place.
 
@@ -424,7 +433,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Acceptance was not confirmed' }
 & $Python @Nms status
 ```
 
-Verify the new watermark and accepted retrieval time, accounted row totals and historical attempts, calls and responses. In the protected ledger, `baseline_replacement_archive` records `approval`, `prior_state`, `prior_operations`, `prior_stage`, `accepted` and later `publication`. `baseline_replacement_captures` retains each replacement reservation binding/approval and any approved interruption disposition. Keep both old and new baselines and raw evidence private.
+Verify the new watermark and accepted retrieval time, exact historical attempts, calls, retained response hashes and accounting totals. Confirm `archive_expired_pending` matches the old manifest when applicable. Compare `prior_quarantine` to `quarantined_identities` and `incomplete_airports`, including every prior affected airport. Confirm no held identity appears publicly. Acceptance rechecks the expired stage and operations record before commit as well as the Initial Load deadline. In the protected ledger, `baseline_replacement_archive` records `approval`, `prior_state`, `prior_operations`, `prior_stage`, `accepted` and later `publication`. Compare the archived bytes with the frozen evidence. `baseline_replacement_captures` retains each reservation binding, approval and any approved interruption disposition. Keep both baselines and all raw evidence private.
 
 #### SPA-155 compatibility for the three retained captures
 
@@ -475,4 +484,4 @@ if ($LASTEXITCODE -ne 0) { throw 'Exact public delivery is unverified' }
 
 ## 10. Operational acceptance
 
-Record the approved code commit, reservation/call outcomes, accepted watermark, contents review, exact initial manifest, successful Pages deployment, public bytes and dashboard checks. Observe a scheduled hourly cycle through acquisition and deployment. Verify the same Windows runtime can resume across sign-out, reboot and an interrupted network connection without duplicate provider attempts or loss of accepted state. Verify the live browser's source, retrieval time, coverage, freshness and SCAN. Keep SPA-18 In Progress until these checks have actual evidence.
+Record the approved code commit, reservation/call outcomes, accepted watermark, contents review, exact initial manifest, successful Pages deployment, public bytes and dashboard checks. Verify the same Windows runtime can resume across sign-out, reboot and an interrupted network connection without duplicate provider attempts or loss of accepted state. Verify the live browser's source, retrieval time, coverage, freshness and SCAN. For SPA-176 require 72 hours of successful unattended hourly acquisition and verified publication. Track database, journal, backup, public snapshot and resource headroom throughout. Keep SPA-18 and SPA-176 In Progress until their operational checks have actual evidence. An offline rehearsal, code merge or Pages deployment alone cannot establish acceptance.
