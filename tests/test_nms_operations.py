@@ -261,7 +261,9 @@ class OperationsTests(unittest.TestCase):
         transport = s.transport()
         with patch("nms_operations.shutil.disk_usage", return_value=SimpleNamespace(free=required)):
             self.assertTrue(s.operations.status()["capacity"]["storage_ready"])
-        with patch("nms_operations.shutil.disk_usage", return_value=SimpleNamespace(free=required - 1)):
+        with patch(
+            "nms_operations.shutil.disk_usage", return_value=SimpleNamespace(free=required - 1)
+        ):
             self.assertFalse(s.operations.status()["capacity"]["storage_ready"])
             with self.assertRaisesRegex(RefreshError, "^PRIVATE_STORAGE_CAPACITY_UNAVAILABLE$"):
                 s.collect(transport)
@@ -296,14 +298,12 @@ class OperationsTests(unittest.TestCase):
         incoming = notice("SYNTHETIC-UNRESOLVED", local=False)
         for item, cancelled in ((prior, "00:02:00Z"), (incoming, "00:01:00Z")):
             record = item["properties"]["coreNOTAMData"]["notam"]
-            record.update(location="TEST", icaoLocation="ZZZZ", cancelationDate="2026-01-02T" + cancelled)
+            record.update(
+                location="TEST", icaoLocation="ZZZZ", cancelationDate="2026-01-02T" + cancelled
+            )
         incoming["geometry"] = {"type": "Point", "coordinates": [0, 0]}
-        incoming["properties"]["coreNOTAMData"]["notam"]["lastUpdated"] = (
-            "2026-01-02T11:59:00.000Z"
-        )
-        execute_offline_cycle(
-            s.store, mode="delta", now=s.now, delta_payload=envelope([prior])
-        )
+        incoming["properties"]["coreNOTAMData"]["notam"]["lastUpdated"] = "2026-01-02T11:59:00.000Z"
+        execute_offline_cycle(s.store, mode="delta", now=s.now, delta_payload=envelope([prior]))
         s.watermark = s.operations.status()["watermark"]
         s.now += timedelta(minutes=3)
         reserved = s.now
@@ -322,8 +322,10 @@ class OperationsTests(unittest.TestCase):
         args = (rows[0][0][0], sha256(rows[2][0][3]), s.watermark)
         self.assertEqual(rows[0][0][-2:], ("FAILED_ACCOUNTED", "CONFLICT"))
         decision = s.operations.review_retained_delta(*args)
-        self.assertEqual((decision["status"], decision["error"]),
-                         ("OWNER_DECISION_REQUIRED", "CONFLICTING_UPDATE"))
+        self.assertEqual(
+            (decision["status"], decision["error"]),
+            ("OWNER_DECISION_REQUIRED", "CONFLICTING_UPDATE"),
+        )
         with self.assertRaisesRegex(CandidateError, "CONFLICTING_UPDATE"):
             s.operations.review_retained_delta(*args, "0" * 64)
         with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
@@ -346,7 +348,10 @@ class OperationsTests(unittest.TestCase):
             raise KeyboardInterrupt()
 
         save = s.store.save
-        with patch.object(s.store, "save", side_effect=interrupted), self.assertRaises(KeyboardInterrupt):
+        with (
+            patch.object(s.store, "save", side_effect=interrupted),
+            self.assertRaises(KeyboardInterrupt),
+        ):
             s.operations.recover_retained_delta(*args, review["approval_sha256"])
         self.assertEqual(read(), (before, rows))
         s.now += timedelta(hours=8)
@@ -358,11 +363,16 @@ class OperationsTests(unittest.TestCase):
         self.assertIsNone(after["recovery"])
         self.assertEqual(rows, unchanged_rows)
         self.assertEqual(candidate["unresolved_records"][0]["original_feature"], prior)
-        self.assertEqual(candidate["unresolved_revision_conflicts"][0]["incoming"]["original_feature"], incoming)
+        self.assertEqual(
+            candidate["unresolved_revision_conflicts"][0]["incoming"]["original_feature"], incoming
+        )
         self.assertNotIn("SYNTHETIC-UNRESOLVED", candidate["catalog"])
         self.assertIn("SYNTHETIC-NEW", candidate["catalog"])
         self.assertEqual(s.operations.review_publication()["manifest"], review["manifest"])
-        self.assertEqual(s.operations.recover_retained_delta(*args, review["approval_sha256"])["status"], "ALREADY_RECOVERED")
+        self.assertEqual(
+            s.operations.recover_retained_delta(*args, review["approval_sha256"])["status"],
+            "ALREADY_RECOVERED",
+        )
         self.assertEqual(read(), (after, rows))
         self.assertEqual(s.delivery.pushes, 0)
 
@@ -392,7 +402,9 @@ class OperationsTests(unittest.TestCase):
         s.first_publish()
         policy = s.operations.standing(1, 2, RELEASE)
         previous = notice("SYNTHETIC-OFF-CATALOG")
-        previous["properties"]["coreNOTAMData"]["notam"].update(location="TEST", icaoLocation="ZZZZ")
+        previous["properties"]["coreNOTAMData"]["notam"].update(
+            location="TEST", icaoLocation="ZZZZ"
+        )
         incoming = json.loads(json.dumps(previous))
         incoming["geometry"] = {"type": "Point", "coordinates": [0, 0]}
         s.now += timedelta(hours=1)
@@ -439,7 +451,10 @@ class OperationsTests(unittest.TestCase):
                 s.operations.recover_retained_delta(*args, approval)
         s.operations._save(ops)
         self.assertEqual(s.operations.status(), state)
-        mismatched = {**ops, "pending": {**ops["pending"], "prior_watermark": "2026-01-02T11:58:00Z"}}
+        mismatched = {
+            **ops,
+            "pending": {**ops["pending"], "prior_watermark": "2026-01-02T11:58:00Z"},
+        }
         s.operations._save(mismatched)
         with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
             s.operations.review_retained_delta(*args)
@@ -469,7 +484,9 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(history(), rows)
         self.assertEqual(len(failed.requests), 2)
         self.assertEqual(s.delivery.pushes, 3)
-        self.assertEqual(s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED")
+        self.assertEqual(
+            s.operations.recover_retained_delta(*args, approval)["status"], "ALREADY_RECOVERED"
+        )
 
     def test_recurring_retained_size_limit_recovers_without_new_requests(self):
         s = self.scenario
@@ -485,7 +502,9 @@ class OperationsTests(unittest.TestCase):
             attempt = db.execute(
                 "SELECT id FROM attempts WHERE error='CANDIDATE_SIZE_LIMIT'"
             ).fetchone()[0]
-            body = db.execute("SELECT body FROM responses WHERE attempt=?", (attempt,)).fetchone()[0]
+            body = db.execute("SELECT body FROM responses WHERE attempt=?", (attempt,)).fetchone()[
+                0
+            ]
         args = (attempt, sha256(body), prior["watermark"])
         with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
             s.operations.review_retained_delta(*args)
@@ -500,7 +519,9 @@ class OperationsTests(unittest.TestCase):
             self.assertEqual(current[key], prior[key])
         state, _ = s.operations._ledger()
         self.assertTrue(state["production_candidate_b64"].startswith(COMPACT_PREFIX))
-        self.assertEqual(current["capacity"]["candidate_raw_bytes"], review["capacity"]["candidate_raw_bytes"])
+        self.assertEqual(
+            current["capacity"]["candidate_raw_bytes"], review["capacity"]["candidate_raw_bytes"]
+        )
         self.assertEqual(accepted_candidate(state)["watermark"], review["watermark"])
         corrupted = {**state, "production_candidate_b64": "zlib:AAAA"}
         with self.assertRaisesRegex(CandidateError, "STORE_STATE_INVALID"):
@@ -526,19 +547,30 @@ class OperationsTests(unittest.TestCase):
         self.assertNotEqual(policy["approval_sha256"], strict["approval_sha256"])
         previous = notice("SYNTHETIC-KLIT")
         previous["properties"]["coreNOTAMData"]["notam"].update(
-            location="LIT", icaoLocation="KLIT", coordinates="SYNTHETIC-A",
-            effectiveStart="2026-01-02T12:00:00Z", effectiveEnd="2026-01-03T12:00:00Z",
-            issued="2026-01-02T11:30:00Z", purpose="N", radius="1",
+            location="LIT",
+            icaoLocation="KLIT",
+            coordinates="SYNTHETIC-A",
+            effectiveStart="2026-01-02T12:00:00Z",
+            effectiveEnd="2026-01-03T12:00:00Z",
+            issued="2026-01-02T11:30:00Z",
+            purpose="N",
+            radius="1",
         )
         incoming = json.loads(json.dumps(previous))
         incoming["properties"]["coreNOTAMData"]["notam"].update(
-            coordinates="SYNTHETIC-B", effectiveStart="2026-01-02T12:01:00Z",
-            effectiveEnd="2026-01-03T12:01:00Z", issued="2026-01-02T11:31:00Z",
-            lastUpdated="2026-01-02T11:59:00+00:00", purpose="NB", radius="2",
+            coordinates="SYNTHETIC-B",
+            effectiveStart="2026-01-02T12:01:00Z",
+            effectiveEnd="2026-01-03T12:01:00Z",
+            issued="2026-01-02T11:31:00Z",
+            lastUpdated="2026-01-02T11:59:00+00:00",
+            purpose="NB",
+            radius="2",
         )
         second = notice("SYNTHETIC-SECOND")
         alternate = json.loads(json.dumps(second))
-        alternate["properties"]["coreNOTAMData"]["notam"].update(location="ORD", icaoLocation="KLIT")
+        alternate["properties"]["coreNOTAMData"]["notam"].update(
+            location="ORD", icaoLocation="KLIT"
+        )
         s.now += timedelta(hours=1)
         prior_transport = s.transport(previous)
         s.cycle(strict, prior_transport)
@@ -578,7 +610,9 @@ class OperationsTests(unittest.TestCase):
             s.operations.recover_retained_delta(*args, review["approval_sha256"], isolate=True)
         self.assertEqual(read(), (prior, history))
         s.now = original_now
-        recovery = s.operations.recover_retained_delta(*args, review["approval_sha256"], isolate=True)
+        recovery = s.operations.recover_retained_delta(
+            *args, review["approval_sha256"], isolate=True
+        )
         state, after = read()
         candidate = accepted_candidate(state)
         quarantine = candidate["revision_quarantine"]
@@ -586,7 +620,10 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(state["watermark"], recovery["watermark"])
         self.assertIn("SYNTHETIC-UNAFFECTED", candidate["catalog"])
         self.assertEqual(
-            [item["record"]["original_feature"] for item in quarantine["SYNTHETIC-KLIT"]["observations"]],
+            [
+                item["record"]["original_feature"]
+                for item in quarantine["SYNTHETIC-KLIT"]["observations"]
+            ],
             [previous, incoming],
         )
         self.assertEqual(
@@ -594,7 +631,9 @@ class OperationsTests(unittest.TestCase):
             [sha256(encode(prior_transport.payload)), args[1]],
         )
         s.reopen()
-        repeated = s.operations.recover_retained_delta(*args, review["approval_sha256"], isolate=True)
+        repeated = s.operations.recover_retained_delta(
+            *args, review["approval_sha256"], isolate=True
+        )
         self.assertEqual(repeated["status"], "ALREADY_RECOVERED")
         with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
             s.operations.recover_publication(strict["approval_sha256"])
@@ -602,7 +641,9 @@ class OperationsTests(unittest.TestCase):
         snapshot = json.loads(s.delivery.deployed())
         self.assertEqual(len(snapshot["airports"]), 130)
         self.assertEqual(snapshot["airports"]["KLIT"]["notices"], [])
-        self.assertEqual(snapshot["airports"]["KLIT"]["warning"], "Incomplete — conflicting FAA record withheld.")
+        self.assertEqual(
+            snapshot["airports"]["KLIT"]["warning"], "Incomplete — conflicting FAA record withheld."
+        )
         self.assertEqual(snapshot["airports"]["KJFK"]["completeness"], "UNKNOWN")
         self.assertNotIn("SYNTHETIC-SECOND", s.delivery.deployed().decode())
 
@@ -620,7 +661,9 @@ class OperationsTests(unittest.TestCase):
         candidate = accepted_candidate(state)
         self.assertNotIn("SYNTHETIC-KLIT", candidate["catalog"])
         self.assertIn("SYNTHETIC-THIRD", candidate["revision_quarantine"])
-        self.assertEqual(json.loads(s.delivery.deployed())["airports"]["KJFK"]["completeness"], "INCOMPLETE")
+        self.assertEqual(
+            json.loads(s.delivery.deployed())["airports"]["KJFK"]["completeness"], "INCOMPLETE"
+        )
 
     def test_recurring_legacy_hold_recovers_with_private_preservation_enabled(self):
         s = self.scenario
@@ -870,8 +913,13 @@ class OperationsTests(unittest.TestCase):
         old_policy = s.operations.standing(1, 2, RELEASE)
         self.assertNotEqual(policy["approval_sha256"], old_policy["approval_sha256"])
         from nms_operations import task_configuration
-        self.assertIn("--preserve-non-c070-conflicts", task_configuration(s.store, policy)["arguments"])
-        self.assertNotIn("--preserve-non-c070-conflicts", task_configuration(s.store, old_policy)["arguments"])
+
+        self.assertIn(
+            "--preserve-non-c070-conflicts", task_configuration(s.store, policy)["arguments"]
+        )
+        self.assertNotIn(
+            "--preserve-non-c070-conflicts", task_configuration(s.store, old_policy)["arguments"]
+        )
         tampered = {**old_policy, "preserve_non_c070_conflicts": True}
         forbidden = s.transport()
         with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
@@ -901,7 +949,9 @@ class OperationsTests(unittest.TestCase):
             candidate = accepted_candidate(state)
         evidence = candidate["unresolved_revision_conflicts"]
         self.assertEqual(len(evidence), 2)
-        self.assertEqual(candidate["delta_candidate"]["audit"]["unresolved_revision_conflicts_preserved"], 2)
+        self.assertEqual(
+            candidate["delta_candidate"]["audit"]["unresolved_revision_conflicts_preserved"], 2
+        )
         self.assertIsNone(state["recovery"])
         self.assertIsNone(s.operations.state()["pending"])
         s.reopen()
@@ -912,7 +962,9 @@ class OperationsTests(unittest.TestCase):
         with s.store.review_connect() as db:
             accepted = accepted_candidate(s.store.load(db))
         self.assertEqual(accepted["unresolved_revision_conflicts"], evidence)
-        self.assertEqual(accepted["delta_candidate"]["audit"]["unresolved_revision_conflicts_preserved"], 0)
+        self.assertEqual(
+            accepted["delta_candidate"]["audit"]["unresolved_revision_conflicts_preserved"], 0
+        )
 
         associated = json.loads(json.dumps(incoming))
         associated["properties"]["coreNOTAMData"]["notam"].update(
@@ -930,7 +982,6 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(s.operations.status()["ledger_recovery"], "CONFLICT")
         with s.store.review_connect() as db:
             self.assertEqual(accepted_candidate(s.store.load(db)), accepted)
-
 
     def test_github_race_and_failed_deployment_recover_without_reacquisition(self):
         s = self.scenario
