@@ -1,18 +1,21 @@
 """Native SQLite and local Git exercises for an interrupted indexed publication."""
 
 from datetime import timedelta
+import gzip
 import json
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from tests.test_initial_load_airport_associations import airport, document, event, member
 from tests.test_nms_baseline_candidate import envelope, feature
 from tests.test_nms_baseline_replacement import SyntheticProvider
 from tests.test_nms_indexed_candidate import indexed_store
 from tests.test_nms_operations import RELEASE, SYNTHETIC_LEGACY, Scenario, notice
 from tests.test_nms_refresh import CREDENTIALS
-from nms_baseline_replacement import ARCHIVE_TABLE, Replacement
+from nms_baseline_candidate import CandidateError
+from nms_baseline_replacement import ARCHIVE_TABLE, Replacement, reviewed_quarantine
 from nms_indexed_candidate import IndexedCandidate
 from nms_operations import task_configuration
 from nms_pages_delivery import PublicationError, sha256
@@ -127,6 +130,8 @@ class ContinuityTests(unittest.TestCase):
                     db.execute(sql, (changed, attempt))
                 with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
                     s.cycle(self.policy, unused)
+                with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+                    s.operations.recover_publication(self.policy["approval_sha256"])
                 s.now += timedelta(hours=25)
                 with self.assertRaisesRegex(RefreshError, "SUPERSEDED_PUBLICATION_INVALID"):
                     self.capture("initial")
@@ -137,6 +142,77 @@ class ContinuityTests(unittest.TestCase):
         self.assertEqual(unused.requests, [])
         self.assertEqual(self.provider.requests, [])
         self.assertEqual(s.delivery.pushes, 1)
+
+    def test_manual_retry_checks_original_policy_and_never_replaces_an_altered_stage(self):
+        s = self.s
+        approval = self.policy["approval_sha256"]
+        changed = {**self.policy, "interval_hours": 2, "freshness_hours": 3}
+        s.operations._save(
+            {**self.pending, "pending": {**self.pending["pending"], "policy": changed}}
+        )
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+            s.operations.recover_publication(approval)
+        s.operations._save(self.pending)
+        previous = s.delivery.deployed()
+        self.stage.write_bytes(previous)
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+            s.operations.recover_publication(approval)
+        self.assertEqual(self.stage.read_bytes(), previous)
+        self.assertEqual(s.operations.state(), self.pending)
+        self.assertEqual(s.delivery.pushes, 1)
+
+    def test_legacy_receipt_without_checksum_only_qualifies_for_supervised_archive(self):
+        s = self.s
+        policy = s.operations.standing(1, 2, RELEASE, isolate_revision_conflicts=True)
+        approval = policy["approval_sha256"]
+        pending = {**self.pending["pending"], "policy": policy, "approval": approval}
+        s.operations._save({**self.pending, "pending": pending})
+        with s.store.connect() as db, s.store.transaction(db):
+            state = s.store.load(db)
+            receipt = state["last_production_delta"]
+            receipt.pop("response_sha256")
+            receipt["approval_sha256"] = approval
+            s.store.save(db, state)
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+            s.operations.recover_publication(approval)
+        s.now += timedelta(hours=25)
+        review = self.replacement.review_capture("initial")
+        self.assertEqual(review["archive_expired_pending"], pending["manifest"])
+        self.assertEqual(self.provider.requests, [])
+        self.assertEqual(s.delivery.pushes, 1)
+
+    def test_manual_recovery_finishes_interrupted_staging_without_reacquisition(self):
+        s = self.s
+        approval = self.policy["approval_sha256"]
+        s.operations.recover_publication(approval)
+        s.now += timedelta(hours=1)
+        tx = s.transport(notice("NEXT"))
+        with (
+            patch.object(s.operations, "_stage", side_effect=SystemExit),
+            self.assertRaises(SystemExit),
+        ):
+            s.cycle(self.policy, tx)
+        s.reopen()
+        pending = s.operations.state()["pending"]
+        self.assertNotIn("manifest", pending)
+        self.assertEqual(self.stage.read_bytes(), self.body)
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_REQUIRED"):
+            s.cycle(self.policy, tx)
+        # Also cover a restart after writing candidate.json but before recording its manifest.
+        with (
+            patch.object(s.operations, "_save", side_effect=SystemExit),
+            self.assertRaises(SystemExit),
+        ):
+            s.operations.recover_publication(approval)
+        s.reopen()
+        self.assertEqual(s.operations.state()["pending"], pending)
+        self.assertNotEqual(self.stage.read_bytes(), self.body)
+        self.assertEqual(
+            s.operations.recover_publication(approval)["status"], "PUBLIC_DIGEST_VERIFIED"
+        )
+        self.assertEqual(self.stage.read_bytes(), s.delivery.deployed())
+        self.assertEqual([request.stage for request in tx.requests], ["auth", "delta"])
+        self.assertEqual(s.delivery.pushes, 3)
 
     def test_diagnostic_is_fixed_first_only_and_survives_restart(self):
         s = self.s
@@ -183,6 +259,24 @@ class ContinuityTests(unittest.TestCase):
         self.assertEqual(s.delivery.pushes, 2)
         self.assertEqual(unused.requests, [])
         self.assertIsNone(s.operations.state()["pending"])
+
+    def test_late_manual_verification_can_only_confirm_already_delivered_bytes(self):
+        s = self.s
+        unused = s.transport()
+        with (
+            patch.object(s.operations, "_save", side_effect=SystemExit),
+            self.assertRaises(SystemExit),
+        ):
+            s.cycle(self.policy, unused)
+        attempts = s.delivery.push_attempts
+        s.reopen()
+        s.now += timedelta(hours=2)
+        with self.assertRaisesRegex(PublicationError, "PENDING_PUBLICATION_EXPIRED"):
+            s.cycle(self.policy, unused)
+        verified = s.operations.recover_publication(self.policy["approval_sha256"])
+        self.assertEqual(verified["sha256"], sha256(self.body))
+        self.assertEqual(s.delivery.push_attempts, attempts)
+        self.assertEqual(unused.requests, [])
 
     def test_insufficient_space_blocks_before_git_or_pending_cycle(self):
         s = self.s
@@ -251,6 +345,8 @@ class ContinuityTests(unittest.TestCase):
         s.now += timedelta(hours=2)
         with self.assertRaisesRegex(PublicationError, "PENDING_PUBLICATION_EXPIRED"):
             s.cycle(self.policy, unused)
+        with self.assertRaisesRegex(PublicationError, "PENDING_PUBLICATION_EXPIRED"):
+            s.operations.recover_publication(self.policy["approval_sha256"])
         with self.assertRaisesRegex(RefreshError, "REPLACEMENT_NOT_ELIGIBLE"):
             self.capture("initial")
         s.now += timedelta(hours=23)
@@ -316,6 +412,64 @@ class ContinuityTests(unittest.TestCase):
             self.replacement.review_publication(2)
         self.assertEqual(s.operations.state(), self.pending)
         self.assertEqual(s.delivery.pushes, 1)
+
+    def test_held_initial_keeps_both_literal_airports_and_requires_the_accepted_receipt(self):
+        s = self.s
+        s.now += timedelta(hours=25)
+        self.provider.initial = gzip.compress(
+            document(
+                [member(event("A", "ATL") + airport("b", "KJFK", "A"), message_id="NEW-INITIAL")]
+            ),
+            mtime=0,
+        )
+        self.provider.continuation = True
+        for phase in ("initial", "overlap", "catch-up"):
+            self.capture(phase)
+            s.now += timedelta(minutes=3)
+        review = self.replacement.review_acceptance()
+        self.assertEqual(review["incomplete_airports"], ["KATL", "KJFK", "KMEM", "KORD"])
+        self.replacement.accept(review["reviewed_utc"], review["approval_sha256"], attest=True)
+        with s.store.connect() as db, s.store.transaction(db):
+            state = s.store.load(db)
+            index = IndexedCandidate(db, state)
+            entry = reviewed_quarantine(db, state, index.summary())["NEW-INITIAL"]
+            record = entry["replacement_initials"][0]["record"]
+            self.assertEqual(record["association_status"], "conflicting")
+            self.assertEqual(record["airport_associations"], [])
+            self.assertEqual(set(record["association_evidence"]), {"KATL", "KJFK"})
+            public, _, _ = s.operations._project(index.projection(), 2)
+            for code in review["incomplete_airports"]:
+                self.assertEqual(public["airports"][code]["completeness"], "INCOMPLETE")
+            self.assertFalse(
+                any(
+                    item["id"] == "NEW-INITIAL"
+                    for airport_entry in public["airports"].values()
+                    for item in airport_entry["notices"]
+                )
+            )
+            key = (index.generation, "NEW-INITIAL")
+            where = " WHERE generation=? AND identity=?"
+            original = db.execute("SELECT details FROM nms_quarantine" + where, key).fetchone()[0]
+            for field, altered in (
+                ("response_sha256", "0" * 64),
+                ("received_utc", stamp(s.now)),
+                ("record.source_message_id", "OTHER"),
+            ):
+                with self.subTest(field=field):
+                    db.execute(
+                        "UPDATE nms_quarantine SET details=json_set(?,?,?)" + where,
+                        (original, "$.replacement_initials[0]." + field, altered, *key),
+                    )
+                    with self.assertRaisesRegex(RefreshError, "QUARANTINE_EVIDENCE_INVALID"):
+                        reviewed_quarantine(db, state, index.summary())
+            changed = json.loads(original)
+            changed["airport_associations"].remove("KJFK")
+            db.execute("UPDATE nms_quarantine SET details=?" + where, (json.dumps(changed), *key))
+            with self.assertRaisesRegex(CandidateError, "STORE_STATE_INVALID"):
+                index.projection()
+            with self.assertRaisesRegex(RefreshError, "QUARANTINE_EVIDENCE_INVALID"):
+                reviewed_quarantine(db, state, index.summary())
+            db.execute("UPDATE nms_quarantine SET details=?" + where, (original, *key))
 
     def test_replacement_archives_exact_pending_and_carries_quarantine_through_restart(self):
         s = self.s

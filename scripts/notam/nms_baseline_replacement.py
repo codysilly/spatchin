@@ -218,6 +218,35 @@ def save_control(db, control):
     )
 
 
+def _check_held_initials(db, expected):
+    """Bind prior held Initial Loads to both accepted evidence and their retained receipts."""
+    if not expected:
+        return
+    invalid = "QUARANTINE_EVIDENCE_INVALID"
+    for approval, accepted in db.execute(f"SELECT approval,accepted FROM {ARCHIVE_TABLE}"):
+        review = json.loads(accepted)
+        initial = review["evidence"]["initial"]
+        key = (initial["completed_utc"], initial["sha256"])
+        if key not in expected:
+            continue
+        saved_approval = review.pop("approval_sha256")
+        require(saved_approval == approval == digest(review), invalid)
+        receipt, info, _ = _capture(db, initial["attempt"], initial=True)
+        require(
+            info[1] == initial["receipt_sha256"]
+            and (receipt["capture_completed_utc"], receipt["sha256"]) == key,
+            invalid,
+        )
+        expected.remove(key)
+    require(not expected, invalid)
+
+
+def _initial_warning_airports(record):
+    # A conflicting location and linked AirportHeliport have no accepted
+    # association. Both literal C070 locations still need incomplete warnings.
+    return set(record["airport_associations"]).union(record["association_evidence"])
+
+
 def reviewed_quarantine(db, state, candidate):
     """Only rehydrate held identities. Check their original response and warning evidence."""
     entries = (
@@ -226,7 +255,7 @@ def reviewed_quarantine(db, state, candidate):
         else candidate.get("revision_quarantine", {}).items()
     )
     _, codes, _ = _registry_indexes(None)
-    held, observations = {}, []
+    held, observations, initials = {}, [], set()
     total = 0
     invalid = "QUARANTINE_EVIDENCE_INVALID"
     for identity, entry in entries:
@@ -248,8 +277,14 @@ def reviewed_quarantine(db, state, candidate):
             revisions.setdefault(instant(source["lastUpdated"]), set()).add(_feature_key(feature))
             observations.append((when, item))
         for evidence in entry.get("replacement_initials", []):
-            require(evidence["record"]["source_identity"] == identity, invalid)
-            airports.update(evidence["record"]["airport_associations"])
+            record = evidence["record"]
+            require(
+                record["format"] == "AIXM_5_1_INITIAL_LOAD"
+                and record["source_identity"] == record["source_message_id"] == identity,
+                invalid,
+            )
+            initials.add((evidence["received_utc"], evidence["response_sha256"]))
+            airports.update(_initial_warning_airports(record))
         require(
             entry["conflicting_revisions_utc"]
             and all(
@@ -261,6 +296,7 @@ def reviewed_quarantine(db, state, candidate):
         )
         held[identity] = entry
     require(len(held) == len(candidate.get("revision_quarantine", ())), invalid)
+    _check_held_initials(db, initials)
     # The resolver caches one decoded response. Group checks by retrieval time.
     resolve = delta_provenance(db, b"", None)
     for _, item in sorted(observations, key=lambda pair: pair[0]):
@@ -296,7 +332,7 @@ def hold_initial(entry, current, initial):
         }
     )
     entry["airport_associations"] = sorted(
-        set(entry["airport_associations"]) | set(current["airport_associations"])
+        set(entry["airport_associations"]) | _initial_warning_airports(current)
     )
 
 

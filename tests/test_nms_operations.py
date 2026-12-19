@@ -762,6 +762,12 @@ class OperationsTests(unittest.TestCase):
         s.delivery.fail_push = False
         with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
             s.cycle(policy, transport)
+        with s.store.connect() as db, s.store.transaction(db):
+            db.execute("UPDATE responses SET body=? WHERE attempt=?", (body[:-1] + b"!", attempt))
+        with self.assertRaisesRegex(PublicationError, "APPROVAL_MISMATCH"):
+            s.operations.recover_publication(policy["approval_sha256"])
+        with s.store.connect() as db, s.store.transaction(db):
+            db.execute("UPDATE responses SET body=? WHERE attempt=?", (body, attempt))
         s.now = instant(review["lookback_expires_utc"])
         with self.assertRaisesRegex(PublicationError, "PENDING_PUBLICATION_EXPIRED"):
             s.operations.recover_publication(policy["approval_sha256"])

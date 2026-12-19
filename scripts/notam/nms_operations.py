@@ -552,13 +552,18 @@ class Operations:
         return policy
 
     def accepted_stage(self, db, state, ops):
-        """Verify the exact outbox of a normal accepted cycle, excluding manual recoveries."""
+        """Verify an expired ordinary outbox for archival, including legacy receipts."""
+        return self._accepted_delta(db, state, ops, staged=True, archive=True)
+
+    def _accepted_delta(self, db, state, ops, *, staged, archive=False):
         pending = ops["pending"]
         mismatch = "RECOVERY_PUBLICATION_MISMATCH"
+        required = {"kind", "prior_watermark", "approval", "policy"}
+        if staged:
+            required.add("manifest")
         enforce(
             isinstance(pending, dict)
-            and pending.keys() - {"first_delivery_failure"}
-            == {"kind", "prior_watermark", "approval", "policy", "manifest"}
+            and pending.keys() - ({"first_delivery_failure"} if staged else set()) == required
             and pending["kind"] == "recurring"
             and state["recovery"] is None
             and state.get("production_active_attempt") is None
@@ -607,17 +612,17 @@ class Operations:
             and instant(state["watermark"]) > instant(pending["prior_watermark"]),
             mismatch,
         )
-        # Older receipts predate the opt-in delivery policy. They can be reviewed
-        # for archival but cannot authorize an automatic delivery-only tick.
-        if policy.get("resume_staged_publication") or "response_sha256" in receipt:
+        # Only the supervised archive can accept a pre-checksum receipt.
+        if not archive or policy.get("resume_staged_publication") or "response_sha256" in receipt:
             checksum = hashlib.sha256()
             with db.blobopen("responses", "body", rowid, readonly=True) as response:
                 while chunk := response.read(1024 * 1024):
                     checksum.update(chunk)
             enforce(checksum.hexdigest() == receipt.get("response_sha256"), mismatch)
         _, manifest, body = self._project(candidate, policy["freshness_hours"])
-        enforce(pending["manifest"] == manifest, mismatch)
-        self._verify_stage(body)
+        if staged:
+            enforce(pending["manifest"] == manifest, mismatch)
+            self._verify_stage(body)
         return body, manifest
 
     def _verify_stage(self, body):
@@ -905,8 +910,14 @@ class Operations:
         enforce(saved is None or saved == manifest, "PENDING_PUBLICATION_CHANGED")
         if not staged:
             pending["manifest"] = manifest
-            self._save(ops)
+            # A recurring cycle is already pending before acquisition. Persist
+            # its manifest only after the exact stage is durable. A restart
+            # before that point can finish staging under manual approval.
+            if pending["kind"] == "initial":
+                self._save(ops)
             self._stage(body, manifest)
+            if pending["kind"] == "recurring":
+                self._save(ops)
         previous = ops["verified"] or LEGACY
 
         def before_push():
@@ -1049,20 +1060,7 @@ class Operations:
             and "manifest" in pending,
             "RECOVERY_REQUIRED",
         )
-        with self.store.review_connect(snapshot=True) as db:
-            state = self.store.load(db)
-            try:
-                enforce(replacement_control(db) is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
-                enforce(state["active"] is None, "RECOVERY_REQUIRED")
-                body, manifest = self.accepted_stage(db, state, ops)
-            except (CandidateError, PublicationError) as error:
-                failure = error
-            else:
-                failure = None
-        if failure is not None:
-            raise failure
-        self._check_delivery_time(manifest, policy)
-        return self._deliver(ops, pending, body, manifest, staged=True)
+        return self._resume_recurring(ops, policy["approval_sha256"])
 
     def recurring(self, policy, approval, *, attest, credentials, transport):
         approved(approval, policy["approval_sha256"])
@@ -1124,72 +1122,90 @@ class Operations:
                 preserve_non_c070_conflicts=policy.get("preserve_non_c070_conflicts") is True,
                 isolate_revision_conflicts=policy.get("isolate_revision_conflicts") is True,
             )
-            return self._resume_recurring(ops)
+            return self._resume_recurring(ops, approval)
 
-    def _resume_recurring(self, ops):
+    def _resume_recurring(self, ops, approval, *, manual=False):
         pending = ops["pending"]
         enforce(
             pending is not None and pending["kind"] == "recurring",
             "NO_PENDING_RECURRING_PUBLICATION",
         )
         policy = pending["policy"]
+        staged = "manifest" in pending
+        recovery_deadline = None
         with self.store.review_connect(snapshot=True) as db:
             state = self.store.load(db)
             try:
-                binding, _, body = self._project_publication(state, policy["freshness_hours"], db)
+                enforce(replacement_control(db) is None, "BASELINE_REPLACEMENT_IN_PROGRESS")
+                enforce(state["active"] is None and state["recovery"] is None, "RECOVERY_REQUIRED")
+                receipt = state.get("retained_delta_recovery")
+                if receipt and receipt["watermark"] == state["watermark"]:
+                    enforce(manual, "RECOVERY_PUBLICATION_MISMATCH")
+                    body, manifest, recovery_deadline = self._retained_delivery(
+                        db, state, ops, receipt, approval
+                    )
+                else:
+                    approved(approval, pending["approval"])
+                    enforce(
+                        instant(state["watermark"]) > instant(pending["prior_watermark"]),
+                        "DELTA_NOT_ACCEPTED",
+                    )
+                    body, manifest = self._accepted_delta(db, state, ops, staged=staged)
             except (CandidateError, PublicationError, RefreshError) as error:
                 failure = error
             else:
                 failure = None
         if failure is not None:
             raise failure
+        # An unattended retry requires freshness even for verification. A
+        # supervised restart may confirm bytes already delivered before a
+        # crash. Every actual push checks the deadline in _deliver.
+        if staged and not manual:
+            self._check_delivery_time(manifest, policy)
+        return self._deliver(
+            ops, pending, body, manifest, staged=staged, recovery_deadline=recovery_deadline
+        )
+
+    def _retained_delivery(self, db, state, ops, receipt, approval):
+        pending = ops["pending"]
+        if receipt.get("isolate_revision_conflicts"):
+            approved(approval, receipt["publication_approval_sha256"])
+        else:
+            approved(approval, pending["approval"])
+        # Recheck the original accounted failure and response from this same
+        # read transaction. The accepted receipt takes the read-only branch.
+        self._retained_delta(
+            db, state, receipt["attempt"], receipt["response_sha256"], pending["prior_watermark"]
+        )
+        binding, _, body = self._project_publication(
+            state, pending["policy"]["freshness_hours"], db
+        )
         enforce(
             instant(binding["watermark"]) > instant(pending["prior_watermark"]),
             "DELTA_NOT_ACCEPTED",
         )
-        receipt = state.get("retained_delta_recovery")
-        recovery_deadline = None
-        if receipt and receipt["watermark"] == binding["watermark"]:
-            original_pending = {
-                key: value
-                for key, value in pending.items()
-                if key not in ("manifest", "first_delivery_failure")
-            }
-            enforce(
-                receipt.get("recurring_publication", {}).get("publication_state_sha256")
-                == digest({**ops, "pending": original_pending})
-                and receipt["manifest"] == binding["manifest"]
-                and instant(receipt["lookback_expires_utc"])
-                == instant(binding["watermark"]) + LOOKBACK,
-                "RECOVERY_PUBLICATION_MISMATCH",
-            )
-            # A separately reviewed retained response uses its cursor deadline.
-            # Its original retrieval time and public stale warning never change.
-            recovery_deadline = instant(receipt["lookback_expires_utc"])
-        return self._deliver(
-            ops, pending, body, binding["manifest"], recovery_deadline=recovery_deadline
+        original_pending = {
+            key: value
+            for key, value in pending.items()
+            if key not in ("manifest", "first_delivery_failure")
+        }
+        enforce(
+            receipt.get("recurring_publication", {}).get("publication_state_sha256")
+            == digest({**ops, "pending": original_pending})
+            and receipt["manifest"] == binding["manifest"]
+            and instant(receipt["lookback_expires_utc"])
+            == instant(binding["watermark"]) + LOOKBACK,
+            "RECOVERY_PUBLICATION_MISMATCH",
         )
+        if "manifest" in pending:
+            self._verify_stage(body)
+        # A separately reviewed retained response uses its cursor deadline.
+        # Its original retrieval time and public stale warning never change.
+        return body, binding["manifest"], instant(receipt["lookback_expires_utc"])
 
     def recover_publication(self, approval):
         with self.lock():
-            self._require_no_replacement()
-            ops = self.state()
-            pending = ops["pending"]
-            enforce(
-                pending is not None and pending["kind"] == "recurring",
-                "NO_PENDING_RECURRING_PUBLICATION",
-            )
-            state, _ = self._ledger()
-            receipt = state.get("retained_delta_recovery")
-            if (
-                receipt
-                and receipt["watermark"] == state["watermark"]
-                and receipt.get("isolate_revision_conflicts")
-            ):
-                approved(approval, receipt["publication_approval_sha256"])
-            else:
-                approved(approval, pending["approval"])
-            return self._resume_recurring(ops)
+            return self._resume_recurring(self.state(), approval, manual=True)
 
     def _reset_binding(self, state, rows, ops, db=None):
         pending, active = ops["pending"], state["active"]

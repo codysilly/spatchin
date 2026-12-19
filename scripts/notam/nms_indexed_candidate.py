@@ -461,6 +461,10 @@ class IndexedCandidate:
                SELECT identity, airport.value FROM nms_quarantine, json_each(details,'$.replacement_initials') initial,
                     json_each(initial.value,'$.record.airport_associations') airport
                WHERE generation=?1
+               UNION
+               SELECT identity, airport.key FROM nms_quarantine, json_each(details,'$.replacement_initials') initial,
+                    json_each(initial.value,'$.record.association_evidence') airport
+               WHERE generation=?1
                EXCEPT
                SELECT identity, airport.value FROM nms_quarantine, json_each(details,'$.airport_associations') airport
                WHERE generation=?1 LIMIT 1""",

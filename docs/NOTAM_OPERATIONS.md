@@ -6,7 +6,10 @@
 
 ```powershell
 $Python = (Get-Command python.exe -ErrorAction Stop).Source
-$Ledger = 'G:\Spatchin-private-notam-production-ledger'
+$Ledger = Read-Host 'Exact ledger directory from the protected installation record'
+if ($Ledger -notmatch '^G:\\' -or !(Test-Path -LiteralPath $Ledger -PathType Container)) {
+    throw 'Expected the existing authoritative ledger on the designated volume'
+}
 $Nms = @('-E', '-s', '-B', 'scripts/notam/nms_operations.py', '--store', $Ledger, '--account', 'FAA_NMS_PRODUCTION')
 $Task = 'Spatchin-NMS-Production'
 
@@ -16,7 +19,7 @@ git rev-parse HEAD
 Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue | Select-Object TaskName, State
 ```
 
-The designated Windows collector uses the existing protected G: ledger above. Verify its canonical path, owner, DACL, account and history-import marker against the protected installation record. Stop on any discrepancy. Never initialize an empty ledger, switch to the former LocalAppData default, or use a diagnostic copy for a live operation.
+The designated Windows collector uses the existing protected G: ledger. Before running the commands, verify its canonical path, owner, DACL, account and history-import marker against the protected installation record. A matching drive letter alone is insufficient. Stop on any discrepancy. Never initialize an empty ledger, switch to the former LocalAppData default, or use a diagnostic copy for a live operation.
 
 Compare the installed commit against the reviewed release. Review the clock, latest accounted attempt, three-minute interval, active reservation, recovery state, watermark and other clients. Confirm directly that all other clients using this logical account remain paused and account for any activity outside this ledger. Report any unknown accounting to the owner. Keep credentials out of the outputs. The preflight does not check credential presence.
 
@@ -308,7 +311,7 @@ Git delivery uses at most three ordinary push attempts per invocation. A failed 
 
 ### Optional private revision-conflict preservation
 
-The default standing policy keeps manual conflict recovery. To request automatic private preservation, add `--preserve-non-c070-conflicts` to both `review-standing` and `task-config`. The generated cycle arguments contain the same flag. The flag changes the standing approval digest; obtain owner approval for that digest and the pinned release before installation or activation. Do not change the running task during development.
+The default standing policy keeps manual conflict recovery. The legacy `--preserve-non-c070-conflicts` and `--isolate-revision-conflicts` options are mutually exclusive. Only for a separately approved legacy policy, replace the isolation flag in `$Policy` with the preservation flag for both `review-standing` and `task-config`. Obtain owner approval for that digest and the pinned release before installation or activation. Keep isolation enabled when carrying open quarantine. Do not change the running task during development.
 
 In an approved cycle, different GeoJSON features with equal source identity and revision time can be retained privately if all variants have explicit location evidence, no C070 association and an unresolved (not invalid or conflicting) association status. A new conflict for a catalog identity, a C070 association for that identity in the same response, or a cross-format conflict still stops reconciliation. Exact replays of an already preserved off-catalog conflict can be ignored if a newer accepted catalog revision exists; a new variant cannot use that exception. Original features remain in the private candidate and response ledger; the private unresolved index is not an authoritative variant. Multiple pairs can be preserved in one response. Previously preserved variants are recognized without creating duplicate pairs, including legacy digest-bound recovery entries. New private pairs contain both originals. The delta audit counts new pairs only. No conflict originals enter the public catalog or reader snapshot.
 
@@ -327,7 +330,7 @@ $Existing = @(Get-ScheduledTask -TaskName $Task -ErrorAction Stop)
 if ($Existing.Count -ne 1 -or $Existing[0].State -ne 'Disabled') { throw 'Expected one disabled task' }
 ```
 
-Use the existing protected launcher and bootstrap under `G:\Spatchin-private-notam-SPA176-20261211.install-proposal` on the designated host. Verify the installation record, hashes, ACLs, original Windows principal, logon method, executable, action and working directory privately. Under the specific installation approval, update the existing disabled registration through the protected launcher procedure. Compare its effective collector arguments with `$Config`, including the explicit G: store, account, release, initial anchor, standing digest and flags. Preserve protected credential inheritance and noninteractive Git authentication. Never register a second task or replace the protected launcher with a direct Python task action. Stop if these controls cannot be verified.
+Use the existing protected launcher and bootstrap at the paths recorded in the designated host's protected installation record. Verify their hashes, ACLs, original Windows principal, logon method, executable, action and working directory privately. Under the specific installation approval, update the existing disabled registration through the protected launcher procedure. Compare its effective collector arguments with `$Config`, including the explicit G: store, account, release, initial anchor, standing digest and flags. Preserve protected credential inheritance and noninteractive Git authentication. Never register a second task or replace the protected launcher with a direct Python task action. Stop if these controls cannot be verified.
 
 Confirm one disabled registration, a 15-minute trigger, one elapsed hour between eligible acquisitions, two-hour freshness and no concurrent instances. Keep it disabled until separate activation approval. Recheck status, exclusive ownership, headroom, continuity, accounting, published bytes and the absence of pending work before enabling. Observe the first naturally eligible cycle through verified delivery.
 
@@ -344,6 +347,8 @@ Disable prevents new starts. Let a running task settle and inspect its status. U
 
 - **Initial publication pending**. Re-run `& $Python @Nms publish-initial --approve $ApprovedPublication` with the original digest. A moved branch is fetched again. Identical repository bytes skip the push and proceed to deployment verification.
 - **Recurring publication pending after acceptance**. Inspect `status`, including `publication.pending.first_delivery_failure` when present. Its fixed code and UTC time record the first observed delivery failure. Absence of a code can mean interruption before persistence. Compare the pending manifest, stage, original standing approval, accepted cursor, account history, Git source and Pages. If fresh and separately authorized, use `& $Python @Nms recover-publication --approve $ApprovedStanding` for the existing cycle or the already approved delivery-only policy in section 7. Apply the separate approval requirements for a retained-delta recovery. These paths make zero FAA requests. If a deployment is pending, check its status before any separately authorized workflow action. Keep the last verified digest. Never push a stale candidate to clear the pending record. After lookback expires use the supervised replacement path below.
+  - Manual recovery rechecks the accepted receipt, policy, request accounting and retained response checksum. Legacy receipts without a checksum qualify only for supervised archival after expiry. A restart before the manifest was recorded can finish staging under manual approval. Once a manifest exists, a missing or changed stage is a stop. Preserve the evidence for review. An automatic retry always requires an intact stage and fresh bytes.
+  - After a lost acknowledgement, separately authorized manual recovery can verify an exact candidate already present in Git and on Pages without pushing again. Verification does not refresh its retrieval time. If the bytes are absent from Git, every push still requires an unexpired delivery window.
 - **Interrupted acquisition or failed cycle without an accepted delta**. Disable the task, confirm no collector runs, and use the commands below after separate approval of the recovery digest and external account attestation. The interrupted attempt remains accounted. A clock rollback, conflicting provider revision, or other unresolved ledger evidence is a hold for owner review.
 
 ```powershell
@@ -386,7 +391,7 @@ Monitor `capacity.public_snapshot_bytes`, `public_snapshot_remaining_bytes` and 
 Use a pinned release on the owner-approved host. Set the variables using section 1 and keep the approvals with the protected operation record. Review these two independent options for an expired **accepted** pending publication with open quarantine. Supply each applicable, separately authorized option before the subcommand throughout the replacement.
 
 - `--archive-expired-pending` requires an accepted normal recurring delta, an expired cursor **and** expired freshness window, the original bound policy and approval, matching request and response times, and exact agreement between projection, manifest and private staging. Older receipts may predate retained-response checksums. Verify the retained evidence privately. An unaccepted cycle, manual recovery, absent or changed stage, ledger hold, active reservation or unexpected Git/Pages predecessor blocks this path. Preserve the original pending stage. Never deliver it as part of replacement.
-- `--isolate-revision-conflicts` is required to carry an open quarantine. Compare `prior_quarantine` counts, digest and affected airports to the protected evidence. Each held GeoJSON original must match a retained response. A missing identity, later revision or matching Initial Load record leaves the identity withheld. Review new conflicts and warning airports after reconciliation. This option grants no disposition authority.
+- `--isolate-revision-conflicts` is required to carry an open quarantine. Compare `prior_quarantine` counts, digest and affected airports to the protected evidence. Each held GeoJSON original must match a retained response. A missing identity, later revision or matching Initial Load record leaves the identity withheld. Verify the retained receipt and accepted capture digest for prior held Initial Loads. When an Initial Load location and linked airport disagree, both literal C070 airports must carry incomplete warnings. Review new conflicts and warning airports after reconciliation. This option grants no disposition authority.
 
 ```powershell
 $Release = Read-Host 'Reviewed clean release commit SHA'
