@@ -284,6 +284,39 @@ class ContinuityTests(unittest.TestCase):
         self.assertEqual(s.delivery.pushes, 1)
         self.assertEqual(s.operations.state(), self.pending)
 
+    def test_publication_rejects_relink_to_valid_older_revision_of_same_identity(self):
+        s = self.s
+        s.now += timedelta(hours=25)
+        self.capture("initial")
+        for phase, updated in (
+            ("overlap", "2026-11-16T12:54:00Z"),
+            ("catch-up", "2026-11-16T13:04:00Z"),
+        ):
+            s.now += timedelta(minutes=3)
+            self.provider.delta = encode(
+                envelope([feature("SAME-ID", "KORD", text=f"SYNTHETIC {phase}", updated=updated)])
+            )
+            self.capture(phase)
+        review = self.replacement.review_acceptance()
+        self.replacement.accept(review["reviewed_utc"], review["approval_sha256"], attest=True)
+        self.replacement.review_publication(2)
+        with s.store.connect() as db, s.store.transaction(db):
+            index = IndexedCandidate(db, s.store.load(db))
+            key = (index.generation, "SAME-ID")
+            old = db.execute(
+                "SELECT digest FROM nms_history WHERE generation=? AND identity=? AND kind='version'",
+                key,
+            ).fetchone()
+            self.assertIsNotNone(old)
+            db.execute(
+                "UPDATE nms_catalog SET current=? WHERE generation=? AND identity=?", (*old, *key)
+            )
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+        with self.assertRaisesRegex(RefreshError, "LEDGER_CHANGED"):
+            self.replacement.review_publication(2)
+        self.assertEqual(s.operations.state(), self.pending)
+        self.assertEqual(s.delivery.pushes, 1)
+
     def test_replacement_archives_exact_pending_and_carries_quarantine_through_restart(self):
         s = self.s
         before = s.operations.status()

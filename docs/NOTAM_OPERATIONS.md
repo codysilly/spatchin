@@ -84,7 +84,7 @@ if ($LASTEXITCODE -ne 0 -or $Delivered.status -ne 'PUBLIC_DIGEST_VERIFIED' -or
 & $Python @Nms status
 ```
 
-Both recovery commands make zero FAA requests. A publication retry uses the same approved bytes and original pending cycle. Obtain a fresh standing approval for the new pinned release before updating the existing disabled launcher. Confirm its original principal, protected credential handling, schedule and two-hour freshness before separately authorized activation.
+Both recovery commands make zero FAA requests. A separately approved retained-response recovery binds the exact bytes and original pending cycle. A manual delivery of that recovery must still be inside the reviewed cursor lookback window at every push. The original retrieval time and stale warning remain in force, even when the two-hour display threshold has passed. Automatic delivery-only ticks cannot publish a retained-response recovery. Obtain a fresh standing approval for the new pinned release before updating the existing disabled launcher. Confirm its original principal, protected credential handling, schedule and two-hour freshness before separately authorized activation.
 
 ### Recover a recurring private candidate size failure
 
@@ -304,7 +304,7 @@ The default remains a stop on pending publication. To review a delivery-only tic
 
 On a pending tick the operator checks the original approval, active reservation, holds, replacement control, accepted delta receipt, accounting times, retained response checksum, watermark, projected manifest and exact private stage. A normal accepted recurring cycle with the same opted-in policy can deliver those bytes while fresh. A manual retained-delta recovery or an interrupted acquisition still needs its own review. A successful delivery-only tick ends without requesting a delta. The next scheduled tick observes the existing cadence.
 
-Git delivery uses at most three ordinary push attempts per invocation. A failed push causes a refetch. An unchanged head stops the attempt. A forward change with the exact predecessor still present in Git and on Pages permits a rebuild of only `data/notams.json`. Every recurring push rechecks the pending record, stage and freshness. A matching candidate already in Git requires verification only. After Pages returns the exact candidate, the operator fetches Git again, checks the bytes and requires a proven forward history for a changed head. A changed snapshot, unknown ancestry or unverified deployment leaves the pending evidence in place.
+Git delivery uses at most three ordinary push attempts per invocation. A failed push causes a refetch. An unchanged head stops the attempt. A forward change with the exact predecessor still present in Git and on Pages permits a rebuild of only `data/notams.json`. Each recurring push rechecks the pending record, stage and applicable deadline. Ordinary recurring snapshots must still be fresh. Section 3 describes the separate retained-response approval. A matching candidate already in Git requires verification only. After Pages returns the exact candidate, the operator fetches Git again, checks the bytes and requires a proven forward history for a changed head. A changed snapshot, unknown ancestry or unverified deployment leaves the pending evidence in place.
 
 ### Optional private revision-conflict preservation
 

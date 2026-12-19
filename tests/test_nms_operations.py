@@ -738,6 +738,37 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(delivered["sha256"], review["manifest"]["sha256"])
         self.assertEqual(len(transport.requests), 2)
 
+    def test_retained_recovery_cannot_auto_resume_or_push_at_its_cursor_deadline(self):
+        s = self.scenario
+        previous = s.first_publish()
+        policy = s.operations.standing(
+            1, 2, RELEASE, preserve_non_c070_conflicts=True, resume_staged_publication=True
+        )
+        s.now += timedelta(hours=1)
+        transport = s.transport(notice("SYNTHETIC-RECOVERY"))
+        with patch("nms_engine.reconcile_delta", side_effect=RefreshError("CONFLICT")):
+            with self.assertRaisesRegex(RefreshError, "^CONFLICT$"):
+                s.cycle(policy, transport)
+        with s.store.review_connect() as db:
+            attempt, body = db.execute(
+                "SELECT attempt,body FROM responses ORDER BY at DESC"
+            ).fetchone()
+        args = (attempt, sha256(body), s.operations.status()["watermark"], None)
+        review = s.operations.review_retained_delta(*args)
+        s.operations.recover_retained_delta(*args, review["approval_sha256"])
+        s.delivery.fail_push = True
+        with self.assertRaisesRegex(PublicationError, "GIT_DELIVERY_FAILED"):
+            s.operations.recover_publication(policy["approval_sha256"])
+        s.delivery.fail_push = False
+        with self.assertRaisesRegex(PublicationError, "RECOVERY_PUBLICATION_MISMATCH"):
+            s.cycle(policy, transport)
+        s.now = instant(review["lookback_expires_utc"])
+        with self.assertRaisesRegex(PublicationError, "PENDING_PUBLICATION_EXPIRED"):
+            s.operations.recover_publication(policy["approval_sha256"])
+        self.assertEqual(s.delivery.push_attempts, 2)
+        self.assertEqual(s.operations.state()["verified"]["sha256"], previous["sha256"])
+        self.assertEqual(len(transport.requests), 2)
+
     def test_candidate_diagnostics_reach_launcher_ledger_and_pending_operation(self):
         detail = "SYNTHETIC PRIVATE TEXT /private/path synthetic-secret"
 

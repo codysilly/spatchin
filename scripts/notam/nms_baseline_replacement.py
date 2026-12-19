@@ -1147,7 +1147,13 @@ class Replacement:
         candidate = accepted_candidate(state, db, view="publication")
         if is_indexed(state):
             generation = digest([control["acceptance"], receipt["candidate_sha256"]])
-            matching = state["production_candidate_b64"].split(":")[1] == generation
+            # A valid older revision for the same identity still passes the
+            # record checksum and generation checks. Bind the actual projection
+            # to acceptance before applying the separately approved freshness.
+            matching = (
+                state["production_candidate_b64"].split(":")[1] == generation
+                and self.ops._project(candidate, None)[1] == receipt["manifest_without_freshness"]
+            )
         else:
             matching = digest(candidate) == receipt["candidate_sha256"]
         require(

@@ -895,12 +895,12 @@ class Operations:
         approved(expected_sha, binding["manifest"]["sha256"])
         serve_review(body)
 
-    def _require_fresh(self, manifest, policy):
+    def _check_delivery_time(self, manifest, policy, *, recovery_deadline=None):
         retrieved = instant(manifest["retrieved_utc"])
-        deadline = retrieved + timedelta(hours=policy["freshness_hours"])
+        deadline = recovery_deadline or retrieved + timedelta(hours=policy["freshness_hours"])
         enforce(retrieved <= self.clock() < deadline, "PENDING_PUBLICATION_EXPIRED")
 
-    def _deliver(self, ops, pending, body, manifest, *, staged=False):
+    def _deliver(self, ops, pending, body, manifest, *, staged=False, recovery_deadline=None):
         saved = pending.get("manifest")
         enforce(saved is None or saved == manifest, "PENDING_PUBLICATION_CHANGED")
         if not staged:
@@ -912,7 +912,9 @@ class Operations:
         def before_push():
             enforce(self.state() == ops, "RECOVERY_PUBLICATION_MISMATCH")
             self._verify_stage(body)
-            self._require_fresh(manifest, pending["policy"])
+            self._check_delivery_time(
+                manifest, pending["policy"], recovery_deadline=recovery_deadline
+            )
 
         recurring = pending["kind"] == "recurring"
         options = {"before_push": before_push} if recurring else {}
@@ -1059,7 +1061,7 @@ class Operations:
                 failure = None
         if failure is not None:
             raise failure
-        self._require_fresh(manifest, policy)
+        self._check_delivery_time(manifest, policy)
         return self._deliver(ops, pending, body, manifest, staged=True)
 
     def recurring(self, policy, approval, *, attest, credentials, transport):
@@ -1146,6 +1148,7 @@ class Operations:
             "DELTA_NOT_ACCEPTED",
         )
         receipt = state.get("retained_delta_recovery")
+        recovery_deadline = None
         if receipt and receipt["watermark"] == binding["watermark"]:
             original_pending = {
                 key: value
@@ -1155,10 +1158,17 @@ class Operations:
             enforce(
                 receipt.get("recurring_publication", {}).get("publication_state_sha256")
                 == digest({**ops, "pending": original_pending})
-                and receipt["manifest"] == binding["manifest"],
+                and receipt["manifest"] == binding["manifest"]
+                and instant(receipt["lookback_expires_utc"])
+                == instant(binding["watermark"]) + LOOKBACK,
                 "RECOVERY_PUBLICATION_MISMATCH",
             )
-        return self._deliver(ops, pending, body, binding["manifest"])
+            # A separately reviewed retained response uses its cursor deadline.
+            # Its original retrieval time and public stale warning never change.
+            recovery_deadline = instant(receipt["lookback_expires_utc"])
+        return self._deliver(
+            ops, pending, body, binding["manifest"], recovery_deadline=recovery_deadline
+        )
 
     def recover_publication(self, approval):
         with self.lock():
