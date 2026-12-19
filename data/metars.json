@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-19T22:10:56.177251Z",
+  "updated_utc": "2026-12-19T22:20:50.491038Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1236,24 +1236,30 @@
     },
     {
       "icaoId": "KFLL",
-      "receiptTime": "2026-12-19T21:56:54.357Z",
-      "obsTime": 1797717180,
+      "receiptTime": "2026-12-19T22:12:05.926Z",
+      "obsTime": 1797717240,
       "reportTime": "2026-12-19T22:00:00.000Z",
-      "temp": 18.9,
-      "dewp": 10.6,
+      "temp": 19,
+      "dewp": 11,
       "wdir": 320,
-      "wspd": 11,
+      "wspd": 8,
       "wgst": 18,
       "visib": "10+",
-      "qcField": 174,
+      "altim": 1014.3,
+      "qcField": 1,
       "metarType": "METAR",
-      "rawOb": "METAR KFLL 192153Z AUTO 32011G18KT 10SM CLR 19/11 RMK AO2 SLPNO T01890106 PWINO TSNO $",
+      "rawOb": "METAR KFLL 192154Z COR 32008G18KT 10SM FEW030 19/11 A2995",
       "lat": 26.0787,
       "lon": -80.1622,
       "elev": 1,
       "name": "Ft Lauderdale-Hollywood Intl, FL, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "FEW",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 3000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -2650,21 +2656,20 @@
     },
     {
       "icaoId": "KPDX",
-      "receiptTime": "2026-12-19T21:56:51.181Z",
-      "obsTime": 1797717180,
-      "reportTime": "2026-12-19T22:00:00.000Z",
+      "receiptTime": "2026-12-19T22:14:05.917Z",
+      "obsTime": 1797718260,
+      "reportTime": "2026-12-19T22:11:00.000Z",
       "temp": 6.1,
       "dewp": 3.9,
       "wdir": 0,
       "wspd": 0,
       "visib": "10+",
-      "altim": 1015.3,
-      "slp": 1015,
+      "altim": 1015.7,
       "qcField": 12,
       "wxString": "-RA",
-      "precip": 0.03,
-      "metarType": "METAR",
-      "rawOb": "METAR KPDX 192153Z 00000KT 10SM -RA BKN041 OVC048 06/04 A2998 RMK AO2 SLP150 P0003 T00610039 $",
+      "precip": 0.02,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KPDX 192211Z 00000KT 10SM -RA BKN020 OVC039 06/04 A2999 RMK AO2 P0002 T00610039 $",
       "lat": 45.5958,
       "lon": -122.6092,
       "elev": 7,
@@ -2673,14 +2678,14 @@
       "clouds": [
         {
           "cover": "BKN",
-          "base": 4100
+          "base": 2000
         },
         {
           "cover": "OVC",
-          "base": 4800
+          "base": 3900
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KPHL",
