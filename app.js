@@ -953,8 +953,9 @@ async function loadForecastModules(){
 }
 function setupCardColumns(){
  const select=document.getElementById('card-column-count');
- if(!select)return;
  const cards=document.getElementById('cards'),key='spatchin-card-columns';
+ // Optional control: preview and data-only mounts need not provide this DOM.
+ if(select?.tagName!=='SELECT'||!cards?.dataset)return;
  const normalize=value=>['auto','1','2','3','4'].includes(value)?value:'auto';
  const apply=value=>{
   airportMasonry?.reset();
