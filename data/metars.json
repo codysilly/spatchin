@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-19T14:20:54.373122Z",
+  "updated_utc": "2026-12-19T14:30:55.103533Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -491,18 +491,20 @@
     },
     {
       "icaoId": "KBTV",
-      "receiptTime": "2026-12-19T14:16:05.008Z",
-      "obsTime": 1797689580,
-      "reportTime": "2026-12-19T14:13:00.000Z",
+      "receiptTime": "2026-12-19T14:24:06.960Z",
+      "obsTime": 1797690060,
+      "reportTime": "2026-12-19T14:21:00.000Z",
       "temp": -2.2,
       "dewp": -6.7,
       "wdir": 10,
       "wspd": 8,
-      "visib": "10+",
+      "visib": 9,
       "altim": 1017,
       "qcField": 4,
+      "wxString": "-SN",
+      "precip": 0.005,
       "metarType": "SPECI",
-      "rawOb": "SPECI KBTV 191413Z 01008KT 10SM SCT022 SCT026 OVC037 M02/M07 A3003 RMK AO2 T10221067",
+      "rawOb": "SPECI KBTV 191421Z 01008KT 9SM -SN BKN021 BKN028 OVC037 M02/M07 A3003 RMK AO2 SNB15 P0000 T10221067",
       "lat": 44.4682,
       "lon": -73.1499,
       "elev": 101,
@@ -510,19 +512,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 2200
+          "cover": "BKN",
+          "base": 2100
         },
         {
-          "cover": "SCT",
-          "base": 2600
+          "cover": "BKN",
+          "base": 2800
         },
         {
           "cover": "OVC",
           "base": 3700
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KBUF",
@@ -3578,38 +3580,37 @@
     },
     {
       "icaoId": "KSYR",
-      "receiptTime": "2026-12-19T13:58:48.276Z",
-      "obsTime": 1797688440,
-      "reportTime": "2026-12-19T14:00:00.000Z",
+      "receiptTime": "2026-12-19T14:26:22.757Z",
+      "obsTime": 1797690120,
+      "reportTime": "2026-12-19T14:22:00.000Z",
       "temp": -1.7,
-      "dewp": -3.3,
-      "wdir": 250,
-      "wspd": 9,
-      "visib": 4,
-      "altim": 1018.4,
-      "slp": 1018.4,
+      "dewp": -3.9,
+      "wdir": 240,
+      "wspd": 8,
+      "visib": 7,
+      "altim": 1018.7,
       "qcField": 12,
-      "wxString": "-SN BR",
+      "wxString": "-SN",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KSYR 191354Z 25009KT 4SM -SN BR SCT017 BKN024 OVC042 M02/M03 A3007 RMK AO2 SLP184 P0000 T10171033 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSYR 191422Z 24008KT 7SM -SN FEW010 BKN030 BKN060 M02/M04 A3008 RMK AO2 P0000 T10171039 $",
       "lat": 43.1111,
       "lon": -76.1038,
       "elev": 125,
       "name": "Syracuse/Hancock Intl, NY, US",
-      "cover": "OVC",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 1700
+          "cover": "FEW",
+          "base": 1000
         },
         {
           "cover": "BKN",
-          "base": 2400
+          "base": 3000
         },
         {
-          "cover": "OVC",
-          "base": 4200
+          "cover": "BKN",
+          "base": 6000
         }
       ],
       "fltCat": "MVFR"
