@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-20T00:20:53.885394Z",
+  "updated_utc": "2026-12-20T00:40:49.153449Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1168,35 +1168,34 @@
     },
     {
       "icaoId": "KDTW",
-      "receiptTime": "2026-12-19T23:56:27.894Z",
-      "obsTime": 1797724380,
-      "reportTime": "2026-12-20T00:00:00.000Z",
+      "receiptTime": "2026-12-20T00:38:35.001Z",
+      "obsTime": 1797726840,
+      "reportTime": "2026-12-20T00:34:00.000Z",
       "temp": 1.1,
-      "dewp": -3.9,
+      "dewp": -3.3,
       "wdir": 180,
-      "wspd": 12,
-      "visib": "10+",
-      "altim": 1012.6,
-      "slp": 1013.1,
+      "wspd": 13,
+      "wgst": 22,
+      "visib": 9,
+      "altim": 1011.3,
       "qcField": 4,
-      "presTend": -2.2,
-      "maxT": 1.7,
-      "minT": 0.6,
-      "metarType": "METAR",
-      "rawOb": "METAR KDTW 192353Z 18012KT 10SM BKN060 OVC150 01/M04 A2990 RMK AO2 SLP131 T00111039 10017 20006 58022",
+      "wxString": "-SN",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KDTW 200034Z 18013G22KT 9SM -SN BKN050 BKN130 01/M03 A2986 RMK AO2 SNB34 P0000 T00111033",
       "lat": 42.2311,
       "lon": -83.3312,
       "elev": 192,
       "name": "Detroit/Metro Wayne Cnty, MI, US",
-      "cover": "OVC",
+      "cover": "BKN",
       "clouds": [
         {
           "cover": "BKN",
-          "base": 6000
+          "base": 5000
         },
         {
-          "cover": "OVC",
-          "base": 15000
+          "cover": "BKN",
+          "base": 13000
         }
       ],
       "fltCat": "VFR"
@@ -1291,23 +1290,19 @@
     },
     {
       "icaoId": "KFAT",
-      "receiptTime": "2026-12-19T23:56:32.342Z",
-      "obsTime": 1797724380,
-      "reportTime": "2026-12-20T00:00:00.000Z",
-      "temp": 11.1,
-      "dewp": 7.8,
-      "wdir": 190,
+      "receiptTime": "2026-12-20T00:36:09.216Z",
+      "obsTime": 1797726780,
+      "reportTime": "2026-12-20T00:33:00.000Z",
+      "temp": 9.4,
+      "dewp": 7.2,
+      "wdir": 180,
       "wspd": 5,
-      "visib": 3,
+      "visib": 1.5,
       "altim": 1017.7,
-      "slp": 1017.5,
       "qcField": 12,
-      "wxString": "HZ",
-      "presTend": -1.6,
-      "maxT": 12.2,
-      "minT": 5.6,
-      "metarType": "METAR",
-      "rawOb": "METAR KFAT 192353Z 19005KT 3SM HZ FEW110 SCT200 BKN270 11/08 A3005 RMK AO2 SLP175 T01110078 10122 20056 56016 $",
+      "wxString": "BR",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KFAT 200033Z 18005KT 1 1/2SM BR FEW008 FEW130 SCT200 BKN270 09/07 A3005 RMK AO2 SFC VIS 2 T00940072 $",
       "lat": 36.78,
       "lon": -119.7202,
       "elev": 102,
@@ -1316,7 +1311,11 @@
       "clouds": [
         {
           "cover": "FEW",
-          "base": 11000
+          "base": 800
+        },
+        {
+          "cover": "FEW",
+          "base": 13000
         },
         {
           "cover": "SCT",
@@ -1327,7 +1326,7 @@
           "base": 27000
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KFLL",
