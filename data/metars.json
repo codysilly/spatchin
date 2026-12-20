@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-20T21:20:49.455149Z",
+  "updated_utc": "2026-12-20T21:30:53.502016Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -246,21 +246,20 @@
     },
     {
       "icaoId": "KBFI",
-      "receiptTime": "2026-12-20T20:56:30.164Z",
-      "obsTime": 1797799980,
-      "reportTime": "2026-12-20T21:00:00.000Z",
-      "temp": 2.2,
-      "dewp": 1.1,
-      "visib": 4,
-      "altim": 994.7,
-      "slp": 994.5,
+      "receiptTime": "2026-12-20T21:26:08.108Z",
+      "obsTime": 1797801780,
+      "reportTime": "2026-12-20T21:23:00.000Z",
+      "temp": 1.1,
+      "dewp": 0,
+      "wdir": "VRB",
+      "wspd": 4,
+      "visib": 2.5,
+      "altim": 993.3,
       "qcField": 4,
-      "wxString": "RA BR",
-      "presTend": -4.1,
-      "precip": 0.2,
-      "pcp3hr": 0.34,
-      "metarType": "METAR",
-      "rawOb": "METAR KBFI 202053Z 4SM RA BR OVC007 02/01 A2937 RMK AO2 SLP945 P0020 60034 T00220011 58041",
+      "wxString": "-SN BR",
+      "precip": 0.11,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBFI 202123Z VRB04KT 2 1/2SM -SN BR OVC007 01/00 A2933 RMK AO2 RAE13SNB13 P0011 T00110000",
       "lat": 47.5455,
       "lon": -122.3148,
       "elev": 7,
@@ -2612,7 +2611,7 @@
     },
     {
       "icaoId": "KOMA",
-      "receiptTime": "2026-12-20T20:56:19.829Z",
+      "receiptTime": "2026-12-20T21:22:08.721Z",
       "obsTime": 1797799920,
       "reportTime": "2026-12-20T21:00:00.000Z",
       "temp": 10.6,
@@ -2622,16 +2621,21 @@
       "visib": "10+",
       "altim": 1010.2,
       "slp": 1010.7,
-      "qcField": 4,
+      "qcField": 5,
       "presTend": 0.8,
       "metarType": "METAR",
-      "rawOb": "METAR KOMA 202052Z 01008KT 10SM CLR 11/M01 A2983 RMK AO2 SLP107 T01061006 51008",
+      "rawOb": "METAR KOMA 202052Z COR 01008KT 10SM BKN250 11/M01 A2983 RMK AO2 SLP107 T01061006 51008",
       "lat": 41.3119,
       "lon": -95.9018,
       "elev": 299,
       "name": "Omaha/Eppley Fld, NE, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "BKN",
+          "base": 25000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
