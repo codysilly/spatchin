@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-20T01:10:54.373382Z",
+  "updated_utc": "2026-12-20T01:20:53.189508Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -221,21 +221,20 @@
     },
     {
       "icaoId": "KBFI",
-      "receiptTime": "2026-12-20T00:56:33.798Z",
-      "obsTime": 1797727980,
-      "reportTime": "2026-12-20T01:00:00.000Z",
+      "receiptTime": "2026-12-20T01:16:05.302Z",
+      "obsTime": 1797729180,
+      "reportTime": "2026-12-20T01:13:00.000Z",
       "temp": 5,
       "dewp": 3.9,
       "wdir": 110,
-      "wspd": 5,
-      "visib": 4,
-      "altim": 1014.6,
-      "slp": 1014.6,
+      "wspd": 4,
+      "visib": 5,
+      "altim": 1015,
       "qcField": 4,
       "wxString": "-RA BR",
-      "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KBFI 200053Z 11005KT 4SM -RA BR BKN007 OVC019 05/04 A2996 RMK AO2 RAB52 SLP146 P0000 T00500039",
+      "precip": 0.01,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBFI 200113Z 11004KT 5SM -RA BR BKN011 OVC017 05/04 A2997 RMK AO2 P0001 T00500039",
       "lat": 47.5455,
       "lon": -122.3148,
       "elev": 7,
@@ -244,14 +243,14 @@
       "clouds": [
         {
           "cover": "BKN",
-          "base": 700
+          "base": 1100
         },
         {
           "cover": "OVC",
-          "base": 1900
+          "base": 1700
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KBFM",
@@ -1512,28 +1511,31 @@
     },
     {
       "icaoId": "KHRL",
-      "receiptTime": "2026-12-20T00:56:27.968Z",
-      "obsTime": 1797727920,
-      "reportTime": "2026-12-20T01:00:00.000Z",
+      "receiptTime": "2026-12-20T01:20:11.773Z",
+      "obsTime": 1797729420,
+      "reportTime": "2026-12-20T01:17:00.000Z",
       "temp": 15.6,
       "dewp": 12.2,
-      "wdir": 360,
-      "wspd": 6,
+      "wdir": 340,
+      "wspd": 5,
       "visib": "10+",
-      "altim": 1017.7,
-      "slp": 1017.4,
+      "altim": 1018,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KHRL 200052Z 36006KT 10SM OVC030 16/12 A3005 RMK AO2 SLP174 T01560122 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KHRL 200117Z 34005KT 10SM BKN029 BKN120 16/12 A3006 RMK AO2 T01560122 $",
       "lat": 26.2303,
       "lon": -97.6556,
       "elev": 9,
       "name": "Harlingen/Valley Intl, TX, US",
-      "cover": "OVC",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "OVC",
-          "base": 3000
+          "cover": "BKN",
+          "base": 2900
+        },
+        {
+          "cover": "BKN",
+          "base": 12000
         }
       ],
       "fltCat": "MVFR"
