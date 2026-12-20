@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-20T02:10:53.350043Z",
+  "updated_utc": "2026-12-20T02:30:51.517975Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2161,19 +2161,18 @@
     },
     {
       "icaoId": "KMSO",
-      "receiptTime": "2026-12-20T01:56:31.227Z",
-      "obsTime": 1797731580,
-      "reportTime": "2026-12-20T02:00:00.000Z",
+      "receiptTime": "2026-12-20T02:28:05.829Z",
+      "obsTime": 1797733440,
+      "reportTime": "2026-12-20T02:24:00.000Z",
       "temp": 1.7,
       "dewp": 0.6,
-      "wdir": 330,
+      "wdir": 250,
       "wspd": 3,
       "visib": "10+",
-      "altim": 1008.2,
-      "slp": 1010.2,
+      "altim": 1008.5,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KMSO 200153Z 33003KT 10SM OVC055 02/01 A2977 RMK AO2 SLP102 T00170006",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KMSO 200224Z 25003KT 10SM FEW005 SCT020 OVC050 02/01 A2978 RMK AO2 T00170006",
       "lat": 46.9208,
       "lon": -114.0938,
       "elev": 974,
@@ -2181,8 +2180,16 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "FEW",
+          "base": 500
+        },
+        {
+          "cover": "SCT",
+          "base": 2000
+        },
+        {
           "cover": "OVC",
-          "base": 5500
+          "base": 5000
         }
       ],
       "fltCat": "VFR"
