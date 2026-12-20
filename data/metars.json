@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-20T04:10:50.978594Z",
+  "updated_utc": "2026-12-20T04:20:51.366619Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -340,21 +340,20 @@
     },
     {
       "icaoId": "KBIL",
-      "receiptTime": "2026-12-20T03:56:53.982Z",
-      "obsTime": 1797738780,
-      "reportTime": "2026-12-20T04:00:00.000Z",
+      "receiptTime": "2026-12-20T04:14:22.773Z",
+      "obsTime": 1797739860,
+      "reportTime": "2026-12-20T04:11:00.000Z",
       "temp": 3.3,
       "dewp": 3.3,
-      "wdir": 220,
-      "wspd": 8,
-      "visib": "10+",
+      "wdir": 230,
+      "wspd": 9,
+      "visib": 0.5,
       "altim": 1005.2,
-      "slp": 1006.7,
       "qcField": 4,
-      "wxString": "-RA",
-      "precip": 0.03,
-      "metarType": "METAR",
-      "rawOb": "METAR KBIL 200353Z 22008KT 10SM -RA BKN024 OVC040 03/03 A2968 RMK AO2 SLP067 P0003 T00330033",
+      "wxString": "-RA BR",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBIL 200411Z 23009KT 1/2SM R10L/P6000FT -RA BR FEW001 BKN007 OVC025 03/03 A2968 RMK AO2 SFC VIS 1 P0000 T00330033",
       "lat": 45.8072,
       "lon": -108.5462,
       "elev": 1089,
@@ -362,15 +361,19 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "FEW",
+          "base": 100
+        },
+        {
           "cover": "BKN",
-          "base": 2400
+          "base": 700
         },
         {
           "cover": "OVC",
-          "base": 4000
+          "base": 2500
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "LIFR"
     },
     {
       "icaoId": "KBMI",
@@ -1275,30 +1278,30 @@
     },
     {
       "icaoId": "KGEG",
-      "receiptTime": "2026-12-20T04:10:02.367Z",
-      "obsTime": 1797739560,
-      "reportTime": "2026-12-20T04:06:00.000Z",
+      "receiptTime": "2026-12-20T04:19:30.836Z",
+      "obsTime": 1797740160,
+      "reportTime": "2026-12-20T04:16:00.000Z",
       "temp": 0.6,
       "dewp": 0,
       "wdir": 220,
-      "wspd": 9,
+      "wspd": 8,
       "visib": 1,
       "altim": 1010.9,
       "qcField": 4,
       "metarType": "SPECI",
-      "rawOb": "SPECI KGEG 200406Z 22009KT 1SM R21/P6000FT SCT003 01/00 A2985 RMK AO2 SFC VIS 8 T00060000",
+      "rawOb": "SPECI KGEG 200416Z 22008KT 1SM R21/P6000FT BKN003 01/00 A2985 RMK AO2 SFC VIS 2 T00060000",
       "lat": 47.6217,
       "lon": -117.528,
       "elev": 718,
       "name": "Spokane Intl, WA, US",
-      "cover": "SCT",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "SCT",
+          "cover": "BKN",
           "base": 300
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "LIFR"
     },
     {
       "icaoId": "KGFK",
@@ -3094,7 +3097,7 @@
     },
     {
       "icaoId": "KSEA",
-      "receiptTime": "2026-12-20T04:09:29.674Z",
+      "receiptTime": "2026-12-20T04:10:08.308Z",
       "obsTime": 1797739620,
       "reportTime": "2026-12-20T04:07:00.000Z",
       "temp": 4.4,
