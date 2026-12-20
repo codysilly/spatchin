@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-20T13:20:52.183415Z",
+  "updated_utc": "2026-12-20T13:30:51.112521Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1297,20 +1297,19 @@
     },
     {
       "icaoId": "KGEG",
-      "receiptTime": "2026-12-20T12:56:30.505Z",
-      "obsTime": 1797771180,
-      "reportTime": "2026-12-20T13:00:00.000Z",
+      "receiptTime": "2026-12-20T13:28:06.564Z",
+      "obsTime": 1797773040,
+      "reportTime": "2026-12-20T13:24:00.000Z",
       "temp": 0,
       "dewp": -0.6,
-      "wdir": 40,
+      "wdir": 50,
       "wspd": 4,
       "visib": 5,
-      "altim": 1007.2,
-      "slp": 1008.8,
+      "altim": 1006.9,
       "qcField": 12,
       "wxString": "BR",
-      "metarType": "METAR",
-      "rawOb": "METAR KGEG 201253Z 04004KT 5SM BR FEW002 BKN007 OVC090 00/M01 A2974 RMK AO2 SLP088 T00001006 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGEG 201324Z 05004KT 5SM BR SCT007 BKN050 OVC095 00/M01 A2973 RMK AO2 T00001006 $",
       "lat": 47.6217,
       "lon": -117.528,
       "elev": 718,
@@ -1318,19 +1317,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 200
-        },
-        {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 700
         },
         {
+          "cover": "BKN",
+          "base": 5000
+        },
+        {
           "cover": "OVC",
-          "base": 9000
+          "base": 9500
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KGFK",
@@ -1827,7 +1826,7 @@
     },
     {
       "icaoId": "KLAX",
-      "receiptTime": "2026-12-20T13:20:33.572Z",
+      "receiptTime": "2026-12-20T13:22:08.339Z",
       "obsTime": 1797772680,
       "reportTime": "2026-12-20T13:18:00.000Z",
       "temp": 13.3,
@@ -1921,26 +1920,30 @@
     },
     {
       "icaoId": "KLGB",
-      "receiptTime": "2026-12-20T12:56:31.118Z",
-      "obsTime": 1797771180,
-      "reportTime": "2026-12-20T13:00:00.000Z",
-      "temp": 10.6,
-      "dewp": 8.3,
+      "receiptTime": "2026-12-20T13:28:08.634Z",
+      "obsTime": 1797773100,
+      "reportTime": "2026-12-20T13:25:00.000Z",
+      "temp": 10,
+      "dewp": 7.8,
       "wdir": 0,
       "wspd": 0,
       "visib": "10+",
-      "altim": 1014,
-      "slp": 1013.9,
+      "altim": 1014.3,
       "qcField": 14,
-      "metarType": "METAR",
-      "rawOb": "METAR KLGB 201253Z AUTO 00000KT 10SM CLR 11/08 A2994 RMK AO2 SLP139 T01060083 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KLGB 201325Z AUTO 00000KT 10SM BKN010 10/08 A2995 RMK AO2 T01000078 $",
       "lat": 33.8118,
       "lon": -118.1472,
       "elev": 10,
       "name": "Long Beach Arpt, CA, US",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "VFR"
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "BKN",
+          "base": 1000
+        }
+      ],
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KLIT",
@@ -3062,10 +3065,10 @@
     },
     {
       "icaoId": "KSBD",
-      "receiptTime": "2026-12-20T13:02:05.735Z",
-      "obsTime": 1797771600,
-      "reportTime": "2026-12-20T13:00:00.000Z",
-      "temp": 6.7,
+      "receiptTime": "2026-12-20T13:22:07.932Z",
+      "obsTime": 1797772800,
+      "reportTime": "2026-12-20T13:20:00.000Z",
+      "temp": 6.8,
       "dewp": -0.1,
       "wdir": 0,
       "wspd": 0,
@@ -3073,7 +3076,7 @@
       "altim": 1015.3,
       "qcField": 6,
       "metarType": "METAR",
-      "rawOb": "METAR KSBD 201300Z AUTO 00000KT 10SM CLR 07/00 A2998 RMK AO2 T00671001",
+      "rawOb": "METAR KSBD 201320Z AUTO 00000KT 10SM CLR 07/00 A2998 RMK AO2 T00681001",
       "lat": 34.09,
       "lon": -117.247,
       "elev": 353,
@@ -3278,20 +3281,20 @@
     },
     {
       "icaoId": "KSKA",
-      "receiptTime": "2026-12-20T13:18:57.576Z",
-      "obsTime": 1797772500,
-      "reportTime": "2026-12-20T13:15:00.000Z",
+      "receiptTime": "2026-12-20T13:27:20.322Z",
+      "obsTime": 1797773100,
+      "reportTime": "2026-12-20T13:25:00.000Z",
       "temp": 0,
       "dewp": 0,
-      "wdir": 50,
+      "wdir": 40,
       "wspd": 4,
-      "visib": 0.63,
-      "altim": 1006.2,
-      "slp": 1008.1,
+      "visib": 1.13,
+      "altim": 1006.5,
+      "slp": 1008.5,
       "qcField": 12,
       "wxString": "BR",
       "metarType": "SPECI",
-      "rawOb": "SPECI KSKA 201315Z 05004KT 5/8SM R23/3500V4500FT BR OVC002 00/M00 A2971 RMK AO2A VIS 5/8V1 3/8 SLP081 $",
+      "rawOb": "SPECI KSKA 201325Z 04004KT 1 1/8SM BR OVC002 00/M00 A2972 RMK AO2A VIS 5/8V1 1/8 SLP085 $",
       "lat": 47.612,
       "lon": -117.679,
       "elev": 754,
@@ -3368,31 +3371,30 @@
     },
     {
       "icaoId": "KSNA",
-      "receiptTime": "2026-12-20T12:56:31.538Z",
-      "obsTime": 1797771180,
-      "reportTime": "2026-12-20T13:00:00.000Z",
+      "receiptTime": "2026-12-20T13:26:19.270Z",
+      "obsTime": 1797772980,
+      "reportTime": "2026-12-20T13:23:00.000Z",
       "temp": 11.7,
-      "dewp": 6.7,
-      "wdir": 30,
-      "wspd": 3,
+      "dewp": 7.2,
+      "wdir": 20,
+      "wspd": 4,
       "visib": "10+",
-      "altim": 1014.3,
-      "slp": 1014.2,
+      "altim": 1014.6,
       "qcField": 6,
-      "metarType": "METAR",
-      "rawOb": "METAR KSNA 201253Z AUTO 03003KT 10SM BKN009 12/07 A2995 RMK AO2 SLP142 T01170067",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSNA 201323Z AUTO 02004KT 10SM OVC010 12/07 A2996 RMK AO2 T01170072",
       "lat": 33.6798,
       "lon": -117.8675,
       "elev": 14,
       "name": "Santa Ana/Wayne Arpt, CA, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 900
+          "cover": "OVC",
+          "base": 1000
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KSTL",
