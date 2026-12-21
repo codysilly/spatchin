@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-21T10:08:41.303312Z",
+  "updated_utc": "2026-12-21T10:18:42.887047Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -582,60 +582,90 @@
     },
     {
       "icaoId": "KBIL",
-      "rawTAF": "TAF KBIL 210534Z 2106/2206 03006KT 1/4SM FZFG OVC001 TEMPO 2108/2110 22010KT 3SM BR FEW003 BKN012 FM211000 22015KT P6SM VCFG SCT002 WS020/24038KT FM211500 24015G25KT P6SM FEW150 FM211800 27024G32KT P6SM FEW150",
-      "issueTime": "2026-12-21T05:34:00.000Z",
-      "validTimeFrom": 1797832800,
+      "rawTAF": "TAF KBIL 211009Z 2110/2206 VRB06KT 1/4SM FZFG VV002 TEMPO 2111/2112 1SM BR VV005 FM211200 24006KT 1SM BR VV005 WS020/25035KT TEMPO 2112/2114 25010G20KT 6SM BR BKN200 FM211400 25015G25KT P6SM BKN200 WS020/25050KT FM211800 27020G38KT P6SM FEW120 BKN200 FM220200 27015G22KT P6SM SCT200 FM220500 24011KT P6SM SCT150",
+      "issueTime": "2026-12-21T10:09:00.000Z",
+      "validTimeFrom": 1797847200,
       "validTimeTo": 1797919200,
       "fcsts": [
         {
-          "timeFrom": 1797832800,
-          "timeTo": 1797847200,
+          "timeFrom": 1797847200,
+          "timeTo": 1797854400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 30,
+          "wdir": "VRB",
           "wspd": 6,
           "wgst": null
         },
         {
-          "timeFrom": 1797840000,
-          "timeTo": 1797847200,
+          "timeFrom": 1797850800,
+          "timeTo": 1797854400,
           "timeBec": null,
           "fcstChange": "TEMPO",
           "probability": null,
-          "wdir": 220,
-          "wspd": 10,
+          "wdir": null,
+          "wspd": null,
           "wgst": null
         },
         {
-          "timeFrom": 1797847200,
-          "timeTo": 1797865200,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
-          "wdir": 220,
-          "wspd": 15,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1797865200,
-          "timeTo": 1797876000,
+          "timeFrom": 1797854400,
+          "timeTo": 1797861600,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
           "wdir": 240,
+          "wspd": 6,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1797854400,
+          "timeTo": 1797861600,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": null,
+          "wdir": 250,
+          "wspd": 10,
+          "wgst": 20
+        },
+        {
+          "timeFrom": 1797861600,
+          "timeTo": 1797876000,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 250,
           "wspd": 15,
           "wgst": 25
         },
         {
           "timeFrom": 1797876000,
-          "timeTo": 1797919200,
+          "timeTo": 1797904800,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
           "wdir": 270,
-          "wspd": 24,
-          "wgst": 32
+          "wspd": 20,
+          "wgst": 38
+        },
+        {
+          "timeFrom": 1797904800,
+          "timeTo": 1797915600,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 270,
+          "wspd": 15,
+          "wgst": 22
+        },
+        {
+          "timeFrom": 1797915600,
+          "timeTo": 1797919200,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 240,
+          "wspd": 11,
+          "wgst": null
         }
       ]
     },
