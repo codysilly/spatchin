@@ -73,7 +73,7 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
     controlMargin:prop('.dashboard-controls','marginBottom'),
     topPadding:prop('.airport','paddingTop'),
     nameLine:prop('.airport-head .name','lineHeight'),
-    geometry:(()=>{const code=rect('.icao'),arrow=rect('.airport-collapse svg'),name=rect('.name'),row=rect('.airport-top-row'),head=rect('.airport-head'),metar=rect('.metar-panel'),scan=rect('#scan-toggle'),add=rect('#add-form button'),input=rect('#iata'),controls=rect('.dashboard-controls'),cards=rect('.cards');return {arrowGap:code.left-arrow.right,arrowCenterGap:Math.abs((code.top+code.bottom-arrow.top-arrow.bottom)/2),nameLeftGap:Math.abs(name.left-code.left),nameGap:name.top-code.bottom,metarGap:metar.top-name.bottom,rowHeight:row.height,headTop:head.top,collapseBottom:rect('.airport-collapse').bottom,removeBottom:rect('.airport-remove').bottom,metarTop:metar.top,scanHeight:scan.height,addHeight:add.height,inputHeight:input.height,scanTop:scan.top,addTop:add.top,inputTop:input.top,controlGap:cards.top-controls.bottom,scanLeft:scan.left,addRight:add.right,inputLeft:input.left};})(),
+    geometry:(()=>{const code=rect('.icao'),arrow=rect('.airport-collapse svg'),name=rect('.name'),row=rect('.airport-top-row'),head=rect('.airport-head'),metar=rect('.metar-panel'),scan=rect('#scan-toggle'),add=rect('#add-form button'),input=rect('#iata'),controls=rect('.dashboard-controls'),cards=rect('.cards'),columnRow=rect('.card-layout-control'),columnSelect=rect('#card-column-count');return {arrowGap:code.left-arrow.right,arrowCenterGap:Math.abs((code.top+code.bottom-arrow.top-arrow.bottom)/2),nameLeftGap:Math.abs(name.left-code.left),nameGap:name.top-code.bottom,metarGap:metar.top-name.bottom,rowHeight:row.height,headTop:head.top,collapseBottom:rect('.airport-collapse').bottom,removeBottom:rect('.airport-remove').bottom,metarTop:metar.top,scanHeight:scan.height,addHeight:add.height,inputHeight:input.height,scanTop:scan.top,addTop:add.top,inputTop:input.top,controlGap:cards.top-controls.bottom-columnRow.height,columnGapBefore:columnRow.top-controls.bottom,columnGapAfter:cards.top-columnRow.bottom,columnRowHeight:columnRow.height,columnSelectHeight:columnSelect.height,columnSelectLeft:columnSelect.left-cards.left,columnSelectRight:cards.right-columnSelect.right,scanLeft:scan.left,addRight:add.right,inputLeft:input.left};})(),
     nameOverflow:prop('.name','textOverflow'),nameWhitespace:prop('.name','whiteSpace'),
     icaoFont:prop('.icao','fontFamily'),
     icaoSize:parseFloat(prop('.icao','fontSize')),
@@ -164,7 +164,13 @@ for(const width of [1440,1120,760,390,320])test('SPA-65 computed UI contract at 
   assert.deepEqual([g.scanHeight,g.addHeight,g.inputHeight],[44,44,44]);
   assert.equal(g.inputTop,g.addTop);
   if(width>760){assert.equal(g.scanTop,g.addTop);assert.ok(g.addRight<=g.scanLeft);}else{assert.ok(g.scanTop>=g.addTop+44);}
+  // SPA-178 adds a real interactive row. Preserve the original 24px whitespace
+  // budget around controls, and independently protect row height and non-overlap.
   assert.ok(g.controlGap>=0&&g.controlGap<=24,JSON.stringify(g));
+  assert.ok(g.columnGapBefore>=0&&g.columnGapAfter>=0,JSON.stringify(g));
+  assert.equal(g.columnSelectHeight,width>760?36:44);
+  assert.equal(g.columnRowHeight,g.columnSelectHeight);
+  assert.ok(g.columnSelectLeft>=0&&g.columnSelectRight>=0,JSON.stringify(g));
   assert.equal(ui.nameWhitespace,'nowrap');assert.equal(ui.nameOverflow,'ellipsis');
   assert.match(ui.icaoFont,/Inconsolata/);
   assert.match(ui.metarFont,/Inconsolata/);
