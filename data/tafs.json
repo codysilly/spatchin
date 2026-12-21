@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-21T06:38:38.540141Z",
+  "updated_utc": "2026-12-21T06:48:39.773656Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -112,19 +112,29 @@
     },
     {
       "icaoId": "KAFW",
-      "rawTAF": "TAF KAFW 210538Z 2106/2206 19011KT P6SM BKN015 FM211700 17015G25KT P6SM FEW024",
-      "issueTime": "2026-12-21T05:38:00.000Z",
-      "validTimeFrom": 1797832800,
+      "rawTAF": "TAF KAFW 210644Z 2107/2206 19011KT P6SM BKN015 TEMPO 2107/2111 OVC008 FM211700 17015G25KT P6SM FEW024",
+      "issueTime": "2026-12-21T06:44:00.000Z",
+      "validTimeFrom": 1797836400,
       "validTimeTo": 1797919200,
       "fcsts": [
         {
-          "timeFrom": 1797832800,
+          "timeFrom": 1797836400,
           "timeTo": 1797872400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
           "wdir": 190,
           "wspd": 11,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1797836400,
+          "timeTo": 1797850800,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": null,
+          "wdir": null,
+          "wspd": null,
           "wgst": null
         },
         {
@@ -5043,30 +5053,40 @@
     },
     {
       "icaoId": "KRNO",
-      "rawTAF": "TAF KRNO 210520Z 2106/2206 26011G21KT 3/4SM -SN OVC010 WS020/26040KT FM210800 27008G17KT P6SM VCSH BKN020 OVC050 FM211400 28006KT P6SM BKN020 BKN060 FM212000 31011G19KT P6SM VCSH SCT030 SCT070",
-      "issueTime": "2026-12-21T05:20:00.000Z",
-      "validTimeFrom": 1797832800,
+      "rawTAF": "TAF KRNO 210643Z 2107/2206 28006KT 4SM -SHSN SCT020 OVC030 WS020/26040KT TEMPO 2107/2109 3/4SM -SN OVC015 FM210900 VRB04KT P6SM VCSH BKN020 OVC050 FM211400 28006KT P6SM BKN020 BKN060 FM212000 31011G19KT P6SM VCSH SCT030 SCT070",
+      "issueTime": "2026-12-21T06:43:00.000Z",
+      "validTimeFrom": 1797836400,
       "validTimeTo": 1797919200,
       "fcsts": [
         {
-          "timeFrom": 1797832800,
-          "timeTo": 1797840000,
+          "timeFrom": 1797836400,
+          "timeTo": 1797843600,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 260,
-          "wspd": 11,
-          "wgst": 21
+          "wdir": 280,
+          "wspd": 6,
+          "wgst": null
         },
         {
-          "timeFrom": 1797840000,
+          "timeFrom": 1797836400,
+          "timeTo": 1797843600,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": null,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1797843600,
           "timeTo": 1797861600,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 270,
-          "wspd": 8,
-          "wgst": 17
+          "wdir": "VRB",
+          "wspd": 4,
+          "wgst": null
         },
         {
           "timeFrom": 1797861600,
