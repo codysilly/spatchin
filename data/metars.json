@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-21T03:20:48.248963Z",
+  "updated_utc": "2026-12-21T03:30:50.656525Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -535,24 +535,20 @@
     },
     {
       "icaoId": "KBUF",
-      "receiptTime": "2026-12-21T02:58:11.332Z",
-      "obsTime": 1797821640,
-      "reportTime": "2026-12-21T03:00:00.000Z",
-      "temp": 3.3,
+      "receiptTime": "2026-12-21T03:28:04.562Z",
+      "obsTime": 1797823440,
+      "reportTime": "2026-12-21T03:24:00.000Z",
+      "temp": 2.8,
       "dewp": 1.1,
-      "wdir": 190,
-      "wspd": 16,
-      "wgst": 22,
+      "wdir": 200,
+      "wspd": 15,
       "visib": "10+",
-      "altim": 1005.8,
-      "slp": 1006.4,
+      "altim": 1005.2,
       "qcField": 12,
       "wxString": "-RA",
-      "presTend": -3,
       "precip": 0.005,
-      "pcp3hr": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KBUF 210254Z 19016G22KT 10SM -RA OVC015 03/01 A2970 RMK AO2 SLP064 P0000 60000 T00330011 58030 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBUF 210324Z 20015KT 10SM -RA OVC014 03/01 A2968 RMK AO2 P0000 T00280011 $",
       "lat": 42.94,
       "lon": -78.7361,
       "elev": 217,
@@ -561,47 +557,45 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 1500
+          "base": 1400
         }
       ],
       "fltCat": "MVFR"
     },
     {
       "icaoId": "KBUR",
-      "receiptTime": "2026-12-21T02:56:32.095Z",
-      "obsTime": 1797821580,
-      "reportTime": "2026-12-21T03:00:00.000Z",
+      "receiptTime": "2026-12-21T03:24:04.346Z",
+      "obsTime": 1797823260,
+      "reportTime": "2026-12-21T03:21:00.000Z",
       "temp": 16.7,
       "dewp": 13.3,
-      "wdir": 150,
-      "wspd": 8,
+      "wdir": 130,
+      "wspd": 6,
       "visib": "10+",
-      "altim": 1013.3,
-      "slp": 1012.6,
+      "altim": 1013.6,
       "qcField": 4,
-      "presTend": 0.7,
-      "metarType": "METAR",
-      "rawOb": "METAR KBUR 210253Z 15008KT 10SM SCT014 SCT021 OVC028 17/13 A2992 RMK AO2 SLP126 T01670133 53007",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBUR 210321Z 13006KT 10SM FEW015 SCT024 SCT037 17/13 A2993 RMK AO2 T01670133",
       "lat": 34.1996,
       "lon": -118.3654,
       "elev": 221,
       "name": "Burbank/Bob Hope Arpt, CA, US",
-      "cover": "OVC",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 1400
+          "cover": "FEW",
+          "base": 1500
         },
         {
           "cover": "SCT",
-          "base": 2100
+          "base": 2400
         },
         {
-          "cover": "OVC",
-          "base": 2800
+          "cover": "SCT",
+          "base": 3700
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KBWI",
@@ -1885,32 +1879,34 @@
     },
     {
       "icaoId": "KLAX",
-      "receiptTime": "2026-12-21T02:56:30.425Z",
-      "obsTime": 1797821580,
-      "reportTime": "2026-12-21T03:00:00.000Z",
+      "receiptTime": "2026-12-21T03:24:04.057Z",
+      "obsTime": 1797823200,
+      "reportTime": "2026-12-21T03:20:00.000Z",
       "temp": 18.3,
-      "dewp": 13.3,
-      "wdir": 210,
+      "dewp": 12.8,
+      "wdir": 230,
       "wspd": 6,
       "visib": "10+",
       "altim": 1013.3,
-      "slp": 1013,
       "qcField": 12,
-      "presTend": 0.5,
-      "metarType": "METAR",
-      "rawOb": "METAR KLAX 210253Z 21006KT 10SM BKN022 18/13 A2992 RMK AO2 SLP130 T01830133 53005 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KLAX 210320Z 23006KT 10SM SCT025 OVC031 18/13 A2992 RMK AO2 T01830128 $",
       "lat": 33.9382,
       "lon": -118.3866,
       "elev": 30,
       "name": "Los Angeles Intl, CA, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 2200
+          "cover": "SCT",
+          "base": 2500
+        },
+        {
+          "cover": "OVC",
+          "base": 3100
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KLBB",
@@ -2918,24 +2914,21 @@
     },
     {
       "icaoId": "KRNO",
-      "receiptTime": "2026-12-21T02:58:29.993Z",
-      "obsTime": 1797821700,
-      "reportTime": "2026-12-21T03:00:00.000Z",
-      "temp": 4.4,
-      "dewp": 1.7,
-      "wdir": 180,
-      "wspd": 31,
-      "wgst": 40,
+      "receiptTime": "2026-12-21T03:22:15.886Z",
+      "obsTime": 1797823140,
+      "reportTime": "2026-12-21T03:19:00.000Z",
+      "temp": 3.9,
+      "dewp": 2.2,
+      "wdir": 240,
+      "wspd": 15,
+      "wgst": 22,
       "visib": 3,
-      "altim": 1000.8,
-      "slp": 999.1,
+      "altim": 1002.5,
       "qcField": 4,
       "wxString": "RA BR",
-      "presTend": -1.9,
-      "precip": 0.07,
-      "pcp3hr": 0.07,
-      "metarType": "METAR",
-      "rawOb": "METAR KRNO 210255Z 18031G40KT 3SM RA BR OVC020 04/02 A2955 RMK AO2 PK WND 17050/0201 SLP991 P0007 60007 T00440017 55019",
+      "precip": 0.05,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KRNO 210319Z 24015G22KT 3SM RA BR FEW018 OVC022 04/02 A2960 RMK AO2 PK WND 19037/0256 WSHFT 0259 PRESRR FROPA P0005 T00390022",
       "lat": 39.5077,
       "lon": -119.7683,
       "elev": 1344,
@@ -2943,8 +2936,12 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "FEW",
+          "base": 1800
+        },
+        {
           "cover": "OVC",
-          "base": 2000
+          "base": 2200
         }
       ],
       "fltCat": "MVFR"
