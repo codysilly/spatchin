@@ -197,7 +197,7 @@ class EngineTests(unittest.TestCase):
         with Store(self.path, AIRPORTS) as store:
             point = store.checkpoint()
             self.assertEqual((point.high_id, point.disposition), (str(NOW + 1), "rejected"))
-            self.assertEqual(store.resume(NOW).cursor, str(NOW + 1 - DEFAULT_OVERLAP))
+            self.assertEqual(store.resume(NOW).cursor, str(NOW - DEFAULT_OVERLAP))
             self.assertEqual(store.latest(NOW)["KMEM", "arr"]["report"], report(-MINUTE))
 
     def test_ambiguous_frame_halts_without_processing_following_frame(self):
@@ -475,15 +475,56 @@ class EngineTests(unittest.TestCase):
         with Store(self.path, AIRPORTS, overlap=1) as store:
             collector = Collector(store, provider, self.clock)
             self.assertEqual(collector.stream_once(), "transport")
-            self.assertEqual(provider.calls[-1][2], str(received - 1))
+            self.assertEqual(provider.calls[-1][2], str(received - 2))
             latest = store.latest(self.clock.now)
             self.assertEqual(latest["KORD", "arr"]["report"], on_time)
             self.assertEqual(latest["KMEM", "arr"]["received_ticks"], received)
             self.assertEqual(store.checkpoint(), point)
             self.assertEqual(collector.ledger.counts(), {"all": 1, "initial": 1, "reconnect": 1})
             # Retention applies to the cursor we actually send, not the raw event ID.
-            self.assertEqual(store.resume(received - 1 + RETENTION - 1).state, "ready")
-            self.assertEqual(store.resume(received - 1 + RETENTION).state, "baseline")
+            self.assertEqual(store.resume(received - 2 + RETENTION - 1).state, "ready")
+            self.assertEqual(store.resume(received - 2 + RETENTION).state, "baseline")
+
+    def test_default_overlap_recovers_late_airports_at_and_inside_receipt_window(self):
+        elapsed = 30 * MINUTE
+        received = NOW + elapsed
+        edge = elapsed - DEFAULT_OVERLAP
+        fast = report(elapsed + FUTURE_TOLERANCE)
+        late = report(elapsed - FUTURE_TOLERANCE, airport="KORD")
+        at_edge = report(edge, airport="KORD", kind="dep")
+        same_tick = report(edge, kind="dep")
+        outside = report(edge - 1, kind="combined")
+        provider = Provider(
+            self.clock,
+            trace=[
+                Publication(received, fast),
+                *(Publication(received + 1, item) for item in (late, at_edge, same_tick, outside)),
+            ],
+        )
+        provider.snapshots.append([report(-MINUTE)])
+        with self.new_store() as store:
+            collector, _ = self.bootstrap(store, provider=provider)
+            self.clock.advance(elapsed)
+            self.assertEqual(collector.stream_once(), "transport")
+            self.assertEqual(set(store.latest(received)), {("KMEM", "arr")})
+            point = store.checkpoint()
+            self.assertEqual(point.high_ticks, received + FUTURE_TOLERANCE)
+            self.assertEqual(point.high_id, str(point.high_ticks))
+            self.assertEqual(point.disposition, "stored")
+
+        self.clock.advance(FUTURE_TOLERANCE + SECOND)
+        with Store(self.path, AIRPORTS) as store:
+            collector = Collector(store, provider, self.clock)
+            self.assertEqual(collector.stream_once(), "transport")
+            latest = store.latest(self.clock.now)
+            self.assertIn(("KORD", "arr"), latest)
+            self.assertEqual(latest["KORD", "arr"]["report"], late)
+            self.assertEqual(latest["KORD", "dep"]["report"], at_edge)
+            self.assertEqual(latest["KMEM", "dep"]["report"], same_tick)
+            self.assertNotIn(("KMEM", "combined"), latest)
+            self.assertEqual(latest["KMEM", "arr"]["received_ticks"], received)
+            self.assertEqual(store.checkpoint(), point)
+            self.assertEqual(provider.calls[-1][2], str(NOW + edge - 1))
 
     def test_bulk_attempt_limit_is_independent_and_no_automatic_baseline_occurs(self):
         provider = Provider(self.clock)

@@ -266,10 +266,10 @@ class Store:
             return Resume(None, "checkpoint-ahead-of-clock", "halted")
         cursor = point.candidate - self.overlap
         if point.window_ticks is not None:
-            # A provider ID can lead its receipt clock by the full tolerance.
-            # The cursor is exclusive: retain the on-time tick at that receipt.
-            event_overlap = max(self.overlap, FUTURE_TOLERANCE + 1)
-            cursor = max(cursor, point.window_ticks - event_overlap)
+            # Even stored IDs may lead receipt by the full skew allowance. Rewind
+            # the whole lookback from that lower bound, including its oldest tick.
+            event_cursor = point.window_ticks - FUTURE_TOLERANCE - self.overlap - 1
+            cursor = max(cursor, event_cursor)
         if now - cursor >= RETENTION:
             self.require_baseline("replay-retention-expired")
             return Resume(None, "replay-retention-expired", "baseline")
