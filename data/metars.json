@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-21T23:10:57.202210Z",
+  "updated_utc": "2026-12-21T23:30:52.342840Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -88,32 +88,38 @@
     },
     {
       "icaoId": "KALB",
-      "receiptTime": "2026-12-21T22:54:06.712Z",
-      "obsTime": 1797893460,
-      "reportTime": "2026-12-21T23:00:00.000Z",
+      "receiptTime": "2026-12-21T23:30:05.351Z",
+      "obsTime": 1797895560,
+      "reportTime": "2026-12-21T23:26:00.000Z",
       "temp": 2.2,
-      "dewp": -5,
-      "wdir": 0,
-      "wspd": 0,
-      "visib": "10+",
-      "altim": 1011.6,
-      "slp": 1011.6,
+      "dewp": -2.2,
+      "wdir": 300,
+      "wspd": 18,
+      "wgst": 27,
+      "visib": 7,
+      "altim": 1013.3,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KALB 212251Z 00000KT 10SM FEW040 FEW055 02/M05 A2987 RMK AO2 SLP116 T00221050 $",
+      "wxString": "-SN",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KALB 212326Z 30018G27KT 7SM -SN FEW026 SCT040 BKN049 02/M02 A2992 RMK AO2 PK WND 30027/2325 SNB26 PRESRR P0000 T00221022 $",
       "lat": 42.7473,
       "lon": -73.7991,
       "elev": 82,
       "name": "Albany Intl, NY, US",
-      "cover": "FEW",
+      "cover": "BKN",
       "clouds": [
         {
           "cover": "FEW",
+          "base": 2600
+        },
+        {
+          "cover": "SCT",
           "base": 4000
         },
         {
-          "cover": "FEW",
-          "base": 5500
+          "cover": "BKN",
+          "base": 4900
         }
       ],
       "fltCat": "VFR"
