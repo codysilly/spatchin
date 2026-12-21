@@ -257,11 +257,27 @@ def retained_reports(value, previous):
     return result
 
 
+def retained_coverage(value, previous):
+    raw = value["coverageCheckedTicks"]
+    if raw is None:
+        return {}  # Explicit unknown resets the in-scope coverage history, not reports.
+    checked = cursor_ticks(raw)
+    result = {}
+    for airport, station in value["stations"].items():
+        prior = previous.get(airport)
+        if prior is not None and checked < prior[0]:
+            result[airport] = prior
+        else:
+            result[airport] = (checked, station["coverage"])
+    return result  # Out-of-scope stations leave no watermark.
+
+
 class LastGood:
     def __init__(self):
         self.head = None
         self.value = None
         self._reports = {}
+        self._coverage = {}
         self.error = None
 
     def update(self, raw_head, fetch_asset):
@@ -277,10 +293,12 @@ class LastGood:
                 raise ValueError("Rejected regressed or conflicting static head")
             value = verify(head, fetch_asset(head["asset"]))
             reports = retained_reports(value, self._reports)
+            coverage = retained_coverage(value, self._coverage)
         except (ValueError, OSError, KeyError) as exc:
             self.error = str(exc)
             return False
-        self.head, self.value, self._reports, self.error = head, value, reports, None
+        self.head, self.value, self.error = head, value, None
+        self._reports, self._coverage = reports, coverage
         return True
 
     def station(self, airport, now):
@@ -295,6 +313,7 @@ class LastGood:
             )
             stale = any(not -FUTURE_TOLERANCE <= now - stamp <= FRESHNESS for stamp in stamps)
             reports[kind] = {**record, "stale": stale}
-        coverage = station["coverage"]
+        check = self._coverage.get(airport)
+        coverage = check[1] if check is not None else "unknown"
         state = "available" if reports else "missing" if coverage == "configured" else coverage
         return {"coverage": coverage, "state": state, "reports": reports}

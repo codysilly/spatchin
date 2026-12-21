@@ -261,23 +261,59 @@ with provider.session(), Store(Path(sys.argv[2]), ('KMEM', 'KORD'), create=True)
 
 
 class PublicationTests(unittest.IsolatedAsyncioTestCase):
+    def apply_generation(self, reader, generation, at, checked, stations):
+        value = {
+            "schema": publication.SCHEMA,
+            "generation": generation,
+            "publishedTicks": str(at),
+            "coverageCheckedTicks": None if checked is None else str(checked),
+            "stations": stations,
+        }
+        body = publication.encode(value)
+        head = {key: value[key] for key in ("schema", "generation", "publishedTicks")}
+        head.update(asset=publication.asset_name(body), bytes=len(body))
+        self.assertTrue(reader.update(publication.encode(head), lambda _: publication.pack(body)))
+        self.assertEqual(reader.value, value)
+
+    def test_reader_orders_checked_coverage_per_in_scope_station(self):
+        reader = publication.LastGood()
+        arrival = {"source": report(0), "receivedTicks": str(NOW), "conflicted": False}
+
+        def apply(generation, checked, incoming, expected, reports=None):
+            stations = {
+                airport: {"coverage": coverage, "reports": (reports or {}).get(airport, {})}
+                for airport, coverage in incoming.items()
+            }
+            self.apply_generation(reader, generation, NOW + generation, checked, stations)
+            for airport, coverage in expected.items():
+                self.assertEqual(reader.station(airport, NOW)["coverage"], coverage)
+
+        off, on = "unconfigured", "configured"
+        apply(1, 950, {"KMEM": off}, {"KMEM": off})
+        # Older coverage cannot undo a withdrawal, but new reports and new stations still apply.
+        apply(
+            2,
+            800,
+            {"KMEM": on, "KORD": on},
+            {"KMEM": off, "KORD": on},
+            {"KMEM": {"arr": arrival}},
+        )
+        self.assertEqual(reader.station("KMEM", NOW)["reports"]["arr"], {**arrival, "stale": False})
+        # An intermediate check is newer for KORD but still older for KMEM.
+        apply(3, 900, {"KMEM": on, "KORD": off}, {"KMEM": off, "KORD": off})
+        apply(4, 950, {"KMEM": on}, {"KMEM": on, "KORD": "unknown"})
+        # Re-entry starts fresh; a regressed check cannot withdraw previously configured KMEM.
+        apply(5, 850, {"KMEM": off, "KORD": on}, {"KMEM": on, "KORD": on})
+        apply(6, 1000, {"KMEM": off}, {"KMEM": off})
+        apply(7, 1001, {"KMEM": on}, {"KMEM": on})
+        apply(8, None, {"KMEM": "unknown"}, {"KMEM": "unknown"})
+        apply(9, 0, {"KMEM": off}, {"KMEM": off})
+
     def test_reader_retains_per_type_without_refreshing_or_resurrecting_stations(self):
         reader = publication.LastGood()
 
         def apply(generation, at, stations, *, checked=True):
-            value = {
-                "schema": publication.SCHEMA,
-                "generation": generation,
-                "publishedTicks": str(at),
-                "coverageCheckedTicks": str(at) if checked else None,
-                "stations": stations,
-            }
-            body = publication.encode(value)
-            head = {key: value[key] for key in ("schema", "generation", "publishedTicks")}
-            head.update(asset=publication.asset_name(body), bytes=len(body))
-            raw_head = publication.encode(head)
-            self.assertTrue(reader.update(raw_head, lambda _: publication.pack(body)))
-            self.assertEqual(reader.value, value)
+            self.apply_generation(reader, generation, at, at if checked else None, stations)
 
         def record(delta, kind, received, text="synthetic alpha"):
             return {
