@@ -230,10 +230,38 @@ class Publication:
         return head
 
 
+def retained_reports(value, previous):
+    # A station omitted by the current filter is no longer in this reader's scope.
+    result = {}
+    for airport, station in value["stations"].items():
+        reports = station["reports"].copy()
+        for kind, old in previous.get(airport, {}).items():
+            new = reports.get(kind)
+            if new is None:
+                # Schema 1 has no report tombstones. Coverage and expiry are separate.
+                reports[kind] = old
+                continue
+            before = timestamp_ticks(old["source"]["updatedAt"])
+            after = timestamp_ticks(new["source"]["updatedAt"])
+            if after < before:
+                reports[kind] = old
+            elif after == before:
+                conflict = (
+                    old["conflicted"]
+                    or new["conflicted"]
+                    or parse_report(old["source"], before).content
+                    != parse_report(new["source"], after).content
+                )
+                reports[kind] = {**old, "conflicted": conflict}
+        result[airport] = reports
+    return result
+
+
 class LastGood:
     def __init__(self):
         self.head = None
         self.value = None
+        self._reports = {}
         self.error = None
 
     def update(self, raw_head, fetch_asset):
@@ -248,10 +276,11 @@ class LastGood:
             ):
                 raise ValueError("Rejected regressed or conflicting static head")
             value = verify(head, fetch_asset(head["asset"]))
+            reports = retained_reports(value, self._reports)
         except (ValueError, OSError, KeyError) as exc:
             self.error = str(exc)
             return False
-        self.head, self.value, self.error = head, value, None
+        self.head, self.value, self._reports, self.error = head, value, reports, None
         return True
 
     def station(self, airport, now):
@@ -259,7 +288,7 @@ class LastGood:
         if station is None:
             return {"coverage": "unknown", "state": "unknown", "reports": {}}
         reports = {}
-        for kind, record in station["reports"].items():
+        for kind, record in self._reports[airport].items():
             stamps = (
                 timestamp_ticks(record["source"]["updatedAt"]),
                 cursor_ticks(record["receivedTicks"]),

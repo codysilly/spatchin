@@ -261,6 +261,62 @@ with provider.session(), Store(Path(sys.argv[2]), ('KMEM', 'KORD'), create=True)
 
 
 class PublicationTests(unittest.IsolatedAsyncioTestCase):
+    def test_reader_retains_per_type_without_refreshing_or_resurrecting_stations(self):
+        reader = publication.LastGood()
+
+        def apply(generation, at, stations, *, checked=True):
+            value = {
+                "schema": publication.SCHEMA,
+                "generation": generation,
+                "publishedTicks": str(at),
+                "coverageCheckedTicks": str(at) if checked else None,
+                "stations": stations,
+            }
+            body = publication.encode(value)
+            head = {key: value[key] for key in ("schema", "generation", "publishedTicks")}
+            head.update(asset=publication.asset_name(body), bytes=len(body))
+            raw_head = publication.encode(head)
+            self.assertTrue(reader.update(raw_head, lambda _: publication.pack(body)))
+            self.assertEqual(reader.value, value)
+
+        def record(delta, kind, received, text="synthetic alpha"):
+            return {
+                "source": report(delta, kind=kind, text=text),
+                "receivedTicks": str(received),
+                "conflicted": False,
+            }
+
+        old = {kind: record(0, kind, NOW) for kind in ("arr", "dep", "combined")}
+        apply(1, NOW, {"KMEM": {"coverage": "configured", "reports": old}})
+        at = NOW + FRESHNESS + SECOND
+        new = {
+            "arr": record(-1, "arr", at),
+            "dep": record(at - NOW, "dep", at),
+        }
+        apply(2, at, {"KMEM": {"coverage": "unconfigured", "reports": new}})
+        state = reader.station("KMEM", at)
+        self.assertEqual(state["coverage"], "unconfigured")
+        for kind in ("arr", "combined"):
+            self.assertEqual(state["reports"][kind], {**old[kind], "stale": True})
+        self.assertEqual(state["reports"]["dep"], {**new["dep"], "stale": False})
+
+        duplicate = record(0, "arr", at)
+        conflict = record(0, "combined", at, "different at same time")
+        reports = {"arr": duplicate, "combined": conflict}
+        apply(3, at, {"KMEM": {"coverage": "unknown", "reports": reports}}, checked=False)
+        state = reader.station("KMEM", at)
+        self.assertEqual(state["coverage"], "unknown")
+        self.assertEqual(state["reports"]["arr"], {**old["arr"], "stale": True})
+        self.assertEqual(
+            state["reports"]["combined"], {**old["combined"], "stale": True, "conflicted": True}
+        )
+        apply(4, at, {"KORD": {"coverage": "configured", "reports": {}}})
+        self.assertEqual(
+            reader.station("KMEM", at), {"coverage": "unknown", "state": "unknown", "reports": {}}
+        )
+        apply(5, at, {"KMEM": {"coverage": "configured", "reports": {}}})
+        self.assertEqual(reader.station("KMEM", at)["state"], "missing")
+
     async def test_authenticated_integrity_cache_failure_restart_and_stale_retention(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         key = secrets.token_bytes(32)
