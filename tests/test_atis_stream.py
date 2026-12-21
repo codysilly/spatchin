@@ -11,7 +11,14 @@ from random import Random
 from unittest.mock import patch
 
 from scripts.atis_stream.collector import Collector, ResponseError, SILENCE
-from scripts.atis_stream.reports import MINUTE, RETENTION, SECOND, cursor_ticks, timestamp_ticks
+from scripts.atis_stream.reports import (
+    FUTURE_TOLERANCE,
+    MINUTE,
+    RETENTION,
+    SECOND,
+    cursor_ticks,
+    timestamp_ticks,
+)
 from scripts.atis_stream.simulated import Clock, Provider, Publication, encode_event
 from scripts.atis_stream.sse import Decoder, Event
 from scripts.atis_stream.store import DEFAULT_OVERLAP, CheckpointIntegrityError, Store
@@ -439,10 +446,44 @@ class EngineTests(unittest.TestCase):
         with Store(self.path, AIRPORTS, overlap=1) as store:
             collector = Collector(store, provider, self.clock)
             self.assertEqual(collector.stream_once(), "transport")
-            self.assertEqual(provider.calls[-1][2], str(NOW))
+            self.assertEqual(provider.calls[-1][2], str(NOW - 1))
             latest = store.latest(self.clock.now)
             self.assertEqual(latest["KORD", "arr"]["report"], second)
             self.assertEqual(latest["KMEM", "arr"]["received_ticks"], received)
+
+    def test_short_overlap_recovers_on_time_airport_after_maximum_forward_skew(self):
+        elapsed = 2 * MINUTE
+        received = NOW + elapsed
+        skewed = report(elapsed + FUTURE_TOLERANCE)
+        on_time = report(elapsed, airport="KORD")
+        provider = Provider(
+            self.clock,
+            trace=[Publication(received, skewed), Publication(received + 1, on_time)],
+        )
+        provider.snapshots.append([report(-MINUTE)])
+        with self.new_store(overlap=1) as store:
+            collector, _ = self.bootstrap(store, provider=provider)
+            self.clock.advance(elapsed)
+            self.assertEqual(collector.stream_once(), "transport")
+            self.assertNotIn(("KORD", "arr"), store.latest(received))
+            point = store.checkpoint()
+            self.assertEqual(point.high_id, str(received + FUTURE_TOLERANCE))
+            self.assertEqual(point.high_ticks, received + FUTURE_TOLERANCE)
+            self.assertEqual(point.disposition, "stored")
+        # Restart after the provider's fast clock has already been overtaken.
+        self.clock.advance(FUTURE_TOLERANCE + SECOND)
+        with Store(self.path, AIRPORTS, overlap=1) as store:
+            collector = Collector(store, provider, self.clock)
+            self.assertEqual(collector.stream_once(), "transport")
+            self.assertEqual(provider.calls[-1][2], str(received - 1))
+            latest = store.latest(self.clock.now)
+            self.assertEqual(latest["KORD", "arr"]["report"], on_time)
+            self.assertEqual(latest["KMEM", "arr"]["received_ticks"], received)
+            self.assertEqual(store.checkpoint(), point)
+            self.assertEqual(collector.ledger.counts(), {"all": 1, "initial": 1, "reconnect": 1})
+            # Retention applies to the cursor we actually send, not the raw event ID.
+            self.assertEqual(store.resume(received - 1 + RETENTION - 1).state, "ready")
+            self.assertEqual(store.resume(received - 1 + RETENTION).state, "baseline")
 
     def test_bulk_attempt_limit_is_independent_and_no_automatic_baseline_occurs(self):
         provider = Provider(self.clock)

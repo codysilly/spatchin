@@ -264,10 +264,16 @@ class Store:
         if anchor > now + FUTURE_TOLERANCE:
             self.halt("checkpoint-ahead-of-clock")
             return Resume(None, "checkpoint-ahead-of-clock", "halted")
-        if now - anchor >= RETENTION - self.overlap:
+        cursor = point.candidate - self.overlap
+        if point.window_ticks is not None:
+            # A provider ID can lead its receipt clock by the full tolerance.
+            # The cursor is exclusive: retain the on-time tick at that receipt.
+            event_overlap = max(self.overlap, FUTURE_TOLERANCE + 1)
+            cursor = max(cursor, point.window_ticks - event_overlap)
+        if now - cursor >= RETENTION:
             self.require_baseline("replay-retention-expired")
             return Resume(None, "replay-retention-expired", "baseline")
-        return Resume(str(max(0, anchor - self.overlap)), point.uncertainty, "ready")
+        return Resume(str(max(0, cursor)), point.uncertainty, "ready")
 
     def apply_snapshot(self, payload, candidate, now):
         """Apply one synthetic bulk baseline with the same comparator as SSE."""
