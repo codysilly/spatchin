@@ -104,8 +104,9 @@ class Store:
         self.airports = frozenset(airports)
         if not self.airports or not self.airports <= set(catalog.values()):
             raise ValueError("Stream filter must be a nonempty subset of the C070 catalog")
-        if type(overlap) is not int or not 0 <= overlap < RETENTION:
-            raise ValueError("Replay overlap must be integer ticks below retention")
+        # The stream cursor is exclusive; distinct reports can have the same tick.
+        if type(overlap) is not int or not 0 < overlap < RETENTION:
+            raise ValueError("Replay overlap must be positive integer ticks below retention")
         if type(quarantine_limit) is not int or not 1 <= quarantine_limit <= 128:
             raise ValueError("Quarantine must retain between 1 and 128 events")
         self.overlap = overlap

@@ -400,6 +400,50 @@ class EngineTests(unittest.TestCase):
                 collector.ledger.counts(), {"all": 1, "initial": 1, "reconnect": 5, "stations": 2}
             )
 
+    def test_denied_optional_bulk_refresh_does_not_invalidate_checkpoint(self):
+        provider = Provider(self.clock)
+        provider.snapshots.extend([[report(-MINUTE)] for _ in range(5)])
+        with self.new_store() as store:
+            collector, _ = self.bootstrap(store, provider=provider)
+            for _ in range(4):
+                self.assertEqual(collector.bootstrap(reconcile=True), "ready")
+            before = store.checkpoint()
+            self.assertEqual(collector.bootstrap(reconcile=True), "request-limit")
+            self.assertEqual(store.checkpoint(), before)
+            self.assertEqual(len(provider.calls), 5)
+        with Store(self.path, AIRPORTS) as store:
+            collector = Collector(store, provider, self.clock)
+            provider.streams.append([(0, encode_event(report(1)))])
+            self.assertEqual(collector.stream_once(), "transport")
+            before = store.checkpoint()
+            self.assertEqual(collector.bootstrap(reconcile=True), "backoff")
+            self.assertEqual(store.checkpoint(), before)
+            self.assertEqual(len(provider.calls), 6)
+            self.assertEqual(collector.ledger.counts(), {"all": 5, "initial": 1})
+
+    def test_minimum_overlap_recovers_distinct_airport_at_same_tick_after_restart(self):
+        with self.assertRaisesRegex(ValueError, "positive"):
+            self.new_store(overlap=0)
+        first, second = report(1), report(1, airport="KORD")
+        trace = [Publication(NOW + 1, first), Publication(NOW + SECOND, second)]
+        provider = Provider(self.clock, trace=trace)
+        provider.snapshots.append([report(-MINUTE)])
+        with self.new_store(overlap=1) as store:
+            collector, _ = self.bootstrap(store, provider=provider)
+            self.clock.advance(1)
+            self.assertEqual(collector.stream_once(), "transport")
+            self.assertEqual(store.checkpoint().high_ticks, NOW + 1)
+            self.assertNotIn(("KORD", "arr"), store.latest(self.clock.now))
+            received = store.latest(self.clock.now)["KMEM", "arr"]["received_ticks"]
+            self.clock.advance(collector.ledger.not_before() - self.clock.now)
+        with Store(self.path, AIRPORTS, overlap=1) as store:
+            collector = Collector(store, provider, self.clock)
+            self.assertEqual(collector.stream_once(), "transport")
+            self.assertEqual(provider.calls[-1][2], str(NOW))
+            latest = store.latest(self.clock.now)
+            self.assertEqual(latest["KORD", "arr"]["report"], second)
+            self.assertEqual(latest["KMEM", "arr"]["received_ticks"], received)
+
     def test_bulk_attempt_limit_is_independent_and_no_automatic_baseline_occurs(self):
         provider = Provider(self.clock)
         with self.new_store() as store:

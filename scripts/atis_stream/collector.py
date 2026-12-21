@@ -70,12 +70,12 @@ class Collector:
         try:
             candidate = self._now()
             plan = self.store.resume(candidate)
-            if plan.state == "ready" and reconcile:
-                self.store.require_baseline("explicit-reconciliation")
-                plan = self.store.resume(candidate)
-            if plan.state != "baseline":
+            if plan.state != "baseline" and not (plan.state == "ready" and reconcile):
                 return plan.state
             reservation = self.ledger.reserve("all", candidate)
+            if plan.state == "ready":
+                # A denied optional refresh must not invalidate a usable stream cursor.
+                self.store.require_baseline("explicit-reconciliation")
             try:
                 payload = self.provider.snapshot()
                 now = self._now()
