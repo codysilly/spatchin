@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-22T04:10:56.405534Z",
+  "updated_utc": "2026-12-22T04:21:10.434418Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -783,25 +783,30 @@
     },
     {
       "icaoId": "KCRP",
-      "receiptTime": "2026-12-22T03:58:21.126Z",
-      "obsTime": 1797911700,
-      "reportTime": "2026-12-22T03:55:00.000Z",
-      "temp": 13.9,
-      "dewp": 13.9,
+      "receiptTime": "2026-12-22T04:19:35.717Z",
+      "obsTime": 1797912960,
+      "reportTime": "2026-12-22T04:16:00.000Z",
+      "temp": 12.8,
+      "dewp": 12.8,
       "wdir": 130,
-      "wspd": 6,
-      "visib": 0.5,
-      "altim": 1011.9,
+      "wspd": 5,
+      "visib": 0.25,
+      "altim": 1011.6,
       "qcField": 4,
       "wxString": "FG",
       "metarType": "SPECI",
-      "rawOb": "SPECI KCRP 220355Z 13006KT 1/2SM R13/P6000FT FG SCT000 14/14 A2988 RMK AO2 FG SCT000 T01390139",
+      "rawOb": "SPECI KCRP 220416Z 13005KT 1/4SM R13/3000VP6000FT FG SCT000 BKN003 13/13 A2987 RMK AO2 FG SCT000 T01280128",
       "lat": 27.7734,
       "lon": -97.513,
       "elev": 11,
       "name": "Corpus Christi Intl, TX, US",
-      "cover": "SCT",
-      "clouds": [],
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "BKN",
+          "base": 300
+        }
+      ],
       "fltCat": "LIFR"
     },
     {
@@ -1943,7 +1948,7 @@
     },
     {
       "icaoId": "KLRD",
-      "receiptTime": "2026-12-22T04:09:35.500Z",
+      "receiptTime": "2026-12-22T04:10:07.863Z",
       "obsTime": 1797912480,
       "reportTime": "2026-12-22T04:08:00.000Z",
       "temp": 12,
@@ -3579,25 +3584,28 @@
     },
     {
       "icaoId": "KTYS",
-      "receiptTime": "2026-12-22T03:56:39.109Z",
-      "obsTime": 1797911580,
-      "reportTime": "2026-12-22T04:00:00.000Z",
+      "receiptTime": "2026-12-22T04:20:39.994Z",
+      "obsTime": 1797913140,
+      "reportTime": "2026-12-22T04:19:00.000Z",
       "temp": 3.9,
       "dewp": 0.6,
-      "wdir": 0,
-      "wspd": 0,
+      "wdir": 60,
+      "wspd": 3,
       "visib": "10+",
-      "altim": 1019,
-      "slp": 1019,
+      "altim": 1018.7,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KTYS 220353Z 00000KT 10SM SCT250 04/01 A3009 RMK AO2 SLP190 T00390006",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KTYS 220419Z 06003KT 10SM FEW002 SCT250 04/01 A3008 RMK AO2 T00390006 ",
       "lat": 35.818,
       "lon": -83.9857,
       "elev": 300,
       "name": "Knoxville/Tyson Arpt, TN, US",
       "cover": "SCT",
       "clouds": [
+        {
+          "cover": "FEW",
+          "base": 200
+        },
         {
           "cover": "SCT",
           "base": 25000
