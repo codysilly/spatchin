@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-22T14:10:50.942743Z",
+  "updated_utc": "2026-12-22T14:20:50.701104Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -499,7 +499,7 @@
     },
     {
       "icaoId": "KBTV",
-      "receiptTime": "2026-12-22T14:09:03.478Z",
+      "receiptTime": "2026-12-22T14:10:05.265Z",
       "obsTime": 1797948360,
       "reportTime": "2026-12-22T14:06:00.000Z",
       "temp": 0,
@@ -1341,21 +1341,20 @@
     },
     {
       "icaoId": "KFWA",
-      "receiptTime": "2026-12-22T13:58:25.519Z",
-      "obsTime": 1797947640,
-      "reportTime": "2026-12-22T14:00:00.000Z",
+      "receiptTime": "2026-12-22T14:14:03.922Z",
+      "obsTime": 1797948600,
+      "reportTime": "2026-12-22T14:10:00.000Z",
       "temp": 7.8,
       "dewp": 6.1,
-      "wdir": 180,
-      "wspd": 9,
-      "visib": 6,
+      "wdir": 170,
+      "wspd": 8,
+      "visib": "10+",
       "altim": 1013,
-      "slp": 1013.4,
       "qcField": 12,
-      "wxString": "-DZ BR",
+      "wxString": "-DZ",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KFWA 221354Z 18009KT 6SM -DZ BR OVC033 08/06 A2991 RMK AO2 SLP134 P0000 T00780061 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KFWA 221410Z 17008KT 10SM -DZ BKN028 OVC035 08/06 A2991 RMK AO2 P0000 T00780061 $",
       "lat": 40.9725,
       "lon": -85.2064,
       "elev": 243,
@@ -1363,11 +1362,15 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "BKN",
+          "base": 2800
+        },
+        {
           "cover": "OVC",
-          "base": 3300
+          "base": 3500
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KGEG",
