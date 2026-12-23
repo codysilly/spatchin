@@ -141,4 +141,3 @@ test('SPA-68 uses a single structural foundation and removes old theme rules', (
       'preserved structural rule ' + active,
     );
 });
-
