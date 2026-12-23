@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-23T17:48:45.953771Z",
+  "updated_utc": "2026-12-23T17:58:37.939849Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -4535,53 +4535,162 @@
     },
     {
       "icaoId": "KMKE",
-      "rawTAF": "TAF KMKE 231530Z 2316/2418 15014G24KT 4SM BR OVC004 FM231800 16012G23KT P6SM OVC008 FM232200 15015G26KT 4SM -TSRA BR OVC010CB FM240200 22016G27KT P6SM OVC015 PROB30 2402/2404 -FZRA FM240700 24018G30KT P6SM OVC025 PROB30 2408/2411 4SM -SHSN OVC015 FM241200 25024G36KT P6SM OVC035",
-      "issueTime": "2026-12-23T15:30:00.000Z",
-      "validTimeFrom": 1798041600,
-      "validTimeTo": 1798135200,
+      "rawTAF": "TAF KMKE 231752Z 2318/2424 15013G23KT 1 1/2SM BR OVC003 FM232000 15014G22KT 4SM -SHRA BR OVC006 PROB30 2321/2324 -TSRA OVC010CB FM240100 24014G23KT P6SM -SHRA OVC011 PROB30 2401/2403 4SM -FZRA FM240400 24016G24KT P6SM BKN012 PROB30 2404/2408 4SM -SHSN FM241000 24022G32KT P6SM -SHRA SCT015 BKN020 FM241800 25020G35KT P6SM BKN035",
+      "issueTime": "2026-12-23T17:52:00.000Z",
+      "validTimeFrom": 1798048800,
+      "validTimeTo": 1798156800,
       "fcsts": [
         {
-          "timeFrom": 1798041600,
-          "timeTo": 1798048800,
+          "timeFrom": 1798048800,
+          "timeTo": 1798056000,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
           "wdir": 150,
+          "wspd": 13,
+          "wgst": 23
+        },
+        {
+          "timeFrom": 1798056000,
+          "timeTo": 1798074000,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 150,
           "wspd": 14,
+          "wgst": 22
+        },
+        {
+          "timeFrom": 1798059600,
+          "timeTo": 1798070400,
+          "timeBec": null,
+          "fcstChange": "PROB",
+          "probability": 30,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798074000,
+          "timeTo": 1798084800,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 240,
+          "wspd": 14,
+          "wgst": 23
+        },
+        {
+          "timeFrom": 1798074000,
+          "timeTo": 1798081200,
+          "timeBec": null,
+          "fcstChange": "PROB",
+          "probability": 30,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798084800,
+          "timeTo": 1798106400,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 240,
+          "wspd": 16,
           "wgst": 24
         },
         {
+          "timeFrom": 1798084800,
+          "timeTo": 1798099200,
+          "timeBec": null,
+          "fcstChange": "PROB",
+          "probability": 30,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798106400,
+          "timeTo": 1798135200,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 240,
+          "wspd": 22,
+          "wgst": 32
+        },
+        {
+          "timeFrom": 1798135200,
+          "timeTo": 1798156800,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 250,
+          "wspd": 20,
+          "wgst": 35
+        }
+      ]
+    },
+    {
+      "icaoId": "KMSN",
+      "rawTAF": "TAF KMSN 231752Z 2318/2418 17014KT 3SM -DZ BR OVC004 FM232000 16013KT 3SM -SHRA OVC006 FM232200 27011G21KT 4SM -SHRA OVC006 PROB30 2322/2324 -FZRA FM240000 29011G20KT P6SM OVC006 PROB30 2401/2404 4SM -SHRASN FM240600 27013G23KT P6SM -SHSN OVC010 FM240800 25016G30KT P6SM BKN016 PROB30 2408/2413 4SM -SHSN OVC008",
+      "issueTime": "2026-12-23T17:52:00.000Z",
+      "validTimeFrom": 1798048800,
+      "validTimeTo": 1798135200,
+      "fcsts": [
+        {
           "timeFrom": 1798048800,
+          "timeTo": 1798056000,
+          "timeBec": null,
+          "fcstChange": null,
+          "probability": null,
+          "wdir": 170,
+          "wspd": 14,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798056000,
           "timeTo": 1798063200,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
           "wdir": 160,
-          "wspd": 12,
-          "wgst": 23
+          "wspd": 13,
+          "wgst": null
         },
         {
           "timeFrom": 1798063200,
-          "timeTo": 1798077600,
+          "timeTo": 1798070400,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 150,
-          "wspd": 15,
-          "wgst": 26
+          "wdir": 270,
+          "wspd": 11,
+          "wgst": 21
         },
         {
-          "timeFrom": 1798077600,
-          "timeTo": 1798095600,
+          "timeFrom": 1798063200,
+          "timeTo": 1798070400,
+          "timeBec": null,
+          "fcstChange": "PROB",
+          "probability": 30,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798070400,
+          "timeTo": 1798092000,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 220,
-          "wspd": 16,
-          "wgst": 27
+          "wdir": 290,
+          "wspd": 11,
+          "wgst": 20
         },
         {
-          "timeFrom": 1798077600,
+          "timeFrom": 1798074000,
           "timeTo": 1798084800,
           "timeBec": null,
           "fcstChange": "PROB",
@@ -4591,113 +4700,34 @@
           "wgst": null
         },
         {
-          "timeFrom": 1798095600,
-          "timeTo": 1798113600,
+          "timeFrom": 1798092000,
+          "timeTo": 1798099200,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 240,
-          "wspd": 18,
-          "wgst": 30
+          "wdir": 270,
+          "wspd": 13,
+          "wgst": 23
         },
         {
           "timeFrom": 1798099200,
-          "timeTo": 1798110000,
-          "timeBec": null,
-          "fcstChange": "PROB",
-          "probability": 30,
-          "wdir": null,
-          "wspd": null,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1798113600,
           "timeTo": 1798135200,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
           "wdir": 250,
-          "wspd": 24,
-          "wgst": 36
-        }
-      ]
-    },
-    {
-      "icaoId": "KMSN",
-      "rawTAF": "TAF KMSN 231544Z 2316/2412 14014G22KT 6SM BR OVC006 FM232000 16012G22KT 6SM -SHRA OVC007 FM232200 28012G22KT 3SM -RA BR OVC008 PROB30 2323/2401 -FZRA FM240200 28015G26KT P6SM OVC008 PROB30 2403/2406 4SM -SHSN FM240600 26016G30KT P6SM OVC015",
-      "issueTime": "2026-12-23T15:44:00.000Z",
-      "validTimeFrom": 1798041600,
-      "validTimeTo": 1798113600,
-      "fcsts": [
-        {
-          "timeFrom": 1798041600,
-          "timeTo": 1798056000,
-          "timeBec": null,
-          "fcstChange": null,
-          "probability": null,
-          "wdir": 140,
-          "wspd": 14,
-          "wgst": 22
-        },
-        {
-          "timeFrom": 1798056000,
-          "timeTo": 1798063200,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
-          "wdir": 160,
-          "wspd": 12,
-          "wgst": 22
-        },
-        {
-          "timeFrom": 1798063200,
-          "timeTo": 1798077600,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
-          "wdir": 280,
-          "wspd": 12,
-          "wgst": 22
-        },
-        {
-          "timeFrom": 1798066800,
-          "timeTo": 1798074000,
-          "timeBec": null,
-          "fcstChange": "PROB",
-          "probability": 30,
-          "wdir": null,
-          "wspd": null,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1798077600,
-          "timeTo": 1798092000,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
-          "wdir": 280,
-          "wspd": 15,
-          "wgst": 26
-        },
-        {
-          "timeFrom": 1798081200,
-          "timeTo": 1798092000,
-          "timeBec": null,
-          "fcstChange": "PROB",
-          "probability": 30,
-          "wdir": null,
-          "wspd": null,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1798092000,
-          "timeTo": 1798113600,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
-          "wdir": 260,
           "wspd": 16,
           "wgst": 30
+        },
+        {
+          "timeFrom": 1798099200,
+          "timeTo": 1798117200,
+          "timeBec": null,
+          "fcstChange": "PROB",
+          "probability": 30,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null
         }
       ]
     },
