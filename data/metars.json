@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-23T00:20:57.010672Z",
+  "updated_utc": "2026-12-23T00:30:55.408464Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2837,35 +2837,36 @@
     },
     {
       "icaoId": "KOKC",
-      "receiptTime": "2026-12-23T00:01:26.328Z",
-      "obsTime": 1797983520,
-      "reportTime": "2026-12-23T00:00:00.000Z",
+      "receiptTime": "2026-12-23T00:26:08.042Z",
+      "obsTime": 1797985380,
+      "reportTime": "2026-12-23T00:23:00.000Z",
       "temp": 15.6,
       "dewp": 10.6,
-      "wdir": 150,
+      "wdir": 180,
       "wspd": 12,
       "visib": "10+",
-      "altim": 994.7,
-      "slp": 993.7,
-      "qcField": 5,
-      "presTend": -2.5,
-      "maxT": 17.8,
-      "minT": 15,
-      "pcp6hr": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KOKC 222352Z COR 15012KT 10SM SCT110 BKN250 16/11 A2937 RMK AO2 SLP937 OCNL LTG DSNT S-SW CB DSNT S-SW MOV NE 60000 T01560106 10178 20150 58025",
+      "altim": 996,
+      "qcField": 4,
+      "wxString": "TSRA",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KOKC 230023Z 18012KT 10SM TSRA FEW033CB BKN110 OVC250 16/11 A2941 RMK AO2 RAB19 TSE17B19 PRESRR FRQ LTGICCG OHD TS OHD MOV NE P0000 T01560106",
       "lat": 35.3843,
       "lon": -97.6003,
       "elev": 391,
       "name": "Oklahoma City/Will Rogers Intl, OK, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 11000
+          "cover": "FEW",
+          "base": 3300
         },
         {
           "cover": "BKN",
+          "base": 11000
+        },
+        {
+          "cover": "OVC",
           "base": 25000
         }
       ],
@@ -3412,19 +3413,19 @@
     },
     {
       "icaoId": "KRST",
-      "receiptTime": "2026-12-23T00:08:25.244Z",
-      "obsTime": 1797984240,
-      "reportTime": "2026-12-23T00:04:00.000Z",
+      "receiptTime": "2026-12-23T00:28:11.948Z",
+      "obsTime": 1797985500,
+      "reportTime": "2026-12-23T00:25:00.000Z",
       "temp": 1.7,
-      "dewp": 1.1,
+      "dewp": 0.6,
       "wdir": 330,
-      "wspd": 12,
-      "visib": 2.5,
-      "altim": 1001.1,
+      "wspd": 15,
+      "visib": 3,
+      "altim": 1001.4,
       "qcField": 4,
       "wxString": "BR",
       "metarType": "SPECI",
-      "rawOb": "SPECI KRST 230004Z 33012KT 2 1/2SM BR OVC005 02/01 A2956 RMK AO2 CIG 003V008 T00170011",
+      "rawOb": "SPECI KRST 230025Z 33015KT 3SM BR OVC006 02/01 A2957 RMK AO2 T00170006",
       "lat": 43.904,
       "lon": -92.4921,
       "elev": 398,
@@ -3433,7 +3434,7 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 500
+          "base": 600
         }
       ],
       "fltCat": "IFR"
@@ -3536,25 +3537,19 @@
     },
     {
       "icaoId": "KSAV",
-      "receiptTime": "2026-12-22T23:56:31.510Z",
-      "obsTime": 1797983580,
-      "reportTime": "2026-12-23T00:00:00.000Z",
-      "temp": 16.1,
-      "dewp": 13.9,
-      "wdir": 90,
-      "wspd": 8,
-      "visib": 9,
+      "receiptTime": "2026-12-23T00:30:29.689Z",
+      "obsTime": 1797985680,
+      "reportTime": "2026-12-23T00:28:00.000Z",
+      "temp": 15.6,
+      "dewp": 14.4,
+      "wdir": 80,
+      "wspd": 7,
+      "visib": "10+",
       "altim": 1019.4,
-      "slp": 1019.2,
       "qcField": 4,
-      "wxString": "-RA",
-      "presTend": 0.7,
-      "maxT": 21.1,
-      "minT": 16.1,
-      "precip": 0.005,
-      "pcp6hr": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KSAV 222353Z 09008KT 9SM -RA BKN010 OVC014 16/14 A3010 RMK AO2 RAB48 SLP192 P0000 60000 T01610139 10211 20161 53007",
+      "precip": 0.02,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSAV 230028Z 08007KT 10SM BKN007 OVC050 16/14 A3010 RMK AO2 RAE17 P0002 T01560144",
       "lat": 32.1313,
       "lon": -81.2023,
       "elev": 10,
@@ -3563,14 +3558,14 @@
       "clouds": [
         {
           "cover": "BKN",
-          "base": 1000
+          "base": 700
         },
         {
           "cover": "OVC",
-          "base": 1400
+          "base": 5000
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KSBD",
