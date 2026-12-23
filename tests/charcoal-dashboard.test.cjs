@@ -118,7 +118,10 @@ test('compact airport and METAR markup retain their structural and font contract
 
 test('SPA-68 uses a single structural foundation and removes old theme rules', () => {
   const foundation = readFileSync('styles.css', 'utf8');
-  assert.equal((html.match(/rel="stylesheet" href="[^"]+\.css"/g) || []).length, 2);
+  assert.deepEqual(
+    [...html.matchAll(/rel="stylesheet" href="([^"]+\.css)"/g)].map((match) => match[1]),
+    ['styles.css', 'charcoal-dashboard.css', 'theme.css'],
+  );
   assert.ok(html.indexOf('styles.css') < html.indexOf('charcoal-dashboard.css'));
   assert.ok(!html.includes('href="dashboard.css"'));
   assert.doesNotMatch(foundation, /--bg\s*:\s*(?:#0b1520|#061321)\b/i);

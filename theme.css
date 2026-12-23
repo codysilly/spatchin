@@ -1,0 +1,108 @@
+/* Manila theme: warm ivory workstation colours. Dark remains the default. */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 0;
+  border: 1px solid var(--line, #666);
+  background: transparent;
+  color: var(--text, #eee);
+  cursor: pointer;
+}
+.theme-toggle:focus-visible { outline: 2px solid var(--blue, #82d9ff); outline-offset: 2px; }
+.theme-toggle .theme-moon, :root[data-theme="light"] .theme-toggle .theme-sun { display: none; }
+:root[data-theme="light"] .theme-toggle .theme-moon { display: block; }
+.ui16-topbar > .header-right {
+  display: grid;
+  grid-template-columns: auto 44px;
+  align-items: center;
+  column-gap: 8px;
+}
+.header-right > a, .header-right > .clock { grid-column: 1; }
+.header-right > .theme-toggle { grid-column: 2; grid-row: 1 / span 2; }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eddfc0;
+  --panel: #fff5df;
+  --panel2: #fff5df;
+  --ui15-card-surface: #fff5df;
+  --ui15-card-border: #c8b99a;
+  --ui15-card-hover: #f5e8cc;
+  --line: #c8b99a;
+  --text: #202020;
+  --muted: #625b4d;
+  --blue: #075b72;
+  --amber: #825300;
+  --green: #246b36;
+  --red: #b32121;
+  --flight-vfr: #246b36;
+  --flight-mvfr: #075b72;
+  --flight-ifr: #b32121;
+  --flight-lifr: #9b237b;
+  background: #f5e8cc;
+}
+:root[data-theme="light"] body { background: #f5e8cc; color: var(--text); }
+:root[data-theme="light"] .aura-bg { display: none; }
+:root[data-theme="light"] .wip-banner {
+  background: #f1d9a4;
+  color: #654100;
+  border-bottom-color: var(--amber);
+}
+:root[data-theme="light"] button:hover,
+:root[data-theme="light"] .runway-row [aria-expanded="true"],
+:root[data-theme="light"] .airport-remove:hover { background: #eddfc0; }
+:root[data-theme="light"] .brand .brand-reload:hover { background: none; }
+:root[data-theme="light"] a:hover,
+:root[data-theme="light"] .metar-panel .report-source:hover,
+:root[data-theme="light"] .taf .taf-copy .report-source:hover { color: #034459; }
+:root[data-theme="light"] .forecast-controls select,
+:root[data-theme="light"] .forecast-controls select option,
+:root[data-theme="light"] .scan-title,
+:root[data-theme="light"] .notam-summary .reader-notice .reader-raw,
+:root[data-theme="light"] .inline-reader .reader-notice .reader-raw,
+:root[data-theme="light"] .airport .airport-head .icao,
+:root[data-theme="light"] .airport .airport-head .airport-collapse { color: var(--text); }
+:root[data-theme="light"] .notice-table th,
+:root[data-theme="light"] .notice-table td,
+:root[data-theme="light"] .notam-reader,
+:root[data-theme="light"] .reader-notice,
+:root[data-theme="light"] .airport-notam-list .reader-notice,
+:root[data-theme="light"] .expand { border-color: var(--line); }
+:root[data-theme="light"] .notice { background: #f1d9a4; color: var(--amber); border-color: var(--amber); }
+:root[data-theme="light"] .tag { border-color: var(--amber); }
+:root[data-theme="light"] .inline-reader:focus-visible,
+:root[data-theme="light"] .notam-reader :focus-visible,
+:root[data-theme="light"] .notam-transport button:focus-visible { outline-color: var(--blue); }
+/* The category rail uses pale fills and a dark label, not text-status colours. */
+:root[data-theme="light"] .airport-category-rail.rail-category-vfr { --airport-category-color: #a9d4a0; }
+:root[data-theme="light"] .airport-category-rail.rail-category-mvfr { --airport-category-color: #a5d6ea; }
+:root[data-theme="light"] .airport-category-rail.rail-category-ifr { --airport-category-color: #ed9e9e; }
+:root[data-theme="light"] .airport-category-rail.rail-category-lifr { --airport-category-color: #e7a7d7; }
+:root[data-theme="light"] .airport-category-rail.rail-category-unavailable { --airport-category-color: #c8b99a; }
+/* SCAN's configured foreground/background colours remain user-controlled. */
+:root[data-theme="light"] mark.scan-current { outline-color: #202020; box-shadow: 0 0 0 4px #fff5df; }
+
+/* Backend shares the stored choice, without inheriting dashboard layout rules. */
+:root.backend-page[data-theme="light"] header,
+:root.backend-page[data-theme="light"] th { background: var(--bg); }
+:root.backend-page[data-theme="light"] table,
+:root.backend-page[data-theme="light"] button,
+:root.backend-page[data-theme="light"] input { background: var(--panel2); color: var(--text); }
+:root.backend-page[data-theme="light"] header,
+:root.backend-page[data-theme="light"] .scroll,
+:root.backend-page[data-theme="light"] th,
+:root.backend-page[data-theme="light"] td,
+:root.backend-page[data-theme="light"] button,
+:root.backend-page[data-theme="light"] input { border-color: var(--line); }
+:root.backend-page[data-theme="light"] a { color: var(--blue); }
+:root.backend-page[data-theme="light"] p,
+:root.backend-page[data-theme="light"] footer,
+:root.backend-page[data-theme="light"] caption,
+:root.backend-page[data-theme="light"] td:is([data-state="not configured"], [data-state="unknown"]) { color: var(--muted); }
+:root.backend-page[data-theme="light"] td:is([data-state="current"], [data-state="present"]) { color: var(--green); }
+:root.backend-page[data-theme="light"] .warning,
+:root.backend-page[data-theme="light"] td:is([data-state="stale"], [data-state="expired"], [data-state="partial"], [data-state="coverage unknown"]) { color: var(--amber); }
+:root.backend-page[data-theme="light"] td:is([data-state="missing"], [data-state="unavailable"]) { color: var(--red); }
