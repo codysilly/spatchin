@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-24T02:20:51.875625Z",
+  "updated_utc": "2026-12-24T02:30:52.202722Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -679,20 +679,20 @@
     },
     {
       "icaoId": "KCHA",
-      "receiptTime": "2026-12-24T01:56:22.336Z",
-      "obsTime": 1798077180,
-      "reportTime": "2026-12-24T02:00:00.000Z",
+      "receiptTime": "2026-12-24T02:28:04.631Z",
+      "obsTime": 1798079040,
+      "reportTime": "2026-12-24T02:24:00.000Z",
       "temp": 16.7,
       "dewp": 16.1,
-      "wdir": 180,
+      "wdir": 230,
       "wspd": 6,
-      "visib": 8,
-      "altim": 1001.4,
-      "slp": 1001,
+      "visib": 6,
+      "altim": 1001.8,
       "qcField": 12,
-      "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KCHA 240153Z 18006KT 8SM SCT015 BKN022 OVC045 17/16 A2957 RMK AO2 RAB12E21 SLP010 P0000 T01670161 $",
+      "wxString": "-RA BR",
+      "precip": 0.01,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCHA 240224Z 23006KT 6SM -RA BR SCT008 BKN015 OVC020 17/16 A2958 RMK AO2 RAB08 P0001 T01670161 $",
       "lat": 35.0336,
       "lon": -85.2004,
       "elev": 203,
@@ -701,36 +701,35 @@
       "clouds": [
         {
           "cover": "SCT",
-          "base": 1500
+          "base": 800
         },
         {
           "cover": "BKN",
-          "base": 2200
+          "base": 1500
         },
         {
           "cover": "OVC",
-          "base": 4500
+          "base": 2000
         }
       ],
       "fltCat": "MVFR"
     },
     {
       "icaoId": "KCHS",
-      "receiptTime": "2026-12-24T01:58:25.322Z",
-      "obsTime": 1798077360,
-      "reportTime": "2026-12-24T02:00:00.000Z",
+      "receiptTime": "2026-12-24T02:22:08.961Z",
+      "obsTime": 1798078740,
+      "reportTime": "2026-12-24T02:19:00.000Z",
       "temp": 20.6,
       "dewp": 20.6,
-      "wdir": 100,
-      "wspd": 4,
+      "wdir": 90,
+      "wspd": 5,
       "visib": 5,
-      "altim": 1009.2,
-      "slp": 1009.1,
+      "altim": 1008.9,
       "qcField": 12,
-      "wxString": "-RA BR",
-      "precip": 0.03,
-      "metarType": "METAR",
-      "rawOb": "METAR KCHS 240156Z 10004KT 5SM -RA BR OVC005 21/21 A2980 RMK AO2 SLP091 P0003 T02060206 $",
+      "wxString": "RA BR",
+      "precip": 0.04,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCHS 240219Z 09005KT 5SM RA BR FEW005 BKN015 OVC020 21/21 A2979 RMK AO2 CB DSNT S AND SW P0004 T02060206 $",
       "lat": 32.8995,
       "lon": -80.0407,
       "elev": 12,
@@ -738,11 +737,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "OVC",
+          "cover": "FEW",
           "base": 500
+        },
+        {
+          "cover": "BKN",
+          "base": 1500
+        },
+        {
+          "cover": "OVC",
+          "base": 2000
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KCID",
@@ -970,20 +977,20 @@
     },
     {
       "icaoId": "KDAY",
-      "receiptTime": "2026-12-24T02:00:14.456Z",
-      "obsTime": 1798077360,
-      "reportTime": "2026-12-24T02:00:00.000Z",
+      "receiptTime": "2026-12-24T02:26:24.162Z",
+      "obsTime": 1798078920,
+      "reportTime": "2026-12-24T02:22:00.000Z",
       "temp": 13.9,
       "dewp": 12.8,
       "wdir": 160,
-      "wspd": 11,
+      "wspd": 13,
       "visib": "10+",
-      "altim": 995.3,
-      "slp": 995.1,
+      "altim": 994.7,
       "qcField": 12,
-      "precip": 0.06,
-      "metarType": "METAR",
-      "rawOb": "METAR KDAY 240156Z 16011KT 10SM FEW008 BKN012 OVC030 14/13 A2939 RMK AO2 SLP951 RAE05B13E49 P0006 T01390128 $",
+      "wxString": "-RA",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KDAY 240222Z 16013KT 10SM -RA SCT009 BKN027 OVC055 14/13 A2937 RMK AO2 RAB17 P0000 T01390128 $",
       "lat": 39.9064,
       "lon": -84.2185,
       "elev": 303,
@@ -991,16 +998,16 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 800
+          "cover": "SCT",
+          "base": 900
         },
         {
           "cover": "BKN",
-          "base": 1200
+          "base": 2700
         },
         {
           "cover": "OVC",
-          "base": 3000
+          "base": 5500
         }
       ],
       "fltCat": "MVFR"
@@ -1090,22 +1097,21 @@
     },
     {
       "icaoId": "KDLH",
-      "receiptTime": "2026-12-24T01:58:30.837Z",
-      "obsTime": 1798077300,
-      "reportTime": "2026-12-24T02:00:00.000Z",
+      "receiptTime": "2026-12-24T02:24:14.220Z",
+      "obsTime": 1798078860,
+      "reportTime": "2026-12-24T02:21:00.000Z",
       "temp": -7.8,
       "dewp": -10,
-      "wdir": 320,
-      "wspd": 16,
+      "wdir": 330,
+      "wspd": 17,
       "wgst": 26,
       "visib": 8,
-      "altim": 990.9,
-      "slp": 993.5,
+      "altim": 990.6,
       "qcField": 12,
       "wxString": "-SN BLSN",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KDLH 240155Z 32016G26KT 8SM -SN BLSN BKN016 OVC043 M08/M10 A2926 RMK AO2 PK WND 33028/0126 SLP935 FLURRIES P0000 T10781100 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KDLH 240221Z 33017G26KT 8SM -SN BLSN OVC014 M08/M10 A2925 RMK AO2 PK WND 33026/0216 FLURRIES P0000 T10781100 $",
       "lat": 46.8435,
       "lon": -92.1866,
       "elev": 434,
@@ -1113,19 +1119,15 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 1600
-        },
-        {
           "cover": "OVC",
-          "base": 4300
+          "base": 1400
         }
       ],
       "fltCat": "MVFR"
     },
     {
       "icaoId": "KDSM",
-      "receiptTime": "2026-12-24T02:19:07.445Z",
+      "receiptTime": "2026-12-24T02:21:03.286Z",
       "obsTime": 1798078560,
       "reportTime": "2026-12-24T02:16:00.000Z",
       "temp": -7.2,
@@ -1261,27 +1263,35 @@
     },
     {
       "icaoId": "KFAR",
-      "receiptTime": "2026-12-24T01:56:25.551Z",
-      "obsTime": 1798077180,
-      "reportTime": "2026-12-24T02:00:00.000Z",
-      "temp": -9.4,
+      "receiptTime": "2026-12-24T02:28:07.977Z",
+      "obsTime": 1798079100,
+      "reportTime": "2026-12-24T02:25:00.000Z",
+      "temp": -10,
       "dewp": -15.6,
       "wdir": 330,
-      "wspd": 25,
-      "wgst": 34,
+      "wspd": 20,
+      "wgst": 33,
       "visib": "10+",
       "altim": 1005.8,
-      "slp": 1007.4,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KFAR 240153Z 33025G34KT 10SM CLR M09/M16 A2970 RMK AO2 PK WND 33034/0151 SLP074 T10941156",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KFAR 240225Z 33020G33KT 10SM SCT020 BKN028 M10/M16 A2970 RMK AO2 PK WND 33036/0206 T11001156",
       "lat": 46.9242,
       "lon": -96.8119,
       "elev": 276,
       "name": "Fargo/Hector Intl, ND, US",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "VFR"
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "SCT",
+          "base": 2000
+        },
+        {
+          "cover": "BKN",
+          "base": 2800
+        }
+      ],
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KFAT",
@@ -1345,21 +1355,20 @@
     },
     {
       "icaoId": "KFNT",
-      "receiptTime": "2026-12-24T01:56:22.452Z",
-      "obsTime": 1798077180,
-      "reportTime": "2026-12-24T02:00:00.000Z",
+      "receiptTime": "2026-12-24T02:29:34.754Z",
+      "obsTime": 1798079220,
+      "reportTime": "2026-12-24T02:27:00.000Z",
       "temp": 11.7,
       "dewp": 11.1,
-      "wdir": 180,
-      "wspd": 7,
-      "visib": 4,
-      "altim": 995.3,
-      "slp": 995.5,
+      "wdir": 150,
+      "wspd": 6,
+      "visib": 6,
+      "altim": 994.3,
       "qcField": 4,
-      "wxString": "-RA BR",
-      "precip": 0.02,
-      "metarType": "METAR",
-      "rawOb": "METAR KFNT 240153Z 18007KT 4SM -RA BR FEW006 BKN011 OVC047 12/11 A2939 RMK AO2 RAB25 SLP955 P0002 T01170111",
+      "wxString": "RA BR",
+      "precip": 0.07,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KFNT 240227Z 15006KT 6SM RA BR BKN006 OVC012 12/11 A2936 RMK AO2 PRESFR P0007 T01170111",
       "lat": 42.9669,
       "lon": -83.75,
       "elev": 235,
@@ -1367,19 +1376,15 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "FEW",
+          "cover": "BKN",
           "base": 600
         },
         {
-          "cover": "BKN",
-          "base": 1100
-        },
-        {
           "cover": "OVC",
-          "base": 4700
+          "base": 1200
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KFSD",
@@ -1606,21 +1611,20 @@
     },
     {
       "icaoId": "KGSP",
-      "receiptTime": "2026-12-24T01:56:24.063Z",
-      "obsTime": 1798077180,
-      "reportTime": "2026-12-24T02:00:00.000Z",
+      "receiptTime": "2026-12-24T02:22:05.157Z",
+      "obsTime": 1798078680,
+      "reportTime": "2026-12-24T02:18:00.000Z",
       "temp": 13.3,
       "dewp": 13.3,
-      "wdir": 50,
-      "wspd": 3,
+      "wdir": 0,
+      "wspd": 0,
       "visib": 5,
-      "altim": 1005.8,
-      "slp": 1005.5,
+      "altim": 1005.5,
       "qcField": 4,
       "wxString": "-RA BR",
-      "precip": 0.03,
-      "metarType": "METAR",
-      "rawOb": "METAR KGSP 240153Z 05003KT 5SM -RA BR BKN003 OVC010 13/13 A2970 RMK AO2 RAB10 PRESFR SLP055 P0003 T01330133",
+      "precip": 0.01,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGSP 240218Z 00000KT 5SM -RA BR FEW003 OVC008 13/13 A2969 RMK AO2 P0001 T01330133",
       "lat": 34.8842,
       "lon": -82.2209,
       "elev": 285,
@@ -1628,15 +1632,15 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "FEW",
           "base": 300
         },
         {
           "cover": "OVC",
-          "base": 1000
+          "base": 800
         }
       ],
-      "fltCat": "LIFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KGTF",
@@ -2508,23 +2512,22 @@
     },
     {
       "icaoId": "KMSP",
-      "receiptTime": "2026-12-24T01:56:30.510Z",
-      "obsTime": 1798077180,
-      "reportTime": "2026-12-24T02:00:00.000Z",
+      "receiptTime": "2026-12-24T02:22:08.976Z",
+      "obsTime": 1798078740,
+      "reportTime": "2026-12-24T02:19:00.000Z",
       "temp": -8.3,
       "dewp": -11.1,
       "wdir": 320,
-      "wspd": 19,
-      "wgst": 27,
+      "wspd": 20,
+      "wgst": 29,
       "visib": 0.75,
-      "altim": 996,
-      "slp": 997,
+      "altim": 995.3,
       "qcField": 4,
       "wxString": "-SN",
-      "precip": 0.03,
-      "vertVis": 13,
-      "metarType": "METAR",
-      "rawOb": "METAR KMSP 240153Z 32019G27KT 3/4SM R30L/P6000FT -SN VV013 M08/M11 A2941 RMK AO2 PK WND 30028/0141 TWR VIS 2 SLP970 P0003 T10831111",
+      "precip": 0.01,
+      "vertVis": 15,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KMSP 240219Z 32020G29KT 3/4SM R30L/P6000FT -SN VV015 M08/M11 A2939 RMK AO2 PK WND 33031/0204 TWR VIS 2 P0001 T10831111",
       "lat": 44.8852,
       "lon": -93.2313,
       "elev": 255,
@@ -2533,7 +2536,7 @@
       "clouds": [
         {
           "cover": "OVX",
-          "base": 1300
+          "base": 1500
         }
       ],
       "fltCat": "LIFR"
@@ -3088,21 +3091,21 @@
     },
     {
       "icaoId": "KRFD",
-      "receiptTime": "2026-12-24T02:06:06.579Z",
-      "obsTime": 1798077720,
-      "reportTime": "2026-12-24T02:02:00.000Z",
-      "temp": -1.7,
-      "dewp": -2.8,
-      "wdir": 240,
-      "wspd": 22,
-      "wgst": 31,
-      "visib": 3,
-      "altim": 993,
+      "receiptTime": "2026-12-24T02:22:09.002Z",
+      "obsTime": 1798078740,
+      "reportTime": "2026-12-24T02:19:00.000Z",
+      "temp": -2.2,
+      "dewp": -3.9,
+      "wdir": 230,
+      "wspd": 16,
+      "wgst": 28,
+      "visib": "10+",
+      "altim": 993.3,
       "qcField": 12,
-      "wxString": "-SN BR",
+      "wxString": "-SN",
       "precip": 0.005,
       "metarType": "SPECI",
-      "rawOb": "SPECI KRFD 240202Z 24022G31KT 3SM -SN BR OVC009 M02/M03 A2932 RMK AO2 PK WND 24031/0202 SFC VIS 6 P0000 T10171028 $",
+      "rawOb": "SPECI KRFD 240219Z 23016G28KT 10SM -SN OVC011 M02/M04 A2933 RMK AO2 PK WND 25032/0207 CIG 008V014 P0000 T10221039 $",
       "lat": 42.1915,
       "lon": -89.0876,
       "elev": 222,
@@ -3111,10 +3114,10 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 900
+          "base": 1100
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KRIC",
@@ -3415,21 +3418,21 @@
     },
     {
       "icaoId": "KSBN",
-      "receiptTime": "2026-12-24T02:14:31.706Z",
-      "obsTime": 1798078260,
-      "reportTime": "2026-12-24T02:11:00.000Z",
-      "temp": 8.3,
-      "dewp": 6.7,
+      "receiptTime": "2026-12-24T02:30:05.022Z",
+      "obsTime": 1798079160,
+      "reportTime": "2026-12-24T02:26:00.000Z",
+      "temp": 7.8,
+      "dewp": 6.1,
       "wdir": 260,
-      "wspd": 17,
-      "wgst": 33,
-      "visib": 4,
-      "altim": 992,
+      "wspd": 16,
+      "wgst": 29,
+      "visib": 5,
+      "altim": 992.3,
       "qcField": 4,
       "wxString": "-RA BR",
-      "precip": 0.02,
+      "precip": 0.03,
       "metarType": "SPECI",
-      "rawOb": "SPECI KSBN 240211Z 26017G33KT 4SM -RA BR FEW009 BKN023 OVC031 08/07 A2929 RMK AO2 PK WND 24033/0203 WSHFT 0154 RAB03 P0002 T00830067",
+      "rawOb": "SPECI KSBN 240226Z 26016G29KT 5SM -RA BR FEW009 SCT021 OVC028 08/06 A2930 RMK AO2 PK WND 24033/0203 WSHFT 0206 RAB03 P0003 T00780061",
       "lat": 41.7072,
       "lon": -86.3163,
       "elev": 236,
@@ -3441,30 +3444,31 @@
           "base": 900
         },
         {
-          "cover": "BKN",
-          "base": 2300
+          "cover": "SCT",
+          "base": 2100
         },
         {
           "cover": "OVC",
-          "base": 3100
+          "base": 2800
         }
       ],
       "fltCat": "MVFR"
     },
     {
       "icaoId": "KSDF",
-      "receiptTime": "2026-12-24T02:19:33.956Z",
-      "obsTime": 1798078620,
-      "reportTime": "2026-12-24T02:17:00.000Z",
+      "receiptTime": "2026-12-24T02:28:04.761Z",
+      "obsTime": 1798079040,
+      "reportTime": "2026-12-24T02:24:00.000Z",
       "temp": 14.4,
-      "dewp": 12.2,
-      "wdir": 250,
-      "wspd": 10,
+      "dewp": 11.7,
+      "wdir": 230,
+      "wspd": 15,
+      "wgst": 22,
       "visib": "10+",
       "altim": 997,
       "qcField": 4,
       "metarType": "SPECI",
-      "rawOb": "SPECI KSDF 240217Z 25010KT 10SM SCT020 BKN026 OVC041 14/12 A2944 RMK AO2 T01440122",
+      "rawOb": "SPECI KSDF 240224Z 23015G22KT 10SM FEW019 SCT025 OVC041 14/12 A2944 RMK AO2 T01440117",
       "lat": 38.1774,
       "lon": -85.7308,
       "elev": 146,
@@ -3472,19 +3476,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 2000
+          "cover": "FEW",
+          "base": 1900
         },
         {
-          "cover": "BKN",
-          "base": 2600
+          "cover": "SCT",
+          "base": 2500
         },
         {
           "cover": "OVC",
           "base": 4100
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KSEA",
