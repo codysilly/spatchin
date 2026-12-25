@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-25T12:18:40.915254Z",
+  "updated_utc": "2026-12-25T12:58:48.543277Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -846,33 +846,33 @@
     },
     {
       "icaoId": "KBUF",
-      "rawTAF": "TAF KBUF 251141Z 2512/2612 24012G24KT 3SM -SN BKN010 OVC020 PROB30 2512/2516 1SM -SN OVC010 FM251600 24020G35KT 6SM -SN OVC025 FM260500 24017G29KT P6SM -SHSN BKN030",
-      "issueTime": "2026-12-25T11:41:00.000Z",
-      "validTimeFrom": 1798200000,
+      "rawTAF": "TAF KBUF 251254Z 2513/2612 22022G39KT 1/4SM +SN BLSN BKN008 BKN012 OVC025 TEMPO 2513/2517 1/2SM SN OVC010 FM251700 24020G35KT 3SM -SN OVC025 FM260500 24017G29KT P6SM -SHSN BKN030",
+      "issueTime": "2026-12-25T12:54:00.000Z",
+      "validTimeFrom": 1798203600,
       "validTimeTo": 1798286400,
       "fcsts": [
         {
-          "timeFrom": 1798200000,
-          "timeTo": 1798214400,
+          "timeFrom": 1798203600,
+          "timeTo": 1798218000,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 240,
-          "wspd": 12,
-          "wgst": 24
+          "wdir": 220,
+          "wspd": 22,
+          "wgst": 39
         },
         {
-          "timeFrom": 1798200000,
-          "timeTo": 1798214400,
+          "timeFrom": 1798203600,
+          "timeTo": 1798218000,
           "timeBec": null,
-          "fcstChange": "PROB",
-          "probability": 30,
+          "fcstChange": "TEMPO",
+          "probability": null,
           "wdir": null,
           "wspd": null,
           "wgst": null
         },
         {
-          "timeFrom": 1798214400,
+          "timeFrom": 1798218000,
           "timeTo": 1798261200,
           "timeBec": null,
           "fcstChange": "FM",
@@ -5489,13 +5489,13 @@
     },
     {
       "icaoId": "KSHV",
-      "rawTAF": "TAF KSHV 251140Z 2512/2612 22004KT P6SM SKC FM251500 20008KT P6SM SKC FM251700 20011KT P6SM SKC FM260000 17009KT P6SM FEW250",
-      "issueTime": "2026-12-25T11:40:00.000Z",
-      "validTimeFrom": 1798200000,
+      "rawTAF": "TAF KSHV 251248Z 2513/2612 22004KT P6SM SKC FM251500 20008KT P6SM SKC FM251700 20011KT P6SM SKC FM260000 17009KT P6SM FEW250 FM260300 16009KT P6SM SCT250",
+      "issueTime": "2026-12-25T12:48:00.000Z",
+      "validTimeFrom": 1798203600,
       "validTimeTo": 1798286400,
       "fcsts": [
         {
-          "timeFrom": 1798200000,
+          "timeFrom": 1798203600,
           "timeTo": 1798210800,
           "timeBec": null,
           "fcstChange": null,
@@ -5526,11 +5526,21 @@
         },
         {
           "timeFrom": 1798243200,
-          "timeTo": 1798286400,
+          "timeTo": 1798254000,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
           "wdir": 170,
+          "wspd": 9,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798254000,
+          "timeTo": 1798286400,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 160,
           "wspd": 9,
           "wgst": null
         }
