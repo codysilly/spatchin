@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-25T21:10:53.277749Z",
+  "updated_utc": "2026-12-25T21:20:55.386435Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1492,32 +1492,35 @@
     },
     {
       "icaoId": "KGRR",
-      "receiptTime": "2026-12-25T20:56:40.876Z",
-      "obsTime": 1798231980,
-      "reportTime": "2026-12-25T21:00:00.000Z",
-      "temp": -2.2,
-      "dewp": -6.7,
-      "wdir": 250,
-      "wspd": 16,
+      "receiptTime": "2026-12-25T21:14:40.047Z",
+      "obsTime": 1798233000,
+      "reportTime": "2026-12-25T21:10:00.000Z",
+      "temp": -1.7,
+      "dewp": -7.2,
+      "wdir": 240,
+      "wspd": 20,
+      "wgst": 24,
       "visib": "10+",
-      "altim": 1012.6,
-      "slp": 1013.7,
+      "altim": 1013,
       "qcField": 4,
-      "presTend": 1.7,
-      "metarType": "METAR",
-      "rawOb": "METAR KGRR 252053Z 25016KT 10SM BKN027 M02/M07 A2990 RMK AO2 PK WND 25030/1955 SLP137 T10221067 53017",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGRR 252110Z 24020G24KT 10SM SCT027 SCT250 M02/M07 A2991 RMK AO2 PK WND 25026/2058 T10171072",
       "lat": 42.8821,
       "lon": -85.523,
       "elev": 239,
       "name": "Grand Rapids Intl, MI, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 2700
+        },
+        {
+          "cover": "SCT",
+          "base": 25000
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KGSO",
@@ -2698,7 +2701,7 @@
     },
     {
       "icaoId": "KPAE",
-      "receiptTime": "2026-12-25T20:56:29.262Z",
+      "receiptTime": "2026-12-25T21:18:07.690Z",
       "obsTime": 1798231980,
       "reportTime": "2026-12-25T21:00:00.000Z",
       "temp": 7.8,
@@ -2709,16 +2712,21 @@
       "visib": "10+",
       "altim": 1015,
       "slp": 1015.2,
-      "qcField": 4,
+      "qcField": 5,
       "presTend": 1.2,
       "metarType": "METAR",
-      "rawOb": "METAR KPAE 252053Z 17015G24KT 10SM CLR 08/04 A2997 RMK AO2 SLP152 T00780044 51012",
+      "rawOb": "METAR KPAE 252053Z COR 17015G24KT 10SM SCT016 08/04 A2997 RMK AO2 SLP152 T00780044 51012",
       "lat": 47.9232,
       "lon": -122.2831,
       "elev": 166,
       "name": "Everett/Paine Fld, WA, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "SCT",
+      "clouds": [
+        {
+          "cover": "SCT",
+          "base": 1600
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -3499,20 +3507,19 @@
     },
     {
       "icaoId": "KSKA",
-      "receiptTime": "2026-12-25T20:58:06.099Z",
-      "obsTime": 1798232100,
-      "reportTime": "2026-12-25T21:00:00.000Z",
-      "temp": 1.7,
-      "dewp": 0.5,
-      "wdir": 200,
-      "wspd": 11,
+      "receiptTime": "2026-12-25T21:09:44.000Z",
+      "obsTime": 1798232700,
+      "reportTime": "2026-12-25T21:05:00.000Z",
+      "temp": 2,
+      "dewp": 0,
+      "wdir": 210,
+      "wspd": 9,
       "visib": "10+",
       "altim": 1014.6,
       "slp": 1016.5,
       "qcField": 12,
-      "presTend": 0.8,
-      "metarType": "METAR",
-      "rawOb": "METAR KSKA 252055Z 20011KT 10SM OVC006 02/01 A2996 RMK AO2A CIG 005 RWY05 SLP165 T00170005 51008 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSKA 252105Z 21009KT 10SM BKN008 OVC014 02/00 A2996 RMK AO2A CIG 006V008 CIG 007 RWY05 SLP165 $",
       "lat": 47.612,
       "lon": -117.679,
       "elev": 754,
@@ -3520,8 +3527,12 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "BKN",
+          "base": 800
+        },
+        {
           "cover": "OVC",
-          "base": 600
+          "base": 1400
         }
       ],
       "fltCat": "IFR"
