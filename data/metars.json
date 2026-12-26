@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-26T14:10:50.353701Z",
+  "updated_utc": "2026-12-26T14:20:51.511273Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2356,20 +2356,21 @@
     },
     {
       "icaoId": "KOAK",
-      "receiptTime": "2026-12-26T13:56:27.951Z",
-      "obsTime": 1798293180,
-      "reportTime": "2026-12-26T14:00:00.000Z",
+      "receiptTime": "2026-12-26T14:16:14.386Z",
+      "obsTime": 1798294380,
+      "reportTime": "2026-12-26T14:13:00.000Z",
       "temp": 12.2,
       "dewp": 9.4,
       "wdir": 140,
       "wspd": 19,
+      "wgst": 30,
       "visib": "10+",
-      "altim": 1018.7,
-      "slp": 1018.4,
+      "altim": 1019,
       "qcField": 4,
+      "wxString": "-RA",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KOAK 261353Z 14019KT 10SM BKN028 OVC040 12/09 A3008 RMK AO2 PK WND 14028/1330 RAE28 SLP184 P0000 T01220094",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KOAK 261413Z 14019G30KT 10SM -RA SCT028 SCT039 OVC070 12/09 A3009 RMK AO2 PK WND 14030/1406 RAB02 P0000 T01220094",
       "lat": 37.7178,
       "lon": -122.233,
       "elev": 3,
@@ -2377,15 +2378,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 2800
         },
         {
+          "cover": "SCT",
+          "base": 3900
+        },
+        {
           "cover": "OVC",
-          "base": 4000
+          "base": 7000
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KOKC",
