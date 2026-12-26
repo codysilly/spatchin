@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-26T13:10:57.673444Z",
+  "updated_utc": "2026-12-26T13:20:52.590962Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2326,18 +2326,19 @@
     },
     {
       "icaoId": "KNQA",
-      "receiptTime": "2026-12-26T12:58:19.016Z",
-      "obsTime": 1798289700,
-      "reportTime": "2026-12-26T13:00:00.000Z",
+      "receiptTime": "2026-12-26T13:18:16.523Z",
+      "obsTime": 1798290900,
+      "reportTime": "2026-12-26T13:15:00.000Z",
       "temp": 3,
       "dewp": -4,
-      "wdir": 170,
+      "wdir": 180,
       "wspd": 5,
+      "wgst": 11,
       "visib": "10+",
       "altim": 1026.2,
       "qcField": 6,
       "metarType": "METAR",
-      "rawOb": "METAR KNQA 261255Z AUTO 17005KT 10SM CLR 03/M04 A3030 RMK A01",
+      "rawOb": "METAR KNQA 261315Z AUTO 18005G11KT 10SM CLR 03/M04 A3030 RMK A01",
       "lat": 35.3619,
       "lon": -89.8612,
       "elev": 90,
@@ -3380,7 +3381,7 @@
     },
     {
       "icaoId": "KSTL",
-      "receiptTime": "2026-12-26T12:54:07.721Z",
+      "receiptTime": "2026-12-26T13:16:03.540Z",
       "obsTime": 1798289460,
       "reportTime": "2026-12-26T13:00:00.000Z",
       "temp": 2.8,
@@ -3390,15 +3391,20 @@
       "visib": "10+",
       "altim": 1021.1,
       "slp": 1021.6,
-      "qcField": 14,
+      "qcField": 13,
       "metarType": "METAR",
-      "rawOb": "METAR KSTL 261251Z AUTO 16006KT 10SM CLR 03/M04 A3015 RMK AO2 SLP216 T00281044 $",
+      "rawOb": "METAR KSTL 261251Z COR 16006KT 10SM SCT250 03/M04 A3015 RMK AO2 SLP216 T00281044 $",
       "lat": 38.7525,
       "lon": -90.3734,
       "elev": 163,
       "name": "St Louis/Lambert Intl, MO, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "SCT",
+      "clouds": [
+        {
+          "cover": "SCT",
+          "base": 25000
+        }
+      ],
       "fltCat": "VFR"
     },
     {
