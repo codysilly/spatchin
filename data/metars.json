@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-27T21:30:51.897200Z",
+  "updated_utc": "2026-12-27T21:40:51.980705Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -810,24 +810,20 @@
     },
     {
       "icaoId": "KCLT",
-      "receiptTime": "2026-12-27T20:58:55.292Z",
-      "obsTime": 1798404720,
-      "reportTime": "2026-12-27T21:00:00.000Z",
+      "receiptTime": "2026-12-27T21:38:34.598Z",
+      "obsTime": 1798407360,
+      "reportTime": "2026-12-27T21:36:00.000Z",
       "temp": 3.3,
-      "dewp": 2.8,
-      "wdir": 310,
-      "wspd": 12,
-      "wgst": 19,
-      "visib": 1.5,
+      "dewp": 32,
+      "wdir": 320,
+      "wspd": 8,
+      "visib": 2,
       "altim": 1018,
-      "slp": 1019.7,
       "qcField": 0,
-      "wxString": "+RA BR",
-      "presTend": -0.4,
-      "precip": 0.24,
-      "pcp3hr": 0.55,
-      "metarType": "METAR",
-      "rawOb": "METAR KCLT 272052Z 310012G19KT 1 1/2SM +RA BR OVC016 03/03 A3006 RMK TWR VIS 2 SLP197 P0024 60055 T00330028 55004",
+      "wxString": "-PL -RA BR",
+      "precip": 0.13,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCLT 272136Z 32008KT 2SM -PLRA BR SCT008 BKN030 OVC037 03/32 A3006 RMK PLB28 P0013 T00330022",
       "lat": 35.2225,
       "lon": -80.9543,
       "elev": 223,
@@ -835,27 +831,35 @@
       "cover": "OVC",
       "clouds": [
         {
+          "cover": "SCT",
+          "base": 800
+        },
+        {
+          "cover": "BKN",
+          "base": 3000
+        },
+        {
           "cover": "OVC",
-          "base": 1600
+          "base": 3700
         }
       ],
       "fltCat": "IFR"
     },
     {
       "icaoId": "KCOS",
-      "receiptTime": "2026-12-27T21:24:07.081Z",
-      "obsTime": 1798406460,
-      "reportTime": "2026-12-27T21:21:00.000Z",
+      "receiptTime": "2026-12-27T21:40:14.578Z",
+      "obsTime": 1798407420,
+      "reportTime": "2026-12-27T21:37:00.000Z",
       "temp": 11.7,
-      "dewp": -23.3,
-      "wdir": 320,
+      "dewp": -23.9,
+      "wdir": 310,
       "wspd": 17,
-      "wgst": 28,
+      "wgst": 25,
       "visib": "10+",
       "altim": 1016.7,
       "qcField": 4,
       "metarType": "SPECI",
-      "rawOb": "SPECI KCOS 272121Z 32017G28KT 10SM FEW120 FEW180 BKN210 12/M23 A3002 RMK AO2 PK WND 32028/2118 ACSL SW T01171233",
+      "rawOb": "SPECI KCOS 272137Z 31017G25KT 10SM FEW120 FEW180 BKN210 12/M24 A3002 RMK AO2 PK WND 32028/2118 WSHFT 18 ACSL SW T01171239",
       "lat": 38.8095,
       "lon": -104.6887,
       "elev": 1886,
@@ -1924,21 +1928,21 @@
     },
     {
       "icaoId": "KJAX",
-      "receiptTime": "2026-12-27T21:18:37.284Z",
-      "obsTime": 1798406040,
-      "reportTime": "2026-12-27T21:14:00.000Z",
-      "temp": 15,
-      "dewp": 13.3,
-      "wdir": 320,
-      "wspd": 15,
-      "wgst": 32,
-      "visib": 5,
+      "receiptTime": "2026-12-27T21:34:03.281Z",
+      "obsTime": 1798407000,
+      "reportTime": "2026-12-27T21:30:00.000Z",
+      "temp": 13.9,
+      "dewp": 12.2,
+      "wdir": 310,
+      "wspd": 13,
+      "wgst": 21,
+      "visib": 7,
       "altim": 1015.3,
       "qcField": 12,
-      "wxString": "-RA BR",
+      "wxString": "-RA",
       "precip": 0.03,
       "metarType": "SPECI",
-      "rawOb": "SPECI KJAX 272114Z 32015G32KT 5SM -RA BR FEW007 BKN014 OVC034 15/13 A2998 RMK AO2 PK WND 27035/2100 P0003 T01500133 $",
+      "rawOb": "SPECI KJAX 272130Z 31013G21KT 7SM -RA FEW007 OVC034 14/12 A2998 RMK AO2 PK WND 27035/2100 P0003 T01390122 $",
       "lat": 30.4953,
       "lon": -81.6937,
       "elev": 8,
@@ -1950,15 +1954,11 @@
           "base": 700
         },
         {
-          "cover": "BKN",
-          "base": 1400
-        },
-        {
           "cover": "OVC",
           "base": 3400
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KJFK",
