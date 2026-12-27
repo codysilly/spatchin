@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-27T01:30:50.682776Z",
+  "updated_utc": "2026-12-27T01:40:50.333288Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -2906,21 +2906,21 @@
     },
     {
       "icaoId": "KRNO",
-      "receiptTime": "2026-12-27T00:58:28.858Z",
-      "obsTime": 1798332900,
-      "reportTime": "2026-12-27T01:00:00.000Z",
+      "receiptTime": "2026-12-27T01:36:05.799Z",
+      "obsTime": 1798335180,
+      "reportTime": "2026-12-27T01:33:00.000Z",
       "temp": 3.3,
       "dewp": 1.1,
-      "wdir": 190,
-      "wspd": 8,
+      "wdir": 180,
+      "wspd": 15,
+      "wgst": 21,
       "visib": "10+",
-      "altim": 1019.7,
-      "slp": 1020.9,
+      "altim": 1020.1,
       "qcField": 4,
       "wxString": "-RA",
       "precip": 0.005,
-      "metarType": "METAR",
-      "rawOb": "METAR KRNO 270055Z 19008KT 10SM -RA FEW015 BKN029 OVC040 03/01 A3011 RMK AO2 PK WND 17026/2357 RAE01B24 SLP209 P0000 T00330011",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KRNO 270133Z 18015G21KT 10SM -RA FEW015 BKN032 OVC045 03/01 A3012 RMK AO2 P0000 T00330011",
       "lat": 39.5077,
       "lon": -119.7683,
       "elev": 1344,
@@ -2933,14 +2933,14 @@
         },
         {
           "cover": "BKN",
-          "base": 2900
+          "base": 3200
         },
         {
           "cover": "OVC",
-          "base": 4000
+          "base": 4500
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KROA",
@@ -3309,37 +3309,36 @@
     },
     {
       "icaoId": "KSHV",
-      "receiptTime": "2026-12-27T01:06:06.086Z",
-      "obsTime": 1798333320,
-      "reportTime": "2026-12-27T01:02:00.000Z",
+      "receiptTime": "2026-12-27T01:38:29.538Z",
+      "obsTime": 1798335240,
+      "reportTime": "2026-12-27T01:34:00.000Z",
       "temp": 16,
-      "dewp": 11,
-      "wdir": 180,
-      "wspd": 11,
-      "wgst": 23,
+      "dewp": 12,
+      "wdir": 190,
+      "wspd": 14,
+      "wgst": 24,
       "visib": "10+",
       "altim": 1017.7,
       "qcField": 0,
-      "wxString": "TS",
       "metarType": "SPECI",
-      "rawOb": "SPECI KSHV 270102Z 18011G23KT 10SM TS FEW045CB SCT080 BKN110 16/11 A3005 RMK OCNL LTGIC SE-S TSB02 TS SE-S MOV NE",
+      "rawOb": "SPECI KSHV 270134Z 19014G24KT 10SM FEW080 SCT120 SCT190 16/12 A3005 RMK OCNL LTG DSNT E TSB02E34 TS MOV NE",
       "lat": 32.4473,
       "lon": -93.8244,
       "elev": 70,
       "name": "Shreveport Rgnl, LA, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
           "cover": "FEW",
-          "base": 4500
-        },
-        {
-          "cover": "SCT",
           "base": 8000
         },
         {
-          "cover": "BKN",
-          "base": 11000
+          "cover": "SCT",
+          "base": 12000
+        },
+        {
+          "cover": "SCT",
+          "base": 19000
         }
       ],
       "fltCat": "VFR"
@@ -3384,35 +3383,35 @@
     },
     {
       "icaoId": "KSKA",
-      "receiptTime": "2026-12-27T01:24:28.694Z",
-      "obsTime": 1798334280,
-      "reportTime": "2026-12-27T01:18:00.000Z",
+      "receiptTime": "2026-12-27T01:33:27.875Z",
+      "obsTime": 1798334880,
+      "reportTime": "2026-12-27T01:28:00.000Z",
       "temp": 3,
       "dewp": 2,
-      "wdir": 190,
-      "wspd": 10,
+      "wdir": 200,
+      "wspd": 8,
       "visib": "10+",
-      "altim": 1009.9,
-      "slp": 1011.7,
+      "altim": 1010.6,
+      "slp": 1012.2,
       "qcField": 12,
       "metarType": "SPECI",
-      "rawOb": "SPECI KSKA 270118Z 19010KT 10SM SCT019 BKN029 03/02 A2982 RMK AO2A CIG 018V029 BKN V OVC CIG 027 RWY05 SLP117 $",
+      "rawOb": "SPECI KSKA 270128Z 20008KT 10SM FEW017 SCT029 03/02 A2984 RMK AO2A PRESRR SLP122 $",
       "lat": 47.612,
       "lon": -117.679,
       "elev": 754,
       "name": "Spokane/Fairchild AFB, WA, US",
-      "cover": "BKN",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 1900
+          "cover": "FEW",
+          "base": 1700
         },
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 2900
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KSLC",
