@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-28T01:40:51.340492Z",
+  "updated_utc": "2026-12-28T01:50:55.585413Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -839,25 +839,29 @@
     },
     {
       "icaoId": "KCRP",
-      "receiptTime": "2026-12-28T00:54:11.221Z",
-      "obsTime": 1798419060,
-      "reportTime": "2026-12-28T01:00:00.000Z",
+      "receiptTime": "2026-12-28T01:48:05.760Z",
+      "obsTime": 1798422240,
+      "reportTime": "2026-12-28T01:44:00.000Z",
       "temp": 13.9,
-      "dewp": 0.6,
-      "wdir": 30,
-      "wspd": 5,
+      "dewp": 1.7,
+      "wdir": 0,
+      "wspd": 0,
       "visib": "10+",
       "altim": 1025.5,
-      "slp": 1025.4,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KCRP 280051Z 03005KT 10SM CLR 14/01 A3028 RMK AO2 SLP254 T01390006 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KCRP 280144Z 00000KT 10SM FEW006 14/02 A3028 RMK AO2 T01390017 $",
       "lat": 27.7734,
       "lon": -97.513,
       "elev": 11,
       "name": "Corpus Christi Intl, TX, US",
-      "cover": "CLR",
-      "clouds": [],
+      "cover": "FEW",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 600
+        }
+      ],
       "fltCat": "VFR"
     },
     {
@@ -1079,35 +1083,34 @@
     },
     {
       "icaoId": "KDTW",
-      "receiptTime": "2026-12-28T00:56:34.660Z",
-      "obsTime": 1798419180,
-      "reportTime": "2026-12-28T01:00:00.000Z",
+      "receiptTime": "2026-12-28T01:46:06.701Z",
+      "obsTime": 1798422120,
+      "reportTime": "2026-12-28T01:42:00.000Z",
       "temp": 2.8,
       "dewp": 0.6,
-      "wdir": 340,
-      "wspd": 7,
+      "wdir": 350,
+      "wspd": 5,
       "visib": 8,
-      "altim": 1022.8,
-      "slp": 1023.3,
+      "altim": 1023.5,
       "qcField": 12,
-      "metarType": "METAR",
-      "rawOb": "METAR KDTW 280053Z 34007KT 8SM FEW070 BKN095 03/01 A3020 RMK AO2 SLP233 T00280006 $",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KDTW 280142Z 35005KT 8SM BKN012 OVC070 03/01 A3022 RMK AO2 T00280006 $",
       "lat": 42.2311,
       "lon": -83.3312,
       "elev": 192,
       "name": "Detroit/Metro Wayne Cnty, MI, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "FEW",
-          "base": 7000
+          "cover": "BKN",
+          "base": 1200
         },
         {
-          "cover": "BKN",
-          "base": 9500
+          "cover": "OVC",
+          "base": 7000
         }
       ],
-      "fltCat": "VFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KELP",
@@ -1460,21 +1463,21 @@
     },
     {
       "icaoId": "KGSO",
-      "receiptTime": "2026-12-28T01:20:45.953Z",
-      "obsTime": 1798420620,
-      "reportTime": "2026-12-28T01:17:00.000Z",
+      "receiptTime": "2026-12-28T01:44:06.352Z",
+      "obsTime": 1798422060,
+      "reportTime": "2026-12-28T01:41:00.000Z",
       "temp": 1.1,
       "dewp": 1.1,
-      "wdir": 20,
-      "wspd": 8,
-      "wgst": 18,
-      "visib": 3,
-      "altim": 1014,
+      "wdir": 360,
+      "wspd": 9,
+      "wgst": 17,
+      "visib": 6,
+      "altim": 1013.3,
       "qcField": 12,
-      "wxString": "+RA BR",
-      "precip": 0.15,
+      "wxString": "-RA BR",
+      "precip": 0.26,
       "metarType": "SPECI",
-      "rawOb": "SPECI KGSO 280117Z 02008G18KT 3SM +RA BR BKN004 OVC036 01/01 A2994 RMK AO2 WSHFT 0041 P0015 I1000 T00110011 $",
+      "rawOb": "SPECI KGSO 280141Z 36009G17KT 6SM -RA BR BKN005 OVC035 01/01 A2992 RMK AO2 WSHFT 0041 P0026 I1000 T00110011 $",
       "lat": 36.0969,
       "lon": -79.9432,
       "elev": 275,
@@ -1483,14 +1486,14 @@
       "clouds": [
         {
           "cover": "BKN",
-          "base": 400
+          "base": 500
         },
         {
           "cover": "OVC",
-          "base": 3600
+          "base": 3500
         }
       ],
-      "fltCat": "LIFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KGSP",
@@ -1727,20 +1730,18 @@
     },
     {
       "icaoId": "KIND",
-      "receiptTime": "2026-12-28T00:58:39.254Z",
-      "obsTime": 1798419240,
-      "reportTime": "2026-12-28T01:00:00.000Z",
-      "temp": 3.3,
+      "receiptTime": "2026-12-28T01:44:06.370Z",
+      "obsTime": 1798422060,
+      "reportTime": "2026-12-28T01:41:00.000Z",
+      "temp": 3.9,
       "dewp": 1.7,
       "wdir": 360,
       "wspd": 11,
-      "wgst": 17,
       "visib": "10+",
-      "altim": 1023.1,
-      "slp": 1023.5,
+      "altim": 1023.8,
       "qcField": 4,
-      "metarType": "METAR",
-      "rawOb": "METAR KIND 280054Z 36011G17KT 10SM OVC008 03/02 A3021 RMK AO2 SLP235 T00330017",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KIND 280141Z 36011KT 10SM OVC010 04/02 A3023 RMK AO2 T00390017",
       "lat": 39.7252,
       "lon": -86.2816,
       "elev": 242,
@@ -1749,10 +1750,10 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 800
+          "base": 1000
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KIWA",
@@ -3497,26 +3498,26 @@
     },
     {
       "icaoId": "KSWF",
-      "receiptTime": "2026-12-28T00:41:08.468Z",
-      "obsTime": 1798418700,
-      "reportTime": "2026-12-28T01:00:00.000Z",
-      "temp": 3,
+      "receiptTime": "2026-12-28T01:45:22.948Z",
+      "obsTime": 1798422300,
+      "reportTime": "2026-12-28T02:00:00.000Z",
+      "temp": 2,
       "dewp": -2,
       "wdir": 0,
       "wspd": 0,
       "visib": "10+",
-      "altim": 1024.8,
+      "altim": 1023.5,
       "qcField": 0,
       "metarType": "METAR",
-      "rawOb": "METAR KSWF 280045Z 00000KT 10SM OVC100 03/M02 A3026",
+      "rawOb": "METAR KSWF 280145Z 00000KT 10SM BKN100 02/M02 A3022",
       "lat": 41.5045,
       "lon": -74.0999,
       "elev": 139,
       "name": "Newburgh/Stewart Intl, NY, US",
-      "cover": "OVC",
+      "cover": "BKN",
       "clouds": [
         {
-          "cover": "OVC",
+          "cover": "BKN",
           "base": 10000
         }
       ],
