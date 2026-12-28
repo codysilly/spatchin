@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-28T17:48:41.501052Z",
+  "updated_utc": "2026-12-28T17:58:38.470410Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -161,8 +161,8 @@
     },
     {
       "icaoId": "KALB",
-      "rawTAF": "TAF KALB 281741Z 2818/2918 35013G24KT P6SM -RA FEW015 BKN035 OVC070 TEMPO 2818/2820 2SM RA BR OVC009 FM282000 35018G37KT 3SM -RA BR SCT009 OVC015 WS020/08050KT TEMPO 2820/2823 2SM RA BR OVC009 FM282300 35015G25KT 3SM -RA BR OVC015 WS020/02060KT PROB30 2901/2906 2SM RA BR OVC009 FM290800 34018G26KT 3SM -RASN BR OVC020 FM291100 32011KT P6SM OVC020",
-      "issueTime": "2026-12-28T17:41:00.000Z",
+      "rawTAF": "TAF KALB 281752Z 2818/2918 35013G24KT P6SM -DZ BKN015 BKN035 OVC040 WS020/02045KT TEMPO 2818/2820 2SM RA BR OVC009 FM282000 35018G37KT 3SM -RA BR SCT009 OVC015 WS020/08050KT TEMPO 2820/2823 2SM RA BR OVC009 FM282300 35015G25KT 3SM -RA BR OVC015 WS020/02060KT PROB30 2901/2906 2SM RA BR OVC009 FM290800 34018G26KT 3SM -RASN BR OVC020 FM291100 32011KT P6SM OVC020",
+      "issueTime": "2026-12-28T17:52:00.000Z",
       "validTimeFrom": 1798480800,
       "validTimeTo": 1798567200,
       "fcsts": [
@@ -3865,34 +3865,24 @@
     },
     {
       "icaoId": "KMKE",
-      "rawTAF": "TAF KMKE 281627Z 2816/2918 00000KT P6SM BKN250 FM281800 10005KT P6SM BKN250 FM290000 00000KT P6SM BKN250 FM291500 01006KT P6SM BKN100",
-      "issueTime": "2026-12-28T16:27:00.000Z",
-      "validTimeFrom": 1798473600,
-      "validTimeTo": 1798567200,
+      "rawTAF": "TAF KMKE 281753Z 2818/2924 06005KT P6SM BKN017 FM290900 00000KT P6SM BKN040 FM291200 VRB03KT P6SM BKN025 FM291800 03007KT P6SM BKN045",
+      "issueTime": "2026-12-28T17:53:00.000Z",
+      "validTimeFrom": 1798480800,
+      "validTimeTo": 1798588800,
       "fcsts": [
         {
-          "timeFrom": 1798473600,
-          "timeTo": 1798480800,
+          "timeFrom": 1798480800,
+          "timeTo": 1798534800,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 0,
-          "wspd": 0,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1798480800,
-          "timeTo": 1798502400,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
-          "wdir": 100,
+          "wdir": 60,
           "wspd": 5,
           "wgst": null
         },
         {
-          "timeFrom": 1798502400,
-          "timeTo": 1798556400,
+          "timeFrom": 1798534800,
+          "timeTo": 1798545600,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
@@ -3901,52 +3891,62 @@
           "wgst": null
         },
         {
-          "timeFrom": 1798556400,
+          "timeFrom": 1798545600,
           "timeTo": 1798567200,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 10,
-          "wspd": 6,
+          "wdir": "VRB",
+          "wspd": 3,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798567200,
+          "timeTo": 1798588800,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 30,
+          "wspd": 7,
           "wgst": null
         }
       ]
     },
     {
       "icaoId": "KMSN",
-      "rawTAF": "TAF KMSN 281627Z 2816/2912 17005KT 5SM BR BKN004 OVC150 FM281800 17005KT P6SM OVC150 FM290000 VRB03KT P6SM BKN250",
-      "issueTime": "2026-12-28T16:27:00.000Z",
-      "validTimeFrom": 1798473600,
-      "validTimeTo": 1798545600,
+      "rawTAF": "TAF KMSN 281753Z 2818/2918 14005KT 6SM BR FEW006 BKN170 FM281900 14005KT P6SM BKN170 FM290000 00000KT P6SM BKN130",
+      "issueTime": "2026-12-28T17:53:00.000Z",
+      "validTimeFrom": 1798480800,
+      "validTimeTo": 1798567200,
       "fcsts": [
         {
-          "timeFrom": 1798473600,
-          "timeTo": 1798480800,
+          "timeFrom": 1798480800,
+          "timeTo": 1798484400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 170,
+          "wdir": 140,
           "wspd": 5,
           "wgst": null
         },
         {
-          "timeFrom": 1798480800,
+          "timeFrom": 1798484400,
           "timeTo": 1798502400,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 170,
+          "wdir": 140,
           "wspd": 5,
           "wgst": null
         },
         {
           "timeFrom": 1798502400,
-          "timeTo": 1798545600,
+          "timeTo": 1798567200,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": "VRB",
-          "wspd": 3,
+          "wdir": 0,
+          "wspd": 0,
           "wgst": null
         }
       ]
@@ -4276,39 +4276,39 @@
     },
     {
       "icaoId": "KORD",
-      "rawTAF": "TAF KORD 281510Z 2815/2918 02005KT P6SM FEW015 BKN150 FM281700 09005KT P6SM FEW015 BKN150 FM290300 36004KT P6SM SCT015 BKN150",
-      "issueTime": "2026-12-28T15:10:00.000Z",
-      "validTimeFrom": 1798470000,
-      "validTimeTo": 1798567200,
+      "rawTAF": "TAF KORD 281753Z 2818/2924 07005KT P6SM FEW015 BKN150 FM290400 03005KT P6SM SCT008 BKN012 BKN150 FM291600 01007KT P6SM SCT020 BKN150",
+      "issueTime": "2026-12-28T17:53:00.000Z",
+      "validTimeFrom": 1798480800,
+      "validTimeTo": 1798588800,
       "fcsts": [
         {
-          "timeFrom": 1798470000,
-          "timeTo": 1798477200,
+          "timeFrom": 1798480800,
+          "timeTo": 1798516800,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 20,
+          "wdir": 70,
           "wspd": 5,
           "wgst": null
         },
         {
-          "timeFrom": 1798477200,
-          "timeTo": 1798513200,
+          "timeFrom": 1798516800,
+          "timeTo": 1798560000,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 90,
+          "wdir": 30,
           "wspd": 5,
           "wgst": null
         },
         {
-          "timeFrom": 1798513200,
-          "timeTo": 1798567200,
+          "timeFrom": 1798560000,
+          "timeTo": 1798588800,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 360,
-          "wspd": 4,
+          "wdir": 10,
+          "wspd": 7,
           "wgst": null
         }
       ]
@@ -4807,8 +4807,8 @@
     },
     {
       "icaoId": "KPWM",
-      "rawTAF": "TAF KPWM 281720Z 2818/2918 03019G25KT P6SM BKN009 OVC013 FM281900 03023G32KT 1 1/2SM -RA BR OVC007 FM282200 04028G36KT 1/2SM -RA FG OVC007 FM290200 05019G50KT 1SM +RA BR OVC006 FM290600 05013G40KT 1SM -RA BR OVC005 FM291300 36008KT 2SM -RA BR BKN007",
-      "issueTime": "2026-12-28T17:20:00.000Z",
+      "rawTAF": "TAF KPWM 281755Z 2818/2918 04015KT P6SM -RA OVC008 FM281900 03023G32KT 1 1/2SM -RA BR OVC007 FM282200 04028G36KT 1/2SM -RA FG OVC007 FM290200 05019G50KT 1SM +RA BR OVC006 FM290600 05013G40KT 1SM -RA BR OVC005 FM291300 36008KT 2SM -RA BR BKN007",
+      "issueTime": "2026-12-28T17:55:00.000Z",
       "validTimeFrom": 1798480800,
       "validTimeTo": 1798567200,
       "fcsts": [
@@ -4818,9 +4818,9 @@
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 30,
-          "wspd": 19,
-          "wgst": 25
+          "wdir": 40,
+          "wspd": 15,
+          "wgst": null
         },
         {
           "timeFrom": 1798484400,
@@ -4915,24 +4915,24 @@
     },
     {
       "icaoId": "KRFD",
-      "rawTAF": "TAF KRFD 281120Z 2812/2912 VRB03KT 6SM BR BKN150 TEMPO 2812/2815 2SM BR SCT005 FM281500 12005KT P6SM FEW015 BKN150 FM290200 00000KT P6SM SCT015 BKN150 TEMPO 2908/2912 2SM BR SCT005",
-      "issueTime": "2026-12-28T11:20:00.000Z",
-      "validTimeFrom": 1798459200,
-      "validTimeTo": 1798545600,
+      "rawTAF": "TAF KRFD 281753Z 2818/2918 09005KT P6SM FEW015 BKN150 TEMPO 2818/2819 5SM BR BKN150 FM290500 04003KT P6SM SCT015 BKN150 TEMPO 2908/2912 3SM BR SCT005",
+      "issueTime": "2026-12-28T17:53:00.000Z",
+      "validTimeFrom": 1798480800,
+      "validTimeTo": 1798567200,
       "fcsts": [
         {
-          "timeFrom": 1798459200,
-          "timeTo": 1798470000,
+          "timeFrom": 1798480800,
+          "timeTo": 1798520400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": "VRB",
-          "wspd": 3,
+          "wdir": 90,
+          "wspd": 5,
           "wgst": null
         },
         {
-          "timeFrom": 1798459200,
-          "timeTo": 1798470000,
+          "timeFrom": 1798480800,
+          "timeTo": 1798484400,
           "timeBec": null,
           "fcstChange": "TEMPO",
           "probability": null,
@@ -4941,23 +4941,13 @@
           "wgst": null
         },
         {
-          "timeFrom": 1798470000,
-          "timeTo": 1798509600,
+          "timeFrom": 1798520400,
+          "timeTo": 1798567200,
           "timeBec": null,
           "fcstChange": "FM",
           "probability": null,
-          "wdir": 120,
-          "wspd": 5,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1798509600,
-          "timeTo": 1798545600,
-          "timeBec": null,
-          "fcstChange": "FM",
-          "probability": null,
-          "wdir": 0,
-          "wspd": 0,
+          "wdir": 40,
+          "wspd": 3,
           "wgst": null
         },
         {
@@ -6416,8 +6406,8 @@
     },
     {
       "icaoId": "KTYS",
-      "rawTAF": "TAF KTYS 281739Z 2818/2918 02005KT P6SM SCT025 BKN035 FM290300 VRB04KT P6SM BKN025 FM291600 28007KT P6SM VCSH BKN025",
-      "issueTime": "2026-12-28T17:39:00.000Z",
+      "rawTAF": "TAF KTYS 281756Z 2818/2918 02005KT P6SM SCT020 BKN035 TEMPO 2818/2822 BKN030 FM290300 VRB04KT P6SM BKN025 FM291600 28007KT P6SM VCSH BKN025",
+      "issueTime": "2026-12-28T17:56:00.000Z",
       "validTimeFrom": 1798480800,
       "validTimeTo": 1798567200,
       "fcsts": [
@@ -6429,6 +6419,16 @@
           "probability": null,
           "wdir": 20,
           "wspd": 5,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798480800,
+          "timeTo": 1798495200,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": null,
+          "wdir": null,
+          "wspd": null,
           "wgst": null
         },
         {
