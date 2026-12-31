@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-31T02:10:50.526481Z",
+  "updated_utc": "2026-12-31T02:21:12.516463Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -526,19 +526,20 @@
     },
     {
       "icaoId": "KBUR",
-      "receiptTime": "2026-12-31T02:04:05.611Z",
-      "obsTime": 1798682400,
-      "reportTime": "2026-12-31T02:00:00.000Z",
+      "receiptTime": "2026-12-31T02:16:08.049Z",
+      "obsTime": 1798683120,
+      "reportTime": "2026-12-31T02:12:00.000Z",
       "temp": 14.4,
-      "dewp": 13.3,
-      "wdir": 140,
+      "dewp": 13.9,
+      "wdir": 150,
       "wspd": 9,
-      "visib": 4,
-      "altim": 1015.3,
+      "visib": 2,
+      "altim": 1015,
       "qcField": 4,
-      "wxString": "BR",
+      "wxString": "-RA BR",
+      "precip": 0.005,
       "metarType": "SPECI",
-      "rawOb": "SPECI KBUR 310200Z 14009KT 4SM BR BKN010 BKN014 OVC031 14/13 A2998 RMK AO2 T01440133",
+      "rawOb": "SPECI KBUR 310212Z 15009KT 2SM -RA BR SCT007 BKN012 OVC029 14/14 A2997 RMK AO2 RAB06 P0000 T01440139",
       "lat": 34.1996,
       "lon": -118.3654,
       "elev": 221,
@@ -546,19 +547,19 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
-          "base": 1000
+          "cover": "SCT",
+          "base": 700
         },
         {
           "cover": "BKN",
-          "base": 1400
+          "base": 1200
         },
         {
           "cover": "OVC",
-          "base": 3100
+          "base": 2900
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KBWI",
@@ -2828,21 +2829,20 @@
     },
     {
       "icaoId": "KRNO",
-      "receiptTime": "2026-12-31T01:58:28.080Z",
-      "obsTime": 1798682100,
-      "reportTime": "2026-12-31T02:00:00.000Z",
+      "receiptTime": "2026-12-31T02:12:06.390Z",
+      "obsTime": 1798682940,
+      "reportTime": "2026-12-31T02:09:00.000Z",
       "temp": 1.7,
       "dewp": 0,
-      "wdir": 310,
+      "wdir": 300,
       "wspd": 7,
-      "visib": 2.5,
-      "altim": 1005.2,
-      "slp": 1004.9,
+      "visib": "10+",
+      "altim": 1005.8,
       "qcField": 4,
       "wxString": "-RA",
-      "precip": 0.01,
-      "metarType": "METAR",
-      "rawOb": "METAR KRNO 310155Z 31007KT 2 1/2SM -RA OVC032 02/00 A2968 RMK AO2 SFC VIS 10 UPB04E13RAB48SNE04B13E44 SLP049 P0001 T00170000",
+      "precip": 0.005,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KRNO 310209Z 30007KT 10SM -RA OVC032 02/00 A2970 RMK AO2 P0000 T00170000",
       "lat": 39.5077,
       "lon": -119.7683,
       "elev": 1344,
@@ -2854,7 +2854,7 @@
           "base": 3200
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KROA",
@@ -3089,26 +3089,26 @@
     },
     {
       "icaoId": "KSBN",
-      "receiptTime": "2026-12-31T02:06:02.877Z",
-      "obsTime": 1798682520,
-      "reportTime": "2026-12-31T02:02:00.000Z",
-      "temp": -4.4,
-      "dewp": -5,
+      "receiptTime": "2026-12-31T02:16:08.443Z",
+      "obsTime": 1798683180,
+      "reportTime": "2026-12-31T02:13:00.000Z",
+      "temp": -3.9,
+      "dewp": -4.4,
       "wdir": 0,
       "wspd": 0,
-      "visib": 0.5,
+      "visib": 1,
       "altim": 1024.8,
       "qcField": 4,
-      "wxString": "FZFG",
+      "wxString": "BR",
       "metarType": "SPECI",
-      "rawOb": "SPECI KSBN 310202Z 00000KT 1/2SM R27L/P6000FT FZFG CLR M04/M05 A3026 RMK AO2 VIS 1/4V5 I1000 T10441050",
+      "rawOb": "SPECI KSBN 310213Z 00000KT 1SM R27L/P6000FT BR CLR M04/M04 A3026 RMK AO2 I1000 T10391044",
       "lat": 41.7072,
       "lon": -86.3163,
       "elev": 236,
       "name": "South Bend Rgnl, IN, US",
       "cover": "CLR",
       "clouds": [],
-      "fltCat": "LIFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KSDF",
