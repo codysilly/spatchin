@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-31T23:10:59.371538Z",
+  "updated_utc": "2026-12-31T23:20:49.601237Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -756,7 +756,7 @@
     },
     {
       "icaoId": "KCLT",
-      "receiptTime": "2026-12-31T23:09:06.134Z",
+      "receiptTime": "2026-12-31T23:10:02.328Z",
       "obsTime": 1798757520,
       "reportTime": "2026-12-31T23:00:00.000Z",
       "temp": 5.6,
@@ -1753,33 +1753,36 @@
     },
     {
       "icaoId": "KIDA",
-      "receiptTime": "2026-12-31T23:04:04.861Z",
-      "obsTime": 1798758000,
-      "reportTime": "2026-12-31T23:00:00.000Z",
+      "receiptTime": "2026-12-31T23:18:17.503Z",
+      "obsTime": 1798758900,
+      "reportTime": "2026-12-31T23:15:00.000Z",
       "temp": 0,
       "dewp": 0,
-      "wdir": 40,
-      "wspd": 6,
-      "visib": 1,
+      "wdir": 30,
+      "wspd": 4,
+      "visib": 2,
       "altim": 1010.2,
       "qcField": 4,
       "wxString": "-SN BR",
       "precip": 0.01,
-      "vertVis": 16,
       "metarType": "SPECI",
-      "rawOb": "SPECI KIDA 312300Z 04006KT 1SM R21/4500VP6000FT -SN BR VV016 00/00 A2983 RMK AO2 P0001 T00000000",
+      "rawOb": "SPECI KIDA 312315Z 03004KT 2SM -SN BR BKN003 OVC019 00/00 A2983 RMK AO2 P0001 T00000000",
       "lat": 43.5204,
       "lon": -112.0675,
       "elev": 1444,
       "name": "Idaho Falls Rgnl, ID, US",
-      "cover": "OVX",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "OVX",
-          "base": 1600
+          "cover": "BKN",
+          "base": 300
+        },
+        {
+          "cover": "OVC",
+          "base": 1900
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "LIFR"
     },
     {
       "icaoId": "KIND",
@@ -3636,20 +3639,20 @@
     },
     {
       "icaoId": "KSNA",
-      "receiptTime": "2026-12-31T22:57:02.577Z",
-      "obsTime": 1798757580,
-      "reportTime": "2026-12-31T23:00:00.000Z",
+      "receiptTime": "2026-12-31T23:19:36.467Z",
+      "obsTime": 1798759020,
+      "reportTime": "2026-12-31T23:17:00.000Z",
       "temp": 16.7,
-      "dewp": 15.6,
-      "wdir": 200,
-      "wspd": 9,
-      "visib": 7,
+      "dewp": 15,
+      "wdir": 210,
+      "wspd": 6,
+      "wgst": 15,
+      "visib": 5,
       "altim": 1011.6,
-      "slp": 1011.6,
       "qcField": 12,
-      "wxString": "-RA",
-      "metarType": "METAR",
-      "rawOb": "METAR KSNA 312253Z 20009KT 7SM -RA BKN009 OVC016 17/16 A2987 RMK AO2 SLP116 T01670156 PNO $",
+      "wxString": "-RA BR",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KSNA 312317Z 21006G15KT 5SM -RA BR SCT009 BKN018 BKN034 OVC150 17/15 A2987 RMK AO2 T01670150 PNO $",
       "lat": 33.6798,
       "lon": -117.8675,
       "elev": 14,
@@ -3657,15 +3660,23 @@
       "cover": "OVC",
       "clouds": [
         {
-          "cover": "BKN",
+          "cover": "SCT",
           "base": 900
         },
         {
+          "cover": "BKN",
+          "base": 1800
+        },
+        {
+          "cover": "BKN",
+          "base": 3400
+        },
+        {
           "cover": "OVC",
-          "base": 1600
+          "base": 15000
         }
       ],
-      "fltCat": "IFR"
+      "fltCat": "MVFR"
     },
     {
       "icaoId": "KSTL",
