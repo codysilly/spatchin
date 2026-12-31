@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-31T00:31:16.661382Z",
+  "updated_utc": "2026-12-31T00:40:49.809429Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -1475,7 +1475,7 @@
     },
     {
       "icaoId": "KGEG",
-      "receiptTime": "2026-12-31T00:29:05.805Z",
+      "receiptTime": "2026-12-31T00:30:03.922Z",
       "obsTime": 1798676760,
       "reportTime": "2026-12-31T00:26:00.000Z",
       "temp": 2.8,
@@ -2161,7 +2161,7 @@
     },
     {
       "icaoId": "KLGB",
-      "receiptTime": "2026-12-31T00:29:05.818Z",
+      "receiptTime": "2026-12-31T00:30:04.002Z",
       "obsTime": 1798676760,
       "reportTime": "2026-12-31T00:26:00.000Z",
       "temp": 17.2,
@@ -2503,29 +2503,30 @@
     },
     {
       "icaoId": "KMSN",
-      "receiptTime": "2026-12-30T23:56:27.326Z",
-      "obsTime": 1798674780,
-      "reportTime": "2026-12-31T00:00:00.000Z",
-      "temp": -3.3,
+      "receiptTime": "2026-12-31T00:36:08.295Z",
+      "obsTime": 1798677120,
+      "reportTime": "2026-12-31T00:32:00.000Z",
+      "temp": -3.9,
       "dewp": -4.4,
       "wdir": 130,
-      "wspd": 4,
-      "visib": "10+",
+      "wspd": 5,
+      "visib": 8,
       "altim": 1023.8,
-      "slp": 1025.1,
       "qcField": 4,
-      "presTend": 0.1,
-      "maxT": 0,
-      "minT": -3.3,
-      "metarType": "METAR",
-      "rawOb": "METAR KMSN 302353Z 13004KT 10SM CLR M03/M04 A3023 RMK AO2 SLP251 T10331044 10000 21033 50001",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KMSN 310032Z 13005KT 8SM BKN004 M04/M04 A3023 RMK AO2 T10391044",
       "lat": 43.1407,
       "lon": -89.3452,
       "elev": 262,
       "name": "Madison/Dane Cnty Rgnl, WI, US",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "VFR"
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "BKN",
+          "base": 400
+        }
+      ],
+      "fltCat": "LIFR"
     },
     {
       "icaoId": "KMSO",
@@ -2556,23 +2557,18 @@
     },
     {
       "icaoId": "KMSP",
-      "receiptTime": "2026-12-30T23:56:29.362Z",
-      "obsTime": 1798674780,
-      "reportTime": "2026-12-31T00:00:00.000Z",
-      "temp": 0,
-      "dewp": -2.8,
-      "wdir": 130,
-      "wspd": 5,
+      "receiptTime": "2026-12-31T00:34:03.750Z",
+      "obsTime": 1798677000,
+      "reportTime": "2026-12-31T00:30:00.000Z",
+      "temp": 0.6,
+      "dewp": -2.2,
+      "wdir": "VRB",
+      "wspd": 4,
       "visib": 7,
       "altim": 1019,
-      "slp": 1019.9,
       "qcField": 4,
-      "presTend": -1.1,
-      "maxT": 0,
-      "minT": -2.2,
-      "snow": 1,
-      "metarType": "METAR",
-      "rawOb": "METAR KMSP 302353Z 13005KT 7SM OVC016 00/M03 A3009 RMK AO2 SLP199 4/001 T00001028 10000 21022 56011",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KMSP 310030Z VRB04KT 7SM OVC014 01/M02 A3009 RMK AO2 T00061022",
       "lat": 44.8852,
       "lon": -93.2313,
       "elev": 255,
@@ -2581,7 +2577,7 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 1600
+          "base": 1400
         }
       ],
       "fltCat": "MVFR"
@@ -2743,40 +2739,37 @@
     },
     {
       "icaoId": "KONT",
-      "receiptTime": "2026-12-30T23:56:26.641Z",
-      "obsTime": 1798674780,
-      "reportTime": "2026-12-31T00:00:00.000Z",
+      "receiptTime": "2026-12-31T00:38:35.149Z",
+      "obsTime": 1798677240,
+      "reportTime": "2026-12-31T00:34:00.000Z",
       "temp": 13.3,
-      "dewp": 12.2,
+      "dewp": 12.8,
       "wdir": 0,
       "wspd": 0,
-      "visib": 3,
+      "visib": 4,
       "altim": 1015.7,
-      "slp": 1015.2,
       "qcField": 12,
       "wxString": "-RA BR",
-      "presTend": -1,
-      "maxT": 14.4,
-      "minT": 12.8,
-      "metarType": "METAR",
-      "rawOb": "METAR KONT 302353Z 00000KT 3SM -RA BR SCT017 BKN026 BKN034 13/12 A2999 RMK AO2 SLP152 6//// T01330122 10144 20128 56010 PNO $",
+      "precip": 0.01,
+      "metarType": "SPECI",
+      "rawOb": "SPECI KONT 310034Z 00000KT 4SM -RA BR FEW007 BKN026 OVC037 13/13 A2999 RMK AO2 P0001 T01330128 $",
       "lat": 34.0531,
       "lon": -117.5769,
       "elev": 279,
       "name": "Ontario Intl, CA, US",
-      "cover": "BKN",
+      "cover": "OVC",
       "clouds": [
         {
-          "cover": "SCT",
-          "base": 1700
+          "cover": "FEW",
+          "base": 700
         },
         {
           "cover": "BKN",
           "base": 2600
         },
         {
-          "cover": "BKN",
-          "base": 3400
+          "cover": "OVC",
+          "base": 3700
         }
       ],
       "fltCat": "MVFR"
