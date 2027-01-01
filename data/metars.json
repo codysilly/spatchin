@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2027-01-01T03:10:45.434023Z",
+  "updated_utc": "2027-01-01T03:21:04.789558Z",
   "source": "https://aviationweather.gov/api/data/metar?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "metars": [
     {
@@ -515,32 +515,34 @@
     },
     {
       "icaoId": "KBTV",
-      "receiptTime": "2027-01-01T02:58:16.013Z",
-      "obsTime": 1798772040,
-      "reportTime": "2027-01-01T03:00:00.000Z",
-      "temp": -10.6,
+      "receiptTime": "2027-01-01T03:14:26.748Z",
+      "obsTime": 1798773060,
+      "reportTime": "2027-01-01T03:11:00.000Z",
+      "temp": -10,
       "dewp": -11.7,
       "wdir": 0,
       "wspd": 0,
       "visib": "10+",
       "altim": 1025.5,
-      "slp": 1026.1,
       "qcField": 4,
-      "presTend": -0.1,
-      "metarType": "METAR",
-      "rawOb": "METAR KBTV 010254Z 00000KT 10SM OVC010 M11/M12 A3028 RMK AO2 CIG 007V011 SLP261 I1000 I3000 T11061117 55001",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KBTV 010311Z 00000KT 10SM SCT009 SCT012 M10/M12 A3028 RMK AO2 T11001117",
       "lat": 44.4682,
       "lon": -73.1499,
       "elev": 101,
       "name": "Burlington Intl, VT, US",
-      "cover": "OVC",
+      "cover": "SCT",
       "clouds": [
         {
-          "cover": "OVC",
-          "base": 1000
+          "cover": "SCT",
+          "base": 900
+        },
+        {
+          "cover": "SCT",
+          "base": 1200
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "VFR"
     },
     {
       "icaoId": "KBUF",
@@ -1173,20 +1175,18 @@
     },
     {
       "icaoId": "KFAR",
-      "receiptTime": "2027-01-01T02:56:58.706Z",
-      "obsTime": 1798771980,
-      "reportTime": "2027-01-01T03:00:00.000Z",
+      "receiptTime": "2027-01-01T03:14:26.660Z",
+      "obsTime": 1798773000,
+      "reportTime": "2027-01-01T03:10:00.000Z",
       "temp": 0,
       "dewp": -2.2,
-      "wdir": 0,
-      "wspd": 0,
+      "wdir": 90,
+      "wspd": 8,
       "visib": 8,
-      "altim": 1017.4,
-      "slp": 1018.5,
+      "altim": 1017,
       "qcField": 4,
-      "presTend": 2,
-      "metarType": "METAR",
-      "rawOb": "METAR KFAR 010253Z 00000KT 8SM OVC010 00/M02 A3004 RMK AO2 SLP185 T00001022 51020",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KFAR 010310Z 09008KT 8SM OVC009 00/M02 A3003 RMK AO2 T00001022",
       "lat": 46.9242,
       "lon": -96.8119,
       "elev": 276,
@@ -1195,10 +1195,10 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 1000
+          "base": 900
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KFAT",
@@ -1382,20 +1382,18 @@
     },
     {
       "icaoId": "KGFK",
-      "receiptTime": "2027-01-01T02:57:04.845Z",
-      "obsTime": 1798771980,
-      "reportTime": "2027-01-01T03:00:00.000Z",
+      "receiptTime": "2027-01-01T03:18:16.592Z",
+      "obsTime": 1798773300,
+      "reportTime": "2027-01-01T03:15:00.000Z",
       "temp": -1.7,
       "dewp": -3.3,
-      "wdir": 90,
-      "wspd": 8,
-      "visib": 8,
-      "altim": 1017.4,
-      "slp": 1018.6,
+      "wdir": 110,
+      "wspd": 5,
+      "visib": 7,
+      "altim": 1017.7,
       "qcField": 4,
-      "presTend": 0.8,
-      "metarType": "METAR",
-      "rawOb": "METAR KGFK 010253Z 09008KT 8SM OVC010 M02/M03 A3004 RMK AO2 SLP186 T10171033 50008",
+      "metarType": "SPECI",
+      "rawOb": "SPECI KGFK 010315Z 11005KT 7SM OVC009 M02/M03 A3005 RMK AO2 T10171033",
       "lat": 47.9428,
       "lon": -97.1829,
       "elev": 256,
@@ -1404,10 +1402,10 @@
       "clouds": [
         {
           "cover": "OVC",
-          "base": 1000
+          "base": 900
         }
       ],
-      "fltCat": "MVFR"
+      "fltCat": "IFR"
     },
     {
       "icaoId": "KGJT",
