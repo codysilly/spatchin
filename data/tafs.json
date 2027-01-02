@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2027-01-02T09:38:46.615961Z",
+  "updated_utc": "2027-01-02T09:48:36.403645Z",
   "source": "https://aviationweather.gov/api/data/taf?ids=KABE,KABQ,KAFW,KALB,KATL,KATW,KAUS,KBDL,KBFI,KBFM,KBGR,KBHM,KBIL,KBMI,KBNA,KBOI,KBOS,KBTV,KBUF,KBUR,KBWI,KCAE,KCHA,KCHS,KCID,KCLE,KCLT,KCOS,KCPR,KCRP,KCVG,KDAY,KDEN,KDFW,KDJT,KDLH,KDSM,KDTW,KELP,KEWR,KFAR,KFAT,KFLL,KFNT,KFSD,KFWA,KGEG,KGFK,KGJT,KGRR,KGSO,KGSP,KGTF,KHLN,KHRL,KHTS,KIAD,KIAH,KICT,KIDA,KIND,KIWA,KJAX,KJFK,KLAS,KLAX,KLBB,KLCK,KLFT,KLGB,KLIT,KLRD,KLSV,KMCI,KMCO,KMDT,KMEM,KMHT,KMIA,KMKE,KMSN,KMSO,KMSP,KMSY,KNQA,KOAK,KOKC,KOMA,KONT,KORD,KORF,KPAE,KPDX,KPHL,KPHX,KPIT,KPSM,KPVD,KPWM,KRDU,KRFD,KRIC,KRNO,KROA,KROC,KRST,KRSW,KSAN,KSAT,KSAV,KSBD,KSBN,KSDF,KSEA,KSFO,KSGF,KSHV,KSJC,KSKA,KSLC,KSMF,KSNA,KSTL,KSWF,KSYR,KTLH,KTPA,KTUL,KTUS,KTYS&format=json",
   "tafs": [
     {
@@ -574,18 +574,28 @@
     },
     {
       "icaoId": "KBGR",
-      "rawTAF": "TAF KBGR 020520Z 0206/0306 VRB03KT P6SM SKC FM021700 36005KT P6SM SCT060",
-      "issueTime": "2027-01-02T05:20:00.000Z",
-      "validTimeFrom": 1798869600,
+      "rawTAF": "TAF KBGR 020945Z 0210/0306 VRB03KT P6SM SKC FM021030 33003KT P6SM OVC020 FM021700 36005KT P6SM SCT060",
+      "issueTime": "2027-01-02T09:45:00.000Z",
+      "validTimeFrom": 1798884000,
       "validTimeTo": 1798956000,
       "fcsts": [
         {
-          "timeFrom": 1798869600,
-          "timeTo": 1798909200,
+          "timeFrom": 1798884000,
+          "timeTo": 1798885800,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
           "wdir": "VRB",
+          "wspd": 3,
+          "wgst": null
+        },
+        {
+          "timeFrom": 1798885800,
+          "timeTo": 1798909200,
+          "timeBec": null,
+          "fcstChange": "FM",
+          "probability": null,
+          "wdir": 330,
           "wspd": 3,
           "wgst": null
         },
@@ -3713,29 +3723,29 @@
     },
     {
       "icaoId": "KLRD",
-      "rawTAF": "TAF KLRD 020526Z 0206/0306 14012G18KT P6SM SCT015 FM020800 14012KT P6SM BKN015 FM021700 15019G26KT P6SM SCT035 FM030200 14016KT P6SM SCT250",
-      "issueTime": "2027-01-02T05:26:00.000Z",
-      "validTimeFrom": 1798869600,
+      "rawTAF": "TAF KLRD 020944Z 0210/0306 14010KT P6SM SCT015 BKN250 TEMPO 0210/0214 BKN015 FM021700 15019G26KT P6SM SCT035 FM030200 14016KT P6SM SCT250",
+      "issueTime": "2027-01-02T09:44:00.000Z",
+      "validTimeFrom": 1798884000,
       "validTimeTo": 1798956000,
       "fcsts": [
         {
-          "timeFrom": 1798869600,
-          "timeTo": 1798876800,
+          "timeFrom": 1798884000,
+          "timeTo": 1798909200,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
           "wdir": 140,
-          "wspd": 12,
-          "wgst": 18
+          "wspd": 10,
+          "wgst": null
         },
         {
-          "timeFrom": 1798876800,
-          "timeTo": 1798909200,
+          "timeFrom": 1798884000,
+          "timeTo": 1798898400,
           "timeBec": null,
-          "fcstChange": "FM",
+          "fcstChange": "TEMPO",
           "probability": null,
-          "wdir": 140,
-          "wspd": 12,
+          "wdir": null,
+          "wspd": null,
           "wgst": null
         },
         {
@@ -4095,36 +4105,16 @@
     },
     {
       "icaoId": "KMKE",
-      "rawTAF": "TAF KMKE 020827Z 0208/0312 03009KT P6SM OVC025 TEMPO 0208/0210 -RASN FM021000 06007KT P6SM OVC025 FM021600 11008KT P6SM BKN022 FM021900 13009KT P6SM SCT025 FM030700 15010KT P6SM SCT025 BKN110",
-      "issueTime": "2027-01-02T08:27:00.000Z",
-      "validTimeFrom": 1798876800,
+      "rawTAF": "TAF KMKE 020938Z 0210/0312 06007KT P6SM OVC025 FM021600 11008KT P6SM BKN022 FM021900 13009KT P6SM SCT025 FM030700 15010KT P6SM SCT025 BKN110",
+      "issueTime": "2027-01-02T09:38:00.000Z",
+      "validTimeFrom": 1798884000,
       "validTimeTo": 1798977600,
       "fcsts": [
-        {
-          "timeFrom": 1798876800,
-          "timeTo": 1798884000,
-          "timeBec": null,
-          "fcstChange": null,
-          "probability": null,
-          "wdir": 30,
-          "wspd": 9,
-          "wgst": null
-        },
-        {
-          "timeFrom": 1798876800,
-          "timeTo": 1798884000,
-          "timeBec": null,
-          "fcstChange": "TEMPO",
-          "probability": null,
-          "wdir": null,
-          "wspd": null,
-          "wgst": null
-        },
         {
           "timeFrom": 1798884000,
           "timeTo": 1798905600,
           "timeBec": null,
-          "fcstChange": "FM",
+          "fcstChange": null,
           "probability": null,
           "wdir": 60,
           "wspd": 7,
